@@ -56,8 +56,6 @@ Followed by convention and checked in review:
 
 Write code that is easy to read: short functions, clear names, and comments that explain why, not what changed.
 
-## License and the contributor agreement
+## License
 
-Manga Lens is licensed under the [GNU AGPL-3.0-or-later](LICENSE).
-
-Before your first pull request is merged, you agree to the [Contributor License Agreement](CLA.md), once, by commenting on the pull request as the CLA bot asks. You keep the copyright in your work; the agreement lets the maintainer use your contribution both in the AGPL release and under other terms (for example in a paid service built on Manga Lens).
+Manga Lens is licensed under the [GNU AGPL-3.0-or-later](LICENSE). By sending a contribution, you agree that it is licensed under the same terms, and you confirm that it is your own work or that you have the right to submit it under this license. You keep the copyright in your work.

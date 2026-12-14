@@ -2,7 +2,11 @@
 
 Changes that matter to people who use Manga Lens. Versions follow `major.minor.patch`: a patch fixes, a minor adds.
 
-## Unreleased: first public release
+## Unreleased
+
+- Contributions are licensed under the GNU AGPL-3.0-or-later, like the rest of the code; the contributor license agreement is withdrawn.
+
+## 0.25.27 (December 2026): first public release
 
 - Source code published under the **GNU AGPL-3.0-or-later**, with a contributor license agreement for pull requests.
 - README in English with a Vietnamese version.
