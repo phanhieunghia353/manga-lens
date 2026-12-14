@@ -1,0 +1,5 @@
+torch==2.14.0
+torchvision==0.29.0
+transformers==5.17.0
+huggingface-hub==1.31.0
+manga-ocr==0.1.16

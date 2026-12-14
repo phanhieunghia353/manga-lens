@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manga Lens {{APP_VERSION}}</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1a1c20; --soft: #575349; --paper: #f6f4ef; --rule: #dcd7cc; --teal: #0a6b5a; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #eceae4; --soft: #a9a59c; --paper: #16181b; --rule: #2f3338; --teal: #7fd8c2; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 20px 56px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 32px 0 8px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  section + section { margin-top: 48px; padding-top: 8px; border-top: 3px double var(--rule); }
+  p, li { margin: 6px 0; }
+  .soft { color: var(--soft); }
+  code { font-family: Consolas, monospace; font-size: 14px; }
+  a { color: var(--teal); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Manga Lens {{APP_VERSION}}</h1>
+  <p class="soft"><a href="#en">English</a> · <a href="#vi" lang="vi">Tiếng Việt</a></p>
+
+  <section id="en">
+  <p class="soft">Translate the text in comic images right on your PC. Finding, reading and erasing text always happen on this computer.</p>
+
+  <p>The first time you open the app, a short guide walks you through language, model, extension and pairing, and a test translation. The steps below are the same journey.</p>
+
+  <h2>1. Open the app and pick a translation model</h2>
+  <ol>
+    <li>Open <code>MangaLens.exe</code> in this folder.</li>
+    <li>On the <strong>Model</strong> page: <strong>Choose a GGUF file…</strong> if you already have a translation model, or <strong>Download the default model (5.6 GB)</strong> from Hugging Face; it is checked against a pinned SHA-256 before use. You can also translate through your own API instead.</li>
+    <li>Press <strong>Save and load models</strong> and wait for <strong>Ready to translate</strong>. Keep the app open while you read.</li>
+  </ol>
+  <p class="soft">Text detection, text reading and background restoration are already in this folder; nothing else needs downloading.</p>
+
+  <h2>2. Load the browser extension</h2>
+  <p>The <strong>Browser</strong> page in the app shows the steps for your browser, with buttons to open the folder and the extensions page.</p>
+  <ul>
+    <li>Chrome, Edge, Brave: turn on Developer mode, click <strong>Load unpacked</strong> and choose <code>app\dist\chromium</code>.</li>
+    <li>Firefox: open <code>about:debugging</code> → This Firefox → <strong>Load Temporary Add-on…</strong> and choose <code>app\dist\firefox\manifest.json</code>. Firefox removes temporary add-ons when it closes; load it again next time.</li>
+  </ul>
+
+  <h2>3. Pair the extension with the app (once per browser profile)</h2>
+  <ol>
+    <li>Click the Manga Lens icon in the browser toolbar.</li>
+    <li>The app shows a 12-character code (like <code>K7QM-4XPA-9RT2</code>). Type it into the popup and press <strong>Pair</strong>. If the app shows no code, don't type one.</li>
+  </ol>
+  <p class="soft">Until a browser is paired, the app only answers it to be found and to pair. Unpair browsers on the <strong>Browser</strong> page.</p>
+
+  <h2>4. Translate</h2>
+  <ul>
+    <li>Hover over a comic image and press <strong>Translate</strong> in its corner. Then switch between Original and Translation; the <strong>⋯</strong> button has Edit text regions, Original text and translation, Download PNG and Translate again from the original.</li>
+    <li>The popup has <strong>Translate visible images</strong> and <strong>Open the image panel</strong>. Small images get no button: right-click → <strong>Translate image with Manga Lens</strong>.</li>
+  </ul>
+
+  <h2>Windows or antivirus warnings</h2>
+  <p>The exe is not code-signed yet, so SmartScreen may say "Windows protected your PC", and some antivirus programs may wrongly flag newly built Rust programs.</p>
+  <ol>
+    <li>Check the files first: open PowerShell in this folder and run <code>Get-FileHash .\MangaLens.exe</code>. The hash must match the <code>MangaLens.exe</code> line in <code>FILES-SHA256SUMS.txt</code>, and the ZIP must match the checksum published with the release.</li>
+    <li>If they match, click <strong>More info → Run anyway</strong> in SmartScreen. If not, don't run it; download the release again.</li>
+  </ol>
+
+  <h2>Data and privacy</h2>
+  <ul>
+    <li>Settings, the result cache, logs and internal keys live in <code>app\.runtime</code>. On a PC shared by several Windows accounts, unzip into a folder only you can write to (for example inside <code>C:\Users\&lt;your name&gt;</code>).</li>
+    <li>The app listens on this computer only (127.0.0.1) and answers only paired browsers. No usage statistics are sent anywhere.</li>
+    <li>The network is used only when you download the default model, when you translate through your own API or press Test connection (text, never images, goes to the address you chose), and when the extension reads an image the page shows from that page's own server.</li>
+  </ul>
+
+  <h2>Updating and uninstalling</h2>
+  <ul>
+    <li>To update: close the old app, unzip the new version into a different folder, open it and pick your GGUF file again. Remove the old extension from the browser and load the one from the new folder. The old version stays until you remove it.</li>
+    <li>To uninstall: close the app and run <code>Uninstall.exe</code>. It deletes this folder only when it holds nothing but Manga Lens files; GGUF files you picked from elsewhere are kept.</li>
+  </ul>
+  <p class="soft">Manga Lens is licensed under AGPL-3.0-or-later. Licenses of the bundled components: <code>app\THIRD_PARTY.md</code> and <code>app\THIRD_PARTY-RUST.md</code>.</p>
+  </section>
+
+  <section id="vi" lang="vi">
+  <p class="soft">Dịch chữ trong ảnh truyện ngay trên máy bạn. Tìm chữ, đọc chữ và xóa chữ luôn chạy trên máy này.</p>
+
+  <p>Lần đầu mở app, một hướng dẫn ngắn sẽ dẫn bạn qua các bước: ngôn ngữ, model, extension và ghép đôi, rồi dịch thử. Các bước dưới đây là cùng hành trình đó.</p>
+
+  <h2>1. Mở app và chọn model dịch</h2>
+  <ol>
+    <li>Mở <code>MangaLens.exe</code> trong thư mục này.</li>
+    <li>Ở trang <strong>Model</strong>: bấm <strong>Chọn file GGUF có sẵn…</strong> nếu bạn đã có model dịch, hoặc <strong>Tải model mặc định (5,6 GB)</strong> từ Hugging Face; file được kiểm với mã SHA-256 đã ghim trước khi dùng. Bạn cũng có thể dịch qua API của riêng bạn.</li>
+    <li>Bấm <strong>Lưu và nạp model</strong>, đợi tới khi app báo <strong>Sẵn sàng dịch</strong>. Giữ app mở khi đọc truyện.</li>
+  </ol>
+  <p class="soft">Bộ tìm chữ, đọc chữ và phục hồi nền đã có sẵn trong thư mục này; không cần tải thêm.</p>
+
+  <h2>2. Nạp extension cho trình duyệt</h2>
+  <p>Trang <strong>Trình duyệt</strong> trong app chỉ từng bước cho trình duyệt bạn dùng, kèm nút mở thư mục và mở trang Tiện ích.</p>
+  <ul>
+    <li>Chrome, Edge, Brave: bật Chế độ dành cho nhà phát triển, bấm <strong>Tải tiện ích đã giải nén</strong> và chọn <code>app\dist\chromium</code>.</li>
+    <li>Firefox: mở <code>about:debugging</code> → Firefox này → <strong>Tải tiện ích tạm thời…</strong>, chọn <code>app\dist\firefox\manifest.json</code>. Firefox gỡ tiện ích tạm khi đóng trình duyệt; lần sau nạp lại.</li>
+  </ul>
+
+  <h2>3. Ghép đôi extension với app (một lần cho mỗi hồ sơ trình duyệt)</h2>
+  <ol>
+    <li>Bấm biểu tượng Manga Lens trên thanh công cụ trình duyệt.</li>
+    <li>App hiện một mã 12 ký tự (ví dụ <code>K7QM-4XPA-9RT2</code>). Gõ mã đó vào popup rồi bấm <strong>Ghép đôi</strong>. Nếu app không hiện mã thì đừng gõ mã nào.</li>
+  </ol>
+  <p class="soft">Khi chưa ghép đôi, app chỉ trả lời trình duyệt để được tìm thấy và để ghép đôi. Bỏ ghép đôi ở trang <strong>Trình duyệt</strong> trong app.</p>
+
+  <h2>4. Dịch</h2>
+  <ul>
+    <li>Rê chuột lên ảnh truyện và bấm <strong>Dịch</strong> ở góc ảnh. Xong thì chuyển qua lại Gốc / Bản dịch; nút <strong>⋯</strong> có Sửa vùng chữ, Xem chữ gốc và bản dịch, Tải ảnh PNG, Dịch lại từ ảnh gốc.</li>
+    <li>Popup có <strong>Dịch ảnh đang thấy</strong> và <strong>Mở bảng ảnh</strong>. Ảnh nhỏ không có nút: chuột phải → <strong>Dịch ảnh bằng Manga Lens</strong>.</li>
+  </ul>
+
+  <h2>Cảnh báo của Windows hoặc phần mềm diệt virus</h2>
+  <p>File exe chưa được ký số, nên SmartScreen có thể báo "Windows đã bảo vệ máy tính của bạn", và một số phần mềm diệt virus có thể báo nhầm các chương trình Rust mới build.</p>
+  <ol>
+    <li>Kiểm file trước: mở PowerShell trong thư mục này và chạy <code>Get-FileHash .\MangaLens.exe</code>. Mã phải trùng dòng <code>MangaLens.exe</code> trong <code>FILES-SHA256SUMS.txt</code>, và file ZIP phải trùng mã đã công bố cùng bản phát hành.</li>
+    <li>Trùng mã thì ở SmartScreen bấm <strong>Thông tin thêm → Vẫn chạy</strong>. Không trùng thì đừng chạy; tải lại bản phát hành.</li>
+  </ol>
+
+  <h2>Dữ liệu và quyền riêng tư</h2>
+  <ul>
+    <li>Cấu hình, cache kết quả, log và khóa nội bộ nằm trong <code>app\.runtime</code>. Trên máy có nhiều tài khoản Windows dùng chung, hãy giải nén vào thư mục chỉ bạn ghi được (ví dụ trong <code>C:\Users\&lt;tên bạn&gt;</code>).</li>
+    <li>App chỉ nghe kết nối trên máy này (127.0.0.1) và chỉ trả lời trình duyệt đã ghép đôi. Không gửi thống kê sử dụng đi đâu.</li>
+    <li>App chỉ dùng mạng khi bạn tải model mặc định, khi bạn dịch qua API của riêng bạn hoặc bấm Kiểm tra kết nối (chỉ gửi chữ, không bao giờ gửi ảnh, tới địa chỉ bạn chọn), và khi extension đọc một ảnh trang đang hiện từ chính máy chủ của trang đó.</li>
+  </ul>
+
+  <h2>Nâng cấp và gỡ</h2>
+  <ul>
+    <li>Nâng cấp: đóng app cũ, giải nén bản mới vào một thư mục khác, mở app mới và chọn lại file GGUF. Gỡ extension cũ trong trình duyệt rồi nạp extension từ thư mục mới. Bản cũ giữ nguyên cho tới khi bạn gỡ.</li>
+    <li>Gỡ: đóng app rồi chạy <code>Uninstall.exe</code>. Nó chỉ xóa thư mục này khi trong đó chỉ có file của Manga Lens; file GGUF bạn chọn ở ngoài được giữ nguyên.</li>
+  </ul>
+  <p class="soft">Manga Lens dùng giấy phép AGPL-3.0-or-later. Giấy phép của các thành phần đi kèm: <code>app\THIRD_PARTY.md</code> và <code>app\THIRD_PARTY-RUST.md</code>.</p>
+  </section>
+</main>
+</body>
+</html>

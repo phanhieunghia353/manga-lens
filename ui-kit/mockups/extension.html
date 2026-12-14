@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manga Lens extension mockups</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+<link rel="stylesheet" href="../icons.css">
+<link rel="stylesheet" href="../overlay.css">
+<style>
+  /* Mockup board only: lays the states out side by side. Not shipped. */
+  body { margin: 0; background: #c9c5bc; font-family: var(--font-family); }
+  .board { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
+  .board > section { display: grid; gap: 8px; }
+  .board > section > h2 { font: 600 13px/1.4 var(--font-family); color: #2b2a27; margin: 0; }
+  .popup { width: 360px; padding: var(--space-lg); display: grid; gap: var(--space-md); border-radius: 0; }
+  .popup-head { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: inline-flex; align-items: center; gap: var(--space-sm); font-weight: 600; font-size: var(--heading-size); }
+  .brand img { width: 20px; height: 20px; border-radius: 5px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
+  .actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
+  .options { width: 720px; padding: var(--space-xl) var(--space-xl) var(--space-xxl); }
+  .options .ml-title { margin-bottom: var(--space-xl); }
+  .options .ml-group { max-width: 640px; }
+  .preview-bubble { margin-top: var(--space-xs); width: 260px; padding: 18px 22px; border-radius: 50%; background: #fff; border: 2px solid #111; color: #111;
+    text-align: center; font-size: 15px; line-height: 1.35; }
+  .troubles { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-md); }
+  .troubles strong { display: block; font-size: var(--label-size); }
+  .page { position: relative; width: 520px; height: 760px; background: #fbfbf8; overflow: hidden; }
+  .panel-art { position: absolute; border: 3px solid #161616; background: #f3f2ee; }
+  .bubble { position: absolute; background: #fff; border: 2px solid #161616; border-radius: 50%; display: grid; place-items: center; font: 600 15px/1.3 "Yu Gothic UI", sans-serif;
+    writing-mode: vertical-rl; color: #111; }
+  .img-frame { position: absolute; inset: 0; }
+  .mock-site { width: 1120px; height: 760px; position: relative; background: #e8e6e1; overflow: hidden; }
+  .mock-site .page { position: absolute; left: 140px; top: 0; }
+  .mock-site .ml-panel { position: absolute; }
+  .ml-overlay .ml-thumb { background: #3a3d42; }
+</style>
+</head>
+<body>
+<div class="board">
+
+  <section>
+    <h2>Popup · đã kết nối · sáng</h2>
+    <div class="ml popup" data-theme="light">
+      <div class="popup-head">
+        <span class="brand"><img src="../../extension/icons/48.png" alt="">Manga Lens</span>
+        <span class="ml-status"><span class="ml-dot is-sound"></span>Đã kết nối</span>
+      </div>
+      <div class="ml-group">
+        <h3 class="ml-heading">Trang này</h3>
+        <p class="ml-caption">12 ảnh · 3 đã dịch</p>
+        <div class="actions">
+          <button class="ml-button primary">Dịch ảnh đang thấy</button>
+          <button class="ml-button">Mở bảng ảnh</button>
+        </div>
+      </div>
+      <div class="ml-group">
+        <div class="pair">
+          <label class="ml-row"><span class="ml-label">Dịch từ</span>
+            <select class="ml-select"><option>Tiếng Nhật</option></select></label>
+          <label class="ml-row"><span class="ml-label">Sang</span>
+            <select class="ml-select"><option>Tiếng Việt</option></select></label>
+        </div>
+        <label class="ml-switch"><input type="checkbox" checked><span>Hiện nút Dịch trên ảnh</span></label>
+      </div>
+      <button class="ml-link">Tùy chọn khác</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Popup · đang dịch · tối</h2>
+    <div class="ml popup" data-theme="dark">
+      <div class="popup-head">
+        <span class="brand"><img src="../../extension/icons/48.png" alt="">Manga Lens</span>
+        <span class="ml-status"><span class="ml-dot is-sound"></span>Đã kết nối</span>
+      </div>
+      <div class="ml-group">
+        <h3 class="ml-heading">Trang này</h3>
+        <p class="ml-caption">12 ảnh · 3 đã dịch · 2 đang dịch · <button class="ml-link">Dừng</button></p>
+        <div class="actions">
+          <button class="ml-button primary">Dịch ảnh đang thấy</button>
+          <button class="ml-button">Mở bảng ảnh</button>
+        </div>
+      </div>
+      <div class="ml-group">
+        <div class="pair">
+          <label class="ml-row"><span class="ml-label">Dịch từ</span>
+            <select class="ml-select"><option>Tiếng Nhật</option></select></label>
+          <label class="ml-row"><span class="ml-label">Sang</span>
+            <select class="ml-select"><option>Tiếng Việt</option></select></label>
+        </div>
+        <label class="ml-switch"><input type="checkbox" checked><span>Hiện nút Dịch trên ảnh</span></label>
+      </div>
+      <button class="ml-link">Tùy chọn khác</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Popup · không thấy app · sáng</h2>
+    <div class="ml popup" data-theme="light">
+      <div class="popup-head">
+        <span class="brand"><img src="../../extension/icons/48.png" alt="">Manga Lens</span>
+        <span class="ml-status"><span class="ml-dot is-alarm"></span>Không thấy app</span>
+      </div>
+      <div class="ml-notice is-alarm">
+        <span>Mở Manga Lens trên máy này rồi thử lại. App phải đang mở thì mới dịch được.</span>
+        <div class="actions"><button class="ml-button">Thử lại</button></div>
+      </div>
+      <div class="ml-group">
+        <div class="pair">
+          <label class="ml-row"><span class="ml-label">Dịch từ</span>
+            <select class="ml-select"><option>Tiếng Nhật</option></select></label>
+          <label class="ml-row"><span class="ml-label">Sang</span>
+            <select class="ml-select"><option>Tiếng Việt</option></select></label>
+        </div>
+        <label class="ml-switch"><input type="checkbox" checked><span>Hiện nút Dịch trên ảnh</span></label>
+      </div>
+      <button class="ml-link">Tùy chọn khác</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Tùy chọn · một trang, lưu ngay</h2>
+    <div class="ml options" data-theme="light">
+      <h1 class="ml-title">Tùy chọn Manga Lens</h1>
+      <div class="ml-group">
+        <h2 class="ml-heading">Ảnh hiện nút Dịch</h2>
+        <div class="pair" style="max-width:360px">
+          <label class="ml-row"><span class="ml-label">Rộng tối thiểu</span><input class="ml-field" value="240" inputmode="numeric"></label>
+          <label class="ml-row"><span class="ml-label">Cao tối thiểu</span><input class="ml-field" value="240" inputmode="numeric"></label>
+        </div>
+        <p class="ml-caption">Ảnh nhỏ hơn (biểu tượng, quảng cáo) không có nút. Vẫn dịch được bằng chuột phải → Dịch ảnh bằng Manga Lens.</p>
+      </div>
+      <div class="ml-group">
+        <h2 class="ml-heading">Chữ bản dịch</h2>
+        <label class="ml-row" style="max-width:360px"><span class="ml-label">Font</span>
+          <select class="ml-select"><option>Không chân (Noto Sans)</option><option>Có chân (Noto Serif)</option><option>Viết tay (Comic)</option></select></label>
+        <div class="preview-bubble">Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi!</div>
+        <p class="ml-caption">Xem trước vẽ bằng đúng bộ vẽ chữ của bản dịch.</p>
+      </div>
+      <div class="ml-group">
+        <h2 class="ml-heading">Khi không dịch được</h2>
+        <ul class="troubles">
+          <li><strong>Báo “Không thấy app”</strong><span class="ml-caption">Mở MangaLens.exe. Extension tự tìm app trên máy này, không cần nhập địa chỉ.</span></li>
+          <li><strong>Báo “Extension không đúng phiên bản”</strong><span class="ml-caption">Gỡ extension cũ rồi nạp lại từ thư mục app (mục Trình duyệt trong app chỉ đúng thư mục).</span></li>
+          <li><strong>Ảnh không có nút Dịch</strong><span class="ml-caption">Ảnh nhỏ hơn cỡ tối thiểu ở trên, hoặc là ảnh nền CSS. Dùng chuột phải hoặc Mở bảng ảnh trong popup.</span></li>
+        </ul>
+      </div>
+      <p class="ml-caption">Thay đổi được lưu ngay. Manga Lens.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lớp phủ · bốn trạng thái thanh công cụ, menu, bảng ảnh</h2>
+    <div class="mock-site ml-overlay">
+      <div class="page">
+        <div class="panel-art" style="left:20px;top:20px;width:236px;height:330px"></div>
+        <div class="panel-art" style="left:270px;top:20px;width:230px;height:330px"></div>
+        <div class="panel-art" style="left:20px;top:366px;width:480px;height:374px"></div>
+        <div class="bubble" style="left:160px;top:60px;width:80px;height:150px">お前、何を</div>
+        <div class="bubble" style="left:400px;top:60px;width:80px;height:170px">出て行け！</div>
+        <div class="bubble" style="left:360px;top:420px;width:110px;height:190px">ボスに見つかる前に</div>
+
+        <!-- idle -->
+        <div class="ml-toolbar" style="top:28px;right:auto;left:28px">
+          <button class="ml-button primary"><span class="ml-icon is-languages"></span>Dịch</button>
+        </div>
+        <!-- busy -->
+        <div class="ml-toolbar is-busy" style="top:28px;right:28px">
+          <span class="ml-toolbar-status"><span class="ml-icon is-loader"></span>Đang đọc chữ…</span>
+          <button class="ml-button">Dừng</button>
+        </div>
+        <!-- done + menu -->
+        <div class="ml-toolbar" style="top:376px;right:28px;opacity:1">
+          <div class="ml-segmented" role="radiogroup" aria-label="Hiển thị">
+            <button role="radio" aria-checked="false">Gốc</button>
+            <button role="radio" aria-checked="true">Bản dịch</button>
+          </div>
+          <button class="ml-button ml-icon-button" aria-label="Thêm"><span class="ml-icon is-ellipsis"></span></button>
+        </div>
+        <div class="ml-menu" style="top:416px;right:28px">
+          <button><span class="ml-icon is-square-pen"></span>Sửa vùng chữ</button>
+          <button><span class="ml-icon is-text"></span>Xem chữ gốc và bản dịch</button>
+          <button><span class="ml-icon is-download"></span>Tải ảnh PNG</button>
+          <hr>
+          <button><span class="ml-icon is-rotate-ccw"></span>Dịch lại từ ảnh gốc</button>
+        </div>
+        <!-- error -->
+        <div class="ml-toolbar is-error" style="top:690px;right:auto;left:28px">
+          <span class="ml-toolbar-status is-alarm"><span class="ml-icon is-circle-alert"></span>Không thấy app</span>
+          <button class="ml-button">Thử lại</button>
+        </div>
+      </div>
+
+      <aside class="ml-panel" aria-label="Ảnh trên trang">
+        <div class="ml-panel-head">
+          <h2 class="ml-heading">Ảnh trên trang · 12</h2>
+          <button class="ml-button ml-icon-button" style="width:32px;padding:0;border:0;background:none" aria-label="Đóng"><span class="ml-icon is-x"></span></button>
+        </div>
+        <div class="ml-panel-actions">
+          <button class="ml-button primary">Dịch 3 ảnh đã chọn</button>
+          <button class="ml-button">Chọn tất cả</button>
+        </div>
+        <div class="ml-panel-list">
+          <div class="ml-image-row">
+            <input type="checkbox" aria-label="Chọn ảnh 1">
+            <div class="ml-thumb"></div>
+            <div><div class="ml-image-name">Ảnh 1 · 800×1200</div><p class="ml-caption" style="color:var(--sound)">Đã dịch · 6 vùng chữ</p>
+              <div class="ml-row-actions"><button class="ml-button">Đến ảnh</button><button class="ml-button">Sửa</button></div></div>
+          </div>
+          <div class="ml-image-row">
+            <input type="checkbox" checked aria-label="Chọn ảnh 2">
+            <div class="ml-thumb"></div>
+            <div><div class="ml-image-name">Ảnh 2 · 800×1200</div><p class="ml-caption">Đang dịch: đọc chữ (8 vùng)</p>
+              <div class="ml-row-actions"><button class="ml-button">Đến ảnh</button><button class="ml-button">Dừng</button></div></div>
+          </div>
+          <div class="ml-image-row">
+            <input type="checkbox" checked aria-label="Chọn ảnh 3">
+            <div class="ml-thumb"></div>
+            <div><div class="ml-image-name">Ảnh 3 · 800×1200</div><p class="ml-caption is-alarm">Lỗi: model dịch trả sai ngôn ngữ hai lần</p>
+              <div class="ml-row-actions"><button class="ml-button">Đến ảnh</button><button class="ml-button">Thử lại</button></div></div>
+          </div>
+          <div class="ml-image-row">
+            <input type="checkbox" checked aria-label="Chọn ảnh 4">
+            <div class="ml-thumb"></div>
+            <div><div class="ml-image-name">Ảnh 4 · 800×1200</div><p class="ml-caption">Chưa dịch</p>
+              <div class="ml-row-actions"><button class="ml-button">Đến ảnh</button><button class="ml-button">Dịch</button></div></div>
+          </div>
+        </div>
+        <div class="ml-panel-foot"><p class="ml-caption">Chỉnh sửa tay chỉ giữ tới khi tải lại trang. Muốn giữ, tải PNG.</p></div>
+      </aside>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

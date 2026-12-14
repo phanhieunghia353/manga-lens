@@ -1,0 +1,31 @@
+# Tests may assert with unwrap/expect/panic/indexing; product code may not (Cargo.toml lints).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-print-in-tests = true
+
+# Every HTTP client goes through manga_lens_core::tls::builder: rustls with ring
+# handed to the client (reqwest panics without a provider), no proxy from the
+# environment, no redirects.
+disallowed-methods = [
+    { path = "reqwest::Client::builder", reason = "use manga_lens_core::tls::builder()" },
+    { path = "reqwest::Client::new", reason = "use manga_lens_core::tls::builder()" },
+    { path = "reqwest::ClientBuilder::new", reason = "use manga_lens_core::tls::builder()" },
+    # Nothing may weaken what tls::builder sets: other roots or backends,
+    # skipped checks, a proxy, a key log.
+    { path = "reqwest::ClientBuilder::tls_backend_preconfigured", reason = "only tls::builder hands a client its TLS" },
+    { path = "reqwest::ClientBuilder::use_preconfigured_tls", reason = "only tls::builder hands a client its TLS" },
+    { path = "reqwest::ClientBuilder::tls_backend_rustls", reason = "replaces the TLS of tls::builder" },
+    { path = "reqwest::ClientBuilder::use_rustls_tls", reason = "replaces the TLS of tls::builder" },
+    { path = "reqwest::ClientBuilder::tls_danger_accept_invalid_certs", reason = "certificate checks are never turned off" },
+    { path = "reqwest::ClientBuilder::danger_accept_invalid_certs", reason = "certificate checks are never turned off" },
+    { path = "reqwest::ClientBuilder::tls_danger_accept_invalid_hostnames", reason = "certificate checks are never turned off" },
+    { path = "reqwest::ClientBuilder::danger_accept_invalid_hostnames", reason = "certificate checks are never turned off" },
+    { path = "reqwest::ClientBuilder::add_root_certificate", reason = "only the system's certificate store is trusted" },
+    { path = "reqwest::ClientBuilder::tls_certs_merge", reason = "only the system's certificate store is trusted" },
+    { path = "reqwest::ClientBuilder::tls_certs_only", reason = "only the system's certificate store is trusted" },
+    { path = "reqwest::ClientBuilder::tls_sslkeylogfile", reason = "would write session keys to a file" },
+    { path = "reqwest::ClientBuilder::proxy", reason = "no proxy: API text goes straight to the approved address" },
+    { path = "reqwest::ClientBuilder::redirect", reason = "redirects are never followed: a 3xx would send the body to another host" },
+]

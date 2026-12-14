@@ -1,0 +1,1303 @@
+{
+ "capturedFrom": "Captured from the earlier JavaScript implementation",
+ "purpose": "Golden fixtures for the Rust implementation.",
+ "detections": [
+  {
+   "input": {
+    "regions": []
+   },
+   "ok": true,
+   "output": []
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ]
+     }
+    ]
+   },
+   "ok": true,
+   "output": [
+    {
+     "id": "r1",
+     "box": [
+      10,
+      10,
+      100,
+      50
+     ],
+     "kind": "dialogue",
+     "direction": "horizontal",
+     "background": "#ffffff",
+     "color": "#171717"
+    }
+   ]
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "kind": "sfx",
+      "direction": "vertical",
+      "background": "#FFEEDD",
+      "color": "#000000",
+      "ocrInk": "#101010",
+      "sourceFontSize": 24,
+      "confidence": 0.9
+     }
+    ]
+   },
+   "ok": true,
+   "output": [
+    {
+     "id": "a",
+     "box": [
+      10,
+      10,
+      100,
+      50
+     ],
+     "kind": "sfx",
+     "direction": "vertical",
+     "background": "#FFEEDD",
+     "color": "#000000",
+     "ocrInk": "#101010",
+     "sourceFontSize": 24,
+     "confidence": 0.9
+    }
+   ]
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "kind": "weird",
+      "direction": "diag",
+      "background": "red",
+      "color": "#12"
+     }
+    ]
+   },
+   "ok": true,
+   "output": [
+    {
+     "id": "a",
+     "box": [
+      10,
+      10,
+      100,
+      50
+     ],
+     "kind": "dialogue",
+     "direction": "horizontal",
+     "background": "#ffffff",
+     "color": "#171717"
+    }
+   ]
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "textLines": [
+       {
+        "id": "l1",
+        "polygon": [
+         [
+          10,
+          10
+         ],
+         [
+          110,
+          10
+         ],
+         [
+          110,
+          60
+         ],
+         [
+          10,
+          60
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "ok": true,
+   "output": [
+    {
+     "id": "a",
+     "box": [
+      10,
+      10,
+      100,
+      50
+     ],
+     "kind": "dialogue",
+     "direction": "horizontal",
+     "background": "#ffffff",
+     "color": "#171717",
+     "textLines": [
+      {
+       "id": "l1",
+       "polygon": [
+        [
+         10,
+         10
+        ],
+        [
+         110,
+         10
+        ],
+        [
+         110,
+         60
+        ],
+        [
+         10,
+         60
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "textLines": [
+       {
+        "id": "l1",
+        "polygon": [
+         [
+          0,
+          10
+         ],
+         [
+          110,
+          10
+         ],
+         [
+          110,
+          60
+         ],
+         [
+          10,
+          60
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: dòng l1 nằm ngoài vùng cha."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "textLines": [
+       {
+        "id": "l1",
+        "polygon": [
+         [
+          10,
+          10
+         ],
+         [
+          10,
+          10
+         ],
+         [
+          10,
+          10
+         ],
+         [
+          10,
+          10
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: dòng l1 rỗng."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "textLines": [
+       {
+        "id": "l1",
+        "polygon": [
+         [
+          10,
+          10
+         ],
+         [
+          110,
+          10
+         ],
+         [
+          110,
+          60
+         ],
+         [
+          10,
+          60
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "b",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "textLines": [
+       {
+        "id": "l1",
+        "polygon": [
+         [
+          10,
+          10
+         ],
+         [
+          110,
+          10
+         ],
+         [
+          110,
+          60
+         ],
+         [
+          10,
+          60
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: một dòng chữ có nhiều vùng cha hoặc mã không hợp lệ."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "layout": "vertical-columns",
+      "ocrParts": [
+       [
+        60,
+        10,
+        50,
+        50
+       ],
+       [
+        10,
+        10,
+        50,
+        50
+       ]
+      ]
+     }
+    ]
+   },
+   "ok": true,
+   "output": [
+    {
+     "id": "a",
+     "box": [
+      10,
+      10,
+      100,
+      50
+     ],
+     "kind": "dialogue",
+     "direction": "horizontal",
+     "background": "#ffffff",
+     "color": "#171717",
+     "layout": "vertical-columns",
+     "ocrParts": [
+      [
+       60,
+       10,
+       50,
+       50
+      ],
+      [
+       10,
+       10,
+       50,
+       50
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "layout": "vertical-columns",
+      "ocrParts": [
+       [
+        60,
+        10,
+        50,
+        50
+       ],
+       [
+        20,
+        10,
+        40,
+        50
+       ]
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: cột OCR a không phủ hết vùng."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       100,
+       50
+      ],
+      "ocrParts": [
+       [
+        60,
+        10,
+        50,
+        50
+       ],
+       [
+        10,
+        10,
+        50,
+        50
+       ]
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: cột OCR a không hợp lệ."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       950,
+       10,
+       100,
+       50
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: vùng a nằm ngoài ảnh."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       0,
+       50
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: vùng a nằm ngoài ảnh."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a b",
+      "box": [
+       10,
+       10,
+       10,
+       10
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: mã vùng trùng hoặc không hợp lệ."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       10,
+       10
+      ]
+     },
+     {
+      "id": "a",
+      "box": [
+       20,
+       20,
+       10,
+       10
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: mã vùng trùng hoặc không hợp lệ."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "a",
+      "box": [
+       10,
+       10,
+       10
+      ]
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Detector: tọa độ a không hợp lệ."
+  },
+  {
+   "input": {
+    "regionsCount": 301
+   },
+   "ok": false,
+   "error": "Detector: cần danh sách tối đa 300 vùng."
+  },
+  {
+   "input": {
+    "regions": "nope"
+   },
+   "ok": false,
+   "error": "Detector: cần danh sách tối đa 300 vùng."
+  }
+ ],
+ "recognized": [
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "r1",
+      "original": " 一 "
+     },
+     {
+      "id": "r2",
+      "original": "二"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": true,
+   "output": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "original": "一"
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ],
+     "original": "二"
+    }
+   ]
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "r2",
+      "original": "二"
+     },
+     {
+      "id": "r1",
+      "original": "一",
+      "ocrAlternatives": [
+       "壱"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": true,
+   "output": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "original": "一",
+     "ocrAlternatives": [
+      "壱"
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ],
+     "original": "二"
+    }
+   ]
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "r1",
+      "original": "一"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": false,
+   "error": "OCR: thiếu hoặc thừa vùng so với đầu vào (cần 2, nhận 1)."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "r1",
+      "original": "一"
+     },
+     {
+      "id": "r1",
+      "original": "二"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": false,
+   "error": "OCR: mã vùng trùng hoặc không khớp."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "r1",
+      "original": "一"
+     },
+     {
+      "id": "r3",
+      "original": "二"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": false,
+   "error": "OCR: mã vùng trùng hoặc không khớp."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "r1",
+      "original": "   "
+     },
+     {
+      "id": "r2",
+      "original": "二"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": false,
+   "error": "OCR r1: thiếu văn bản hoặc vượt 4.000 ký tự."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "r1",
+      "original": "一",
+      "ocrAlternatives": [
+       "a",
+       "b",
+       "c"
+      ]
+     },
+     {
+      "id": "r2",
+      "original": "二"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": false,
+   "error": "OCR: danh sách cách đọc khác không hợp lệ."
+  },
+  {
+   "input": {
+    "regions": [
+     {
+      "id": "r1",
+      "original": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     },
+     {
+      "id": "r2",
+      "original": "二"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": false,
+   "error": "OCR r1: thiếu văn bản hoặc vượt 4.000 ký tự."
+  }
+ ],
+ "translated": [
+  {
+   "input": {
+    "translations": [
+     {
+      "id": "r1",
+      "translated": " Một "
+     },
+     {
+      "id": "r2",
+      "translated": "Hai"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": true,
+   "output": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "translated": "Một"
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ],
+     "translated": "Hai"
+    }
+   ]
+  },
+  {
+   "input": {
+    "translations": [
+     {
+      "id": "r1",
+      "translated": ""
+     },
+     {
+      "id": "r2",
+      "translated": "Hai"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": false,
+   "error": "Dịch r1: thiếu văn bản hoặc vượt 4.000 ký tự."
+  },
+  {
+   "input": {
+    "translations": [
+     {
+      "id": "r1",
+      "translated": "Một"
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "r1",
+     "box": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "id": "r2",
+     "box": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "ok": false,
+   "error": "Dịch: thiếu hoặc thừa vùng so với đầu vào (cần 2, nhận 1)."
+  }
+ ],
+ "restoration": [
+  {
+   "input": {
+    "method": "lama",
+    "patches": [
+     {
+      "box": [
+       1,
+       1,
+       10,
+       10
+      ],
+      "image": "data:image/png;base64,iVBORw0KGgo="
+     }
+    ],
+    "maskedPixels": 10,
+    "imagePixels": 100
+   },
+   "ok": true,
+   "output": {
+    "method": "lama",
+    "patches": [
+     {
+      "box": [
+       1,
+       1,
+       10,
+       10
+      ],
+      "image": "data:image/png;base64,iVBORw0KGgo="
+     }
+    ],
+    "maskedPixels": 10,
+    "imagePixels": 100
+   }
+  },
+  {
+   "input": {
+    "method": "lama",
+    "patches": [
+     {
+      "box": [
+       995,
+       1,
+       10,
+       10
+      ],
+      "image": "data:image/png;base64,iVBORw0KGgo="
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Phục hồi nền: patch nằm ngoài ảnh."
+  },
+  {
+   "input": {
+    "method": "lama",
+    "patches": [
+     {
+      "box": [
+       1,
+       1,
+       10,
+       10
+      ],
+      "image": "data:image/jpeg;base64,AAAA"
+     }
+    ]
+   },
+   "ok": false,
+   "error": "Phục hồi nền: PNG không hợp lệ hoặc quá lớn."
+  },
+  {
+   "input": {
+    "method": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "patches": []
+   },
+   "ok": false,
+   "error": "Phục hồi nền: dữ liệu không hợp lệ."
+  },
+  {
+   "input": {
+    "method": "lama"
+   },
+   "ok": false,
+   "error": "Phục hồi nền: dữ liệu không hợp lệ."
+  }
+ ],
+ "validateInput": [
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 100,
+    "height": 200
+   },
+   "ok": true,
+   "output": {
+    "image": "data:image/png;base64,AAAA",
+    "width": 100,
+    "height": 200,
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi"
+   }
+  },
+  {
+   "input": {
+    "sourceLanguage": "auto",
+    "targetLanguage": "en",
+    "image": "data:image/jpeg;base64,AAAA",
+    "width": 100,
+    "height": 200,
+    "bypassCache": true,
+    "sourceType": "canvas",
+    "context": "legacy"
+   },
+   "ok": true,
+   "output": {
+    "image": "data:image/jpeg;base64,AAAA",
+    "width": 100,
+    "height": 200,
+    "sourceLanguage": "auto",
+    "targetLanguage": "en",
+    "sourceType": "canvas",
+    "bypassCache": true
+   }
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "auto",
+    "image": "data:image/png;base64,AAAA",
+    "width": 1,
+    "height": 1
+   },
+   "ok": false,
+   "error": "Ngôn ngữ không hợp lệ."
+  },
+  {
+   "input": {
+    "sourceLanguage": "xx",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 1,
+    "height": 1
+   },
+   "ok": false,
+   "error": "Ngôn ngữ không hợp lệ."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/gif;base64,AAAA",
+    "width": 1,
+    "height": 1
+   },
+   "ok": false,
+   "error": "Ảnh phải là PNG, JPEG hoặc WebP dạng base64."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AA AA",
+    "width": 1,
+    "height": 1
+   },
+   "ok": false,
+   "error": "Ảnh phải là PNG, JPEG hoặc WebP dạng base64."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 0,
+    "height": 1
+   },
+   "ok": false,
+   "error": "Ảnh vượt giới hạn 40 triệu pixel."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 10000,
+    "height": 5000
+   },
+   "ok": false,
+   "error": "Ảnh vượt giới hạn 40 triệu pixel."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 16385,
+    "height": 10
+   },
+   "ok": false,
+   "error": "Ảnh tối đa 16.384 pixel mỗi chiều. Hãy chia ảnh cuộn dài."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 1.5,
+    "height": 10
+   },
+   "ok": false,
+   "error": "Ảnh vượt giới hạn 40 triệu pixel."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 1,
+    "height": 1,
+    "bypassCache": "yes"
+   },
+   "ok": false,
+   "error": "Tùy chọn bỏ qua cache không hợp lệ."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 1,
+    "height": 1,
+    "sourceType": "video"
+   },
+   "ok": false,
+   "error": "Nguồn ảnh không hợp lệ."
+  },
+  {
+   "input": {
+    "sourceLanguage": "ja",
+    "targetLanguage": "vi",
+    "image": "data:image/png;base64,AAAA",
+    "width": 1,
+    "height": 1,
+    "context": 5
+   },
+   "ok": false,
+   "error": "Ngữ cảnh không hợp lệ."
+  },
+  {
+   "input": null,
+   "ok": false,
+   "error": "Yêu cầu không hợp lệ."
+  }
+ ]
+}

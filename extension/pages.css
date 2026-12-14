@@ -1,0 +1,45 @@
+/* Layout of the popup and the options page. Colors,
+   type and controls come from ui-kit/tokens.css and ui-kit/components.css. */
+html, body { margin: 0; }
+body.ml { min-height: 100%; }
+.popup { width: 360px; padding: var(--space-lg); display: grid; gap: var(--space-md); }
+.popup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-sm); font-weight: 600; font-size: var(--heading-size); }
+.brand img { width: 20px; height: 20px; border-radius: 5px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
+.actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
+/* Pairing: the six digits the app window shows, typed here. */
+.pair-form { display: flex; gap: var(--space-sm); align-items: center; margin-top: var(--space-sm); }
+.pair-form[hidden] { display: none; }
+.pair-input { width: 12em; flex: none; font-size: 18px; font-weight: 600; letter-spacing: 1px; font-variant-numeric: tabular-nums; text-align: center; text-transform: uppercase; }
+[hidden] { display: none !important; }
+
+.options { max-width: 720px; padding: var(--space-xl) var(--space-xl) var(--space-xxl); }
+.options .ml-title { margin-bottom: var(--space-xl); }
+.options .ml-group { max-width: 640px; }
+.options .sizes { max-width: 360px; }
+.options .font { max-width: 360px; }
+.preview { width: 260px; height: 120px; display: block; margin-top: var(--space-xs); }
+.troubles { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-md); }
+.troubles strong { display: block; font-size: var(--label-size); }
+@media (max-width: 520px) { .options { padding: var(--space-lg); } }
+
+/* Bắt đầu: numbered steps, ticked from what the extension sees. */
+.welcome { max-width: 680px; padding: var(--space-xl) var(--space-xl) var(--space-xxl); display: grid; gap: var(--space-md); }
+.welcome-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; }
+.welcome .ml-title { margin: var(--space-sm) 0 0; }
+.welcome .intro { margin: 0 0 var(--space-sm); font-size: var(--body-size); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; }
+.step { display: grid; grid-template-columns: 28px 1fr; gap: var(--space-md); padding: var(--space-md) 0; border-top: 1px solid var(--rule); }
+.step:first-child { border-top: 0; }
+.step .ml-heading { margin: 3px 0 var(--space-xxs); }
+.step .ml-caption { margin: 0; }
+.step-body { display: grid; gap: var(--space-xs); }
+.marker { width: 28px; height: 28px; border-radius: 14px; box-sizing: border-box; border: 1.5px solid var(--edge); display: grid; place-items: center;
+  font-size: var(--label-size); font-weight: 600; color: var(--ink-soft); }
+.step[data-state="current"] .marker { border-color: var(--teal); background: var(--teal-wash); color: var(--teal); }
+.step[data-state="done"] .marker { border: 0; background: var(--teal); color: var(--teal-ink); }
+.step[data-state="waiting"] .ml-heading { color: var(--ink-soft); }
+.welcome-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); border-top: 1px solid var(--rule); padding-top: var(--space-md); }
+.welcome-foot .ml-caption { margin: 0; }
+@media (max-width: 520px) { .welcome { padding: var(--space-lg); } .welcome-foot { flex-direction: column; align-items: flex-start; } }

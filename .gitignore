@@ -1,0 +1,27 @@
+# Credentials (retain only the configuration template)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime, generated builds, packages and user datasets
+.runtime/
+node_modules/
+__pycache__/
+/dist/
+/data/
+/datasets/
+/work/
+/coverage/
+/target/
+*.zip
+*.xpi
+*.log
+
+# Local tools and operating-system metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

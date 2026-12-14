@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "revision": "catalog-ocr-v1",
+  "runtimeVersion": "1.24.4",
+  "models": {
+    "charspot-small": {
+      "name": "CharSpot Small",
+      "revision": "72ca29202673880ca9c67b1c02c107535be4472b",
+      "repository": "muscgab/manga-ocr-charspot-small",
+      "license": "cc-by-nc-sa-4.0",
+      "files": {
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        "LICENSE_MODEL": {
+          "sha256": "e66c269d4819aaab34b49ef5220c4ddab6756f21bb5180761a4eb8561f2b7bbd",
+          "bytes": 20850
+        },
+        "NOTICE.md": {
+          "sha256": "6f81dc2287f230c2d1329dd819552313d2e920e64d820c36f2a514073a449d35",
+          "bytes": 3097
+        },
+        "README.md": {
+          "sha256": "5291292e48d623bf3eb2e503e77e9c230a6f1058f582c9a5faccad99a7581253",
+          "bytes": 16451
+        },
+        "SHA256SUMS": {
+          "sha256": "4983b5f415556edfbf64cd57385e4520e9ca063dfafc0e58729106df5f2e133e",
+          "bytes": 1708
+        },
+        "config.json": {
+          "sha256": "fbab49bfbfee9e9fee22e74288202a7928e268e9b03de185aa9e206614b0a65c",
+          "bytes": 645
+        },
+        "manga_ocr_charspot_small/__init__.py": {
+          "sha256": "8693db4d83b64d8e2fdd994901c3c7ae2af6135041e0ecbcdcf98460ab48e1c7",
+          "bytes": 2560
+        },
+        "manga_ocr_charspot_small/backends/__init__.py": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "manga_ocr_charspot_small/backends/cuda.py": {
+          "sha256": "60cbe33a615265ccdd6f85aa580d14f6526d26e60499f2fe68cf537f0a708235",
+          "bytes": 19080
+        },
+        "manga_ocr_charspot_small/backends/onnx.py": {
+          "sha256": "2da0c938e3f4c623969cdfb39f1279a20e8e09fecfb088850d67e4e5e7f70ca9",
+          "bytes": 1380
+        },
+        "manga_ocr_charspot_small/cli.py": {
+          "sha256": "0919dbc6354d2abb7b02fc70d3c38ff5e51757a0ba1aba38fc8fb4be1d070f28",
+          "bytes": 1052
+        },
+        "manga_ocr_charspot_small/core.py": {
+          "sha256": "a907e94f21b40641027d014dfea36df6489997809dd053dca3987d4965650a65",
+          "bytes": 5511
+        },
+        "manga_ocr_charspot_small/gpu_preprocess.py": {
+          "sha256": "391647938bce2d5cc425097ff4fd14fa270c6b68ac9026cf0cc60dcd6af8a598",
+          "bytes": 4920
+        },
+        "manga_ocr_charspot_small/model.py": {
+          "sha256": "4ec554862b56171bbd85a42b7e27d88621b24617a5ddbbffd2091dfe421e7895",
+          "bytes": 9651
+        },
+        "model.onnx": {
+          "sha256": "05fb79760f8e3dbc989b61f23a34c46b511818a2166573ce7e41d994f4403843",
+          "bytes": 43992111
+        },
+        "pyproject.toml": {
+          "sha256": "1d02cb72c1dfa6cff8ef343a68b1b6a1c5e7cf3edbe7dea2a743bd85f058c44a",
+          "bytes": 698
+        },
+        "vocab.json": {
+          "sha256": "9f72fc7852b1432bcb61b3b94b2e4cd8abef52b01e9051550a6a3070e2b314d5",
+          "bytes": 62244
+        },
+        "model-gpu.onnx": {
+          "sha256": "9364df7d6f4ecf2ab9f2c8e20446afdce921a17ed295df5df18e49685517885e",
+          "bytes": 44251174
+        },
+        "model.safetensors": {
+          "sha256": "3dec28460e10353b8a12d0e6d252bff9b892ec2d12ffb7a3d81ae02532963286",
+          "bytes": 43860012
+        }
+      },
+      "graph": "model-gpu.onnx",
+      "gpuCapacity": {
+        "candidates": 128,
+        "characters": 64
+      },
+      "purpose": "Nhanh, nh\u1eb9 tr\u00ean CPU"
+    },
+    "nar-r16": {
+      "name": "NAR Small R16",
+      "revision": "8cc14c152ccb21da3aa88fa51a92766537c12da2",
+      "repository": "muscgab/manga-ocr-nar-small",
+      "license": "cc-by-nc-sa-4.0",
+      "files": {
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        "LICENSE_MODEL": {
+          "sha256": "e66c269d4819aaab34b49ef5220c4ddab6756f21bb5180761a4eb8561f2b7bbd",
+          "bytes": 20850
+        },
+        "NOTICE.md": {
+          "sha256": "2ac6cbd920832dd5c7038866a3e36c4bb9174d074c2a492ba0e5165948cd173f",
+          "bytes": 3000
+        },
+        "README.md": {
+          "sha256": "70fe7556eaf4485340f5db15c628d36a11be0c9d7d3ebec114b2f4ebd4848e67",
+          "bytes": 6248
+        },
+        "SHA256SUMS": {
+          "sha256": "ef9f34596921a270dd4dbd37429f0e087a95b530bcb6f5c044d38f2716427924",
+          "bytes": 1718
+        },
+        "THIRD_PARTY_LICENSE_MONKEYOCRV2": {
+          "sha256": "0977b6c98fc9e60d620baff8a3e28dc3876538ea66d3bddabd0e6c20d3401cbb",
+          "bytes": 292
+        },
+        "config.json": {
+          "sha256": "9a55c454e4a54cfa807ae58ba0f1025ffd2f1f5cfa775faeadc3b3f693f876c3",
+          "bytes": 1684
+        },
+        "manga_ocr_nar_small/__init__.py": {
+          "sha256": "d9d741390c700defd40954357f285a59bea95a894303ff80db83224c351816c7",
+          "bytes": 2760
+        },
+        "manga_ocr_nar_small/backends/__init__.py": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        "manga_ocr_nar_small/backends/cuda.py": {
+          "sha256": "1f1a37f65ec2a8868fd9a7300a1364dee085a8241b2a4c5195205ff8b6984108",
+          "bytes": 4907
+        },
+        "manga_ocr_nar_small/backends/pytorch.py": {
+          "sha256": "03359cd002ee6e7da4d19e68ae8b9fc12c84350855510f15d4e67ba50d96aa4c",
+          "bytes": 2025
+        },
+        "manga_ocr_nar_small/cli.py": {
+          "sha256": "647ff31f40539a856fa0ecac2dfeb87826615ca0abc25267e5d8ee58c7418a39",
+          "bytes": 1022
+        },
+        "manga_ocr_nar_small/gpu_preprocess.py": {
+          "sha256": "bba5d0be5ba897f9e81874385a1565f6de25857411cd718ace1a1fa70b13bd08",
+          "bytes": 5140
+        },
+        "manga_ocr_nar_small/model.py": {
+          "sha256": "0912975a39f41fe15cf6a1abb83726b8965f58d0e3e44dbe9a2ce3a5cea0f585",
+          "bytes": 13978
+        },
+        "manga_ocr_nar_small/preprocess.py": {
+          "sha256": "5d7f638a035c711086e84041774ab9bce41a3554aa17c1fe7c6054bb0bfc1681",
+          "bytes": 2894
+        },
+        "manga_ocr_nar_small/vocab.py": {
+          "sha256": "1a26e7e3dde417ddd0752971f85c6efe082203dbdd6dda8d45ca47fa8b6112f9",
+          "bytes": 701
+        },
+        "model.safetensors": {
+          "sha256": "bc7418e27d476f86bb5984b45974d69cf9f7623eff6b9b57012df2c8fc9920a3",
+          "bytes": 217035140
+        },
+        "nar_vocabulary_6817.json": {
+          "sha256": "9f1059427b54216c869dbf1244157f86bef74b1a0061c46a6001402c6f0c1dbf",
+          "bytes": 48538
+        },
+        "pyproject.toml": {
+          "sha256": "09337ceaf741ae34bbba7ea2ed757402340de7a5886d0015280b5e943c49b8ab",
+          "bytes": 608
+        },
+        "model-gpu.onnx": {
+          "sha256": "d9aa274b4930cb13b9894b09a60ea39cd87d6941f99acceb00a9a8b707ba1cb3",
+          "bytes": 213297109
+        }
+      },
+      "graph": "model-gpu.onnx",
+      "gpuCapacity": {
+        "characters": 160
+      },
+      "purpose": "\u01afu ti\u00ean ch\u1ea5t l\u01b0\u1ee3ng; khuy\u00ean d\u00f9ng GPU t\u01b0\u01a1ng th\u00edch"
+    }
+  }
+}

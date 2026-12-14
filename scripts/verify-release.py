@@ -1,0 +1,213 @@
+"""Check the release ZIPs as a user receives them; never reads credentials or a user runtime.
+
+    python -I -B scripts/verify-release.py --output <folder> --version <version> [--commit <sha>]
+
+The portable ZIP must:
+- hold only `Manga-Lens-Local/...` entries, no `..`, no drive letters, no case-insensitive duplicates;
+- hold no `.env`, no GGUF, no settings, pairing, cache or log of anyone;
+- match its FILES-SHA256SUMS.txt for every file, and payload.json for every file of app/.runtime;
+- carry every pin of reader/*-lock.json with the same hash, llama-server unpacked, the CTD source with its LICENSE;
+- have MangaLens.exe and Uninstall.exe as x64 PE files, and both extensions at this version.
+"""
+import sys
+
+if not __debug__:
+    sys.exit('verify-release: every check is an assert; run without -O.')
+
+import argparse
+import hashlib
+import json
+import struct
+import unicodedata
+import zipfile
+from pathlib import Path, PurePosixPath
+
+PREFIX = 'Manga-Lens-Local/'
+REQUIRED = ['MangaLens.exe', 'Uninstall.exe', 'START-HERE.html', 'FILES-SHA256SUMS.txt', 'portable-manifest.json',
+            'runtimes/python/python.exe', 'runtimes/python/LICENSE.txt',
+            'app/payload.json', 'app/THIRD_PARTY.md', 'app/THIRD_PARTY-RUST.md', 'app/CHANGELOG.md',
+            'app/reader/service.py', 'app/reader/ctd_service.py', 'app/reader/launch_local.py', 'app/reader/translator-lock.json',
+            'app/dist/chromium/manifest.json', 'app/dist/firefox/manifest.json',
+            'app/.runtime/ctd/source.zip', 'app/.runtime/ctd/vendor/LICENSE', 'app/.runtime/translator/LICENSE-llama.cpp']
+# Files a user's run creates; none may ship.
+PRIVATE = ['settings.json', 'paired-clients.json', 'installation-id', 'access-locked', 'app.lock', 'save-journal.json', 'auth-token', 'desktop-preferences.json', 'portable-location.json']
+LIBRARIES = ['torch/__init__.py', 'torch/lib/torch_cpu.dll', 'manga_ocr/ocr.py', 'transformers/__init__.py', 'cv2/__init__.py', 'onnxruntime/__init__.py']
+
+
+def sha(content):
+    return hashlib.sha256(content).hexdigest()
+
+
+def is_x64_pe(content):
+    if content[:2] != b'MZ':
+        return False
+    offset = struct.unpack_from('<I', content, 0x3C)[0]
+    return content[offset:offset + 4] == b'PE\0\0' and struct.unpack_from('<H', content, offset + 4)[0] == 0x8664
+
+
+def verify_payload(archive, names):
+    app = PREFIX + 'app/'
+    payload = json.loads(archive.read(app + 'payload.json'))
+    assert payload['schemaVersion'] == 2 and payload['components'] == ['detector', 'ocr', 'restorer'] and payload['translationModelBundled'] is False
+    listed = set()
+    for record in payload['files']:
+        path = record['path']
+        assert path.startswith('.runtime/') and '..' not in PurePosixPath(path).parts and path not in listed, path
+        content = archive.read(app + path)
+        assert len(content) == record['bytes'] and sha(content) == record['sha256'], path
+        listed.add(path)
+    shipped = {name[len(app):] for name in names if name.startswith(app + '.runtime/')}
+    assert listed == shipped, f'payload.json and the ZIP differ: {sorted(listed ^ shipped)[:5]}'
+
+    read = lambda name: json.loads(archive.read(app + 'reader/' + name))
+    ctd, ocr, lama, llm = (read(name + '-lock.json') for name in ['ctd', 'ocr', 'restorer', 'translator'])
+    pins = {'ctd/comictextdetector.onnx': ctd['modelSha256'], 'ctd/source.zip': ctd['sourceSha256'], 'restorer/big-lama.pt': lama['sha256'],
+            'translator/LICENSE-llama.cpp': llm['runtime']['licenseSha256']}
+    snapshot = 'model-cache/models--' + ocr['repo'].replace('/', '--') + '/snapshots/' + ocr['revision']
+    for file in ocr['files']:
+        if file.get('sha256'):
+            pins[snapshot + '/' + file['name']] = file['sha256']
+        else:
+            content = archive.read(app + '.runtime/' + snapshot + '/' + file['name'])
+            assert hashlib.sha1(b'blob ' + str(len(content)).encode() + b'\0' + content).hexdigest() == file['gitSha1'], file['name']
+    for model, entry in read('ocr-catalog-lock.json')['models'].items():
+        for name, record in entry['files'].items():
+            pins['ocr-models/' + model + '/' + name] = record['sha256']
+    for model, entry in read('detector-catalog-lock.json')['models'].items():
+        for name, record in entry.get('files', {}).items():
+            pins['detector-models/' + model + '/' + name] = record['sha256']
+    for path, expected in pins.items():
+        assert sha(archive.read(app + '.runtime/' + path)) == expected, path
+    servers = [name for name in shipped if name.startswith('.runtime/translator/llama/') and name.lower().endswith('/llama-server.exe')]
+    assert len(servers) == 1, servers
+    assert not any(name.endswith('llama-vulkan.zip') for name in shipped), 'the llama archive is unpacked, not shipped'
+    for library in LIBRARIES:
+        assert '.runtime/reader-venv/Lib/site-packages/' + library in shipped, library
+    return len(listed)
+
+
+def zip_names(version):
+    return [f'manga-lens-local-windows-x64-{version}.zip', f'manga-lens-chromium-{version}.zip', f'manga-lens-firefox-{version}.zip']
+
+
+def check_sums(lines, version):
+    """The SHA256SUMS lines: exactly the three ZIPs of `version`, once each,
+    each with a 64-hex SHA-256. Returns {name: sha256}."""
+    expected = zip_names(version)
+    found = {}
+    for line in lines:
+        digest, separator, name = line.partition('  ')
+        if not separator or len(digest) != 64 or any(ch not in '0123456789abcdef' for ch in digest):
+            raise ValueError(f'malformed SHA256SUMS line: {line!r}')
+        if name not in expected or name in found:
+            raise ValueError(f'unexpected or repeated name in SHA256SUMS: {name!r}')
+        found[name] = digest
+    if sorted(found) != sorted(expected):
+        raise ValueError(f'SHA256SUMS lists {sorted(found)}, expected {sorted(expected)}')
+    return found
+
+
+def raw_names(archive):
+    """Member names as stored: zipfile turns a backslash into '/' in
+    namelist() on Windows, so a check of namelist() cannot see one."""
+    return [info.orig_filename for info in archive.infolist()]
+
+
+def check_member_names(names, what):
+    """Every member of a shipped ZIP is a plain relative file path
+    (write-zip.py writes files only), and no two are the same name on Windows.
+    Refuses directory entries, backslashes, empty, '.' or '..' components, and
+    names equal after NFC normalisation and Unicode case folding."""
+    seen = {}
+    for name in names:
+        if '\\' in name or any(part in ('', '.', '..') for part in name.split('/')):
+            raise ValueError(f'{what}: bad member name {name!r}')
+        key = unicodedata.normalize('NFC', name).casefold()
+        if key in seen:
+            raise ValueError(f'{what}: {name!r} and {seen[key]!r} are one name on Windows')
+        seen[key] = name
+
+
+def check_extension_copy(portable, extension, browser):
+    """The standalone extension ZIP holds exactly the files of
+    app/dist/<browser>/ in the portable ZIP, byte for byte."""
+    prefix = PREFIX + f'app/dist/{browser}/'
+    # A repeated (or case-twin) entry could hide bytes behind another of the same name.
+    check_member_names(raw_names(extension), f'{browser} extension ZIP')
+    alone_list = extension.namelist()
+    inside = {name[len(prefix):] for name in portable.namelist() if name.startswith(prefix) and not name.endswith('/')}
+    alone = set(alone_list)
+    if inside != alone:
+        raise ValueError(f'{browser}: the extension ZIP and the portable copy differ: {sorted(inside ^ alone)[:5]}')
+    for name in alone:
+        if extension.read(name) != portable.read(prefix + name):
+            raise ValueError(f'{browser}: {name} differs between the extension ZIP and the portable copy')
+
+
+def verify(output, version, commit=None):
+    portable = output / f'manga-lens-local-windows-x64-{version}.zip'
+    with zipfile.ZipFile(portable) as archive:
+        assert archive.testzip() is None
+        check_member_names(raw_names(archive), 'portable ZIP')
+        names = archive.namelist()
+        for name in names:
+            parts = PurePosixPath(name).parts
+            assert name.startswith(PREFIX) and '..' not in parts and ':' not in name and '\\' not in name, name
+            assert parts[-1] != '.env' and not name.lower().endswith(('.gguf', '.partial', '.log')), name
+            # The pinned Python runtime ships the standard library's bytecode; nothing else may.
+            if not name.startswith(PREFIX + 'runtimes/python/'):
+                assert '__pycache__' not in parts and not name.endswith('.pyc'), name
+            assert parts[-1] not in PRIVATE, name
+            assert not (len(parts) > 3 and parts[2] == '.runtime' and parts[3] in ('cache', 'logs', 'temp', 'models')), name
+        for required in REQUIRED:
+            assert PREFIX + required in names, required
+        manifest = json.loads(archive.read(PREFIX + 'portable-manifest.json').decode('utf-8-sig'))
+        assert manifest['product'] == 'manga-lens' and manifest['version'] == version and manifest['platform'] == 'windows-x64'
+        assert manifest['translationModelBundled'] is False
+        if commit:
+            assert manifest['sourceCommit'] == commit
+        assert manifest['displayVersion'] in archive.read(PREFIX + 'START-HERE.html').decode('utf-8')
+        payload_files = verify_payload(archive, names)
+        for browser in ['chromium', 'firefox']:
+            extension = json.loads(archive.read(PREFIX + f'app/dist/{browser}/manifest.json'))
+            assert extension['version'] == version and 'key' not in extension
+            for page in ['options.html', 'popup.html', 'welcome.html']:
+                assert '{{APP_VERSION}}' not in archive.read(PREFIX + f'app/dist/{browser}/{page}').decode('utf-8')
+        listed = set()
+        for line in archive.read(PREFIX + 'FILES-SHA256SUMS.txt').decode('utf-8-sig').splitlines():
+            digest, name = line.split('  ', 1)
+            assert sha(archive.read(PREFIX + name)) == digest, name
+            listed.add(PREFIX + name)
+        assert listed == set(names) - {PREFIX + 'FILES-SHA256SUMS.txt'}
+        for exe in ['MangaLens.exe', 'Uninstall.exe']:
+            assert is_x64_pe(archive.read(PREFIX + exe)), exe
+        report = {'portableFiles': len(names), 'payloadFiles': payload_files, 'allFileHashes': 'verified', 'sourceCommit': manifest['sourceCommit']}
+    with zipfile.ZipFile(portable) as portable_archive:
+        for browser in ['chromium', 'firefox']:
+            with zipfile.ZipFile(output / f'manga-lens-{browser}-{version}.zip') as archive:
+                assert archive.testzip() is None
+                extension = json.loads(archive.read('manifest.json'))
+                assert extension['version'] == version and ('service_worker' in extension['background']) == (browser == 'chromium')
+                check_extension_copy(portable_archive, archive, browser)
+    sums = check_sums((output / f'SHA256SUMS-{version}.txt').read_text('utf-8-sig').splitlines(), version)
+    for name, digest in sums.items():
+        with (output / name).open('rb') as stream:
+            assert hashlib.file_digest(stream, 'sha256').hexdigest() == digest, name
+    print(json.dumps(report))
+    return report
+
+
+def release_assets(output, version):
+    """The files a release uploads: the three ZIPs and their checksums."""
+    output = Path(output)
+    return [output / f'manga-lens-local-windows-x64-{version}.zip', output / f'manga-lens-chromium-{version}.zip',
+            output / f'manga-lens-firefox-{version}.zip', output / f'SHA256SUMS-{version}.txt']
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--version', required=True)
+    parser.add_argument('--commit')
+    arguments = parser.parse_args()
+    verify(arguments.output, arguments.version, arguments.commit)

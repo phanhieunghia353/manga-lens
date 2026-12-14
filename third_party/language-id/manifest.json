@@ -1,0 +1,89 @@
+{
+  "source": "https://github.com/wooorm/franc",
+  "modifications": "Bare runtime imports rewritten to sibling relative paths; source otherwise unchanged.",
+  "packages": [
+    {
+      "name": "franc-min",
+      "version": "6.2.0",
+      "license": "MIT",
+      "registryIntegrity": "sha512-1uDIEUSlUZgvJa2AKYR/dmJC66v/PvGQ9mWfI9nOr/kPpMFyvswK0gPXOwpYJYiYD008PpHLkGfG58SPjQJFxw==",
+      "files": [
+        {
+          "file": "data.js",
+          "upstreamSha256": "8a9e225daa848446d520eefa658cae854bc945a6ae871547603f46f8323f148c",
+          "vendoredSha256": "4f4c5db5528d40f5746818e056d03b1a10fab3933f81b91692deb4f55bb008c6"
+        },
+        {
+          "file": "expressions.js",
+          "upstreamSha256": "228dbf44b56563664e528471f65145fb85a371aea5f8a9d222602cbde8706dc3",
+          "vendoredSha256": "2d28af4caf052fca197ec5ec4de68be954ee7df17af3763bae4744e5fcfdfa23"
+        },
+        {
+          "file": "index.js",
+          "upstreamSha256": "fea38fa2a7a0ce2dc11a5ec2689b573e33d1ba1448548582ae1badc3bb6712c7",
+          "vendoredSha256": "53fa13cde00df24ea76b4ef8830eeef2efd88f50f7d7a08ee3562ae6b98881b0"
+        },
+        {
+          "file": "license",
+          "upstreamSha256": "f5e0c5c44706ddda7ac2f9096f848222f1e0e90f88643955041c2735be84592b",
+          "vendoredSha256": "f5e0c5c44706ddda7ac2f9096f848222f1e0e90f88643955041c2735be84592b"
+        }
+      ],
+      "licenseSource": "https://github.com/wooorm/franc/blob/3f9f0b51a96c5df32a407dad865a3011ac0fa2d1/license"
+    },
+    {
+      "name": "trigram-utils",
+      "version": "2.0.1",
+      "license": "MIT",
+      "registryIntegrity": "sha512-nfWIXHEaB+HdyslAfMxSqWKDdmqY9I32jS7GnqpdWQnLH89r6A5sdk3fDVYqGAZ0CrT8ovAFSAo6HRiWcWNIGQ==",
+      "files": [
+        {
+          "file": "index.js",
+          "upstreamSha256": "684ed4701fcc87a03c7b9f62e486b23bbd57a643928b2d0713bb4c5c9a2188c2",
+          "vendoredSha256": "8d13d5f0d1a48427fb7c132192299d542b2f269ee2bcd40125a29c86f4a82cf1"
+        },
+        {
+          "file": "license",
+          "upstreamSha256": "9966260ba3ea9d6a5f839297dca80ddc99735a34b4ae82811cac7b956d2e3afd",
+          "vendoredSha256": "58ed9e03ecc6525f463f647fec9c61a33616665a1cb692b8a99a2c38a05eaead"
+        }
+      ]
+    },
+    {
+      "name": "n-gram",
+      "version": "2.0.2",
+      "license": "MIT",
+      "registryIntegrity": "sha512-S24aGsn+HLBxUGVAUFOwGpKs7LBcG4RudKU//eWzt/mQ97/NMKQxDWHyHx63UNWk/OOdihgmzoETn1tf5nQDzQ==",
+      "files": [
+        {
+          "file": "index.js",
+          "upstreamSha256": "233b785c903a4636539e8fb17d59ceee3598b80351b260760ffc93643ef8b3a3",
+          "vendoredSha256": "1f32ae6d88e0e6bc041cd85c0e86db57cec059cb4bf12c42552e9fedd97e28ce"
+        },
+        {
+          "file": "license",
+          "upstreamSha256": "9966260ba3ea9d6a5f839297dca80ddc99735a34b4ae82811cac7b956d2e3afd",
+          "vendoredSha256": "58ed9e03ecc6525f463f647fec9c61a33616665a1cb692b8a99a2c38a05eaead"
+        }
+      ]
+    },
+    {
+      "name": "collapse-white-space",
+      "version": "2.1.0",
+      "license": "MIT",
+      "registryIntegrity": "sha512-loKTxY1zCOuG4j9f6EPnuyyYkf58RnhhWTvRoZEokgB+WbdXehfjFviyOVYkqzEWz1Q5kRiZdBYS5SwxbQYwzw==",
+      "files": [
+        {
+          "file": "index.js",
+          "upstreamSha256": "8556c235f90235b036ab86ebcea0dd6f17b043bfb6f0d21b22f246d6057377f3",
+          "vendoredSha256": "b38ef5ff0c7228c5d4b50dc1df7c1b09b12c755e93591012684c4353856b0b88"
+        },
+        {
+          "file": "license",
+          "upstreamSha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf",
+          "vendoredSha256": "5560958fcf5db8766e080803fba631cc0e6d73d4207da13749034cfd1502777d"
+        }
+      ]
+    }
+  ]
+}

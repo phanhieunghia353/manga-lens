@@ -1,0 +1,69 @@
+// Uninstall.exe's window: what it is doing while it checks the folder and
+// deletes, and the question in between. No percentage (none would be
+// honest): a turning spinner while it works. Every text comes from Rust
+// (`tr!`), so nothing here needs a translation.
+import { Spinner } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Title, Caption, Button } from "widgets.slint";
+
+export component UninstallWindow inherits Window {
+    title: "Manga Lens";
+    icon: @image-url("../../../extension/icons/48.png");
+    preferred-width: 520px;
+    min-width: 400px;
+    background: Theme.paper;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.body-size;
+
+    in property <string> heading;
+    in property <string> detail;
+    in-out property <int> theme-mode <=> Theme.mode;
+    // The question: both buttons, Cancel focused so Enter never deletes.
+    in property <bool> asking;
+    in property <string> remove-text;
+    in property <string> keep-text;
+    callback answer(bool);
+
+    VerticalLayout {
+        padding: Theme.space-xl;
+        spacing: Theme.space-lg;
+        // Extra height (a window left taller by the question) stays below the content.
+        alignment: start;
+        HorizontalLayout {
+            spacing: Theme.space-lg;
+            alignment: start;
+            if !root.asking : Spinner {
+                indeterminate: true;
+                width: 32px;
+                height: 32px;
+                accessible-label: root.heading;
+            }
+            VerticalLayout {
+                spacing: Theme.space-xs;
+                alignment: center;
+                Title {
+                    text: root.heading;
+                    wrap: word-wrap;
+                }
+                Caption {
+                    text: root.detail;
+                }
+            }
+        }
+        if root.asking : HorizontalLayout {
+            spacing: Theme.space-sm;
+            alignment: end;
+            vertical-stretch: 0;
+            Button {
+                text: root.keep-text;
+                init => { self.focus(); }
+                clicked => { root.answer(false); }
+            }
+            Button {
+                text: root.remove-text;
+                primary: true;
+                clicked => { root.answer(true); }
+            }
+        }
+    }
+}

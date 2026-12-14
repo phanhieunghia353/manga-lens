@@ -1,0 +1,12 @@
+{
+  "repo": "kha-white/manga-ocr-base",
+  "revision": "aa6573bd10b0d446cbf622e29c3e084914df9741",
+  "files": [
+    {"name":"config.json","bytes":77546,"gitSha1":"deb78906462c7ea5a5b891c7873461c5fed28d0d"},
+    {"name":"preprocessor_config.json","bytes":228,"gitSha1":"b7414e73cf93e2818ed2c82d3d7bfc0d85991c13"},
+    {"name":"pytorch_model.bin","bytes":444135475,"sha256":"c63e0bb5b3ff798c5991de18a8e0956c7ee6d1563aca6729029815eda6f5c2eb"},
+    {"name":"special_tokens_map.json","bytes":112,"gitSha1":"e7b0375001f109a6b8873d756ad4f7bbb15fbaa5"},
+    {"name":"tokenizer_config.json","bytes":486,"gitSha1":"a1f0a30b78d408adee24357ac88c51c65b4eaed6"},
+    {"name":"vocab.txt","bytes":24072,"gitSha1":"c2bd4e463e91d61f0c6e9a0cdaa221a50384c4dc"}
+  ]
+}

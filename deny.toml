@@ -1,0 +1,55 @@
+# cargo-deny policy for Manga Lens: `cargo deny check` runs before every
+# release, together with `cargo audit`. Checked against Cargo.lock.
+
+[graph]
+# Every target, not only the shipped Windows one: the code is not locked to Windows.
+all-features = false
+
+[advisories]
+# RustSec advisories. Vulnerabilities fail the check. "Unmaintained" notices are
+# reviewed by hand before each release; none has a known vulnerability.
+ignore = []
+
+[licenses]
+# Manga Lens is AGPL-3.0. Dependencies: permissive licenses, plus GPL-3.0 for
+# Slint, which the app takes under its GPL-3.0 option (compatible with the
+# AGPL-3.0; THIRD_PARTY.md; the app shows AboutSlint). A crate offered under
+# several licenses passes when one of them is allowed.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "ISC",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    "0BSD",
+    "GPL-3.0-only",
+]
+confidence-threshold = 0.9
+# The workspace's own crates are never published to crates.io.
+private = { ignore = true }
+# Mozilla's root certificates, as data. rustls-platform-verifier uses them on
+# wasm32 only; the app (Windows, macOS, Linux) checks against the system store
+# and never builds this crate.
+exceptions = [
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-root-certs" },
+]
+
+[bans]
+# Two versions of one crate are reported, not refused: they come from upstream.
+multiple-versions = "warn"
+wildcards = "deny"
+# The workspace crates point at each other by path (publish = false); every
+# crates.io dependency still needs a version.
+allow-wildcard-paths = true
+
+[sources]
+# crates.io only: no git dependency and no other registry.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

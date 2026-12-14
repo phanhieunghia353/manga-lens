@@ -1,0 +1,785 @@
+// Manga Lens controls drawn from the design tokens. Every control is
+// keyboard reachable, shows a focus ring, and exposes one accessible node with a
+// role and label (inner texts are hidden from the accessibility tree).
+//
+// Each control's FocusScope (keys) lies over its TouchArea (mouse). A FocusScope
+// takes focus on a press by default and swallows that press, so the first click
+// on a control did nothing. Every FocusScope here sets `focus-on-click: false`;
+// the TouchArea handles the click and gives focus itself where a ring helps.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+// Shared state of modal overlays (first-run guide and API consent dialog).
+// Controls with popups read this to close immediately and stay inert while an
+// overlay covers the window.
+export global Overlay {
+    in-out property <bool> guide-open: false;
+    in-out property <bool> consent-open: false;
+    out property <bool> open: guide-open || consent-open;
+    // Incremented when a popup closes itself due to an overlay opening, so the
+    // window can restore the overlay's intended initial focus if popup teardown
+    // displaced it.
+    in-out property <int> closed-count: 0;
+}
+
+// Current window dimensions so popups can stay inside the window.
+export global Viewport {
+    in-out property <length> width: 960px;
+    in-out property <length> height: 640px;
+}
+
+export component Icon inherits Image {
+    in property <color> tint: Theme.ink;
+    width: 16px;
+    height: 16px;
+    colorize: root.tint;
+    accessible-role: none;
+}
+
+export component FocusRing inherits Rectangle {
+    in property <length> radius: Theme.radius-control;
+    x: -3px;
+    y: -3px;
+    border-radius: root.radius + 3px;
+    border-width: Theme.focus-ring;
+    border-color: Theme.teal;
+}
+
+export component Button {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    min-height: Theme.control-height;
+    min-width: layout.min-width;
+    horizontal-stretch: 0;
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    Rectangle {
+        border-radius: Theme.radius-control;
+        background: !root.enabled ? Theme.shade
+            : root.primary ? (touch.has-hover ? Theme.teal-hover : Theme.teal)
+            : (touch.has-hover ? Theme.shade : Theme.sheet);
+        border-width: root.primary || !root.enabled ? 0 : 1px;
+        border-color: Theme.edge;
+    }
+    layout := HorizontalLayout {
+        padding-left: root.primary ? Theme.space-lg : Theme.space-md;
+        padding-right: self.padding-left;
+        spacing: Theme.space-xs + Theme.space-xxs;
+        alignment: center;
+        if root.has-icon : Icon {
+            source: root.icon;
+            cross-axis-self-alignment: center;
+            tint: label.color;
+        }
+        label := Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: Theme.label-size;
+            font-weight: Theme.label-weight;
+            color: !root.enabled ? Theme.ink-faint : root.primary ? Theme.teal-ink : Theme.ink;
+            accessible-role: none;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (!root.enabled) { return reject; }
+            if (!event.repeat && (event.text == " " || event.text == Key.Return)) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if focus.has-focus : FocusRing { width: root.width + 6px; height: root.height + 6px; }
+}
+
+// A file chosen with the system file dialog, shown like a select so every stage
+// row reads the same way: what is chosen, and how to change it.
+export component FilePicker {
+    in property <string> file-name;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    min-height: Theme.control-height;
+    min-width: 160px;
+    horizontal-stretch: 1;
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-value: root.file-name;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    Rectangle {
+        border-radius: Theme.radius-control;
+        border-width: 1px;
+        border-color: Theme.edge;
+        background: root.enabled && touch.has-hover ? Theme.paper : Theme.sheet;
+        HorizontalLayout {
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-sm + Theme.space-xxs;
+            spacing: Theme.space-sm;
+            Text {
+                text: root.file-name;
+                vertical-alignment: center;
+                overflow: elide;
+                font-size: Theme.body-size;
+                color: root.enabled ? Theme.ink : Theme.ink-faint;
+                accessible-role: none;
+            }
+            Icon {
+                source: @image-url("../../../ui-kit/icons/folder-open.svg");
+                cross-axis-self-alignment: center;
+                tint: root.enabled ? Theme.ink-soft : Theme.ink-faint;
+            }
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (!root.enabled) { return reject; }
+            if (!event.repeat && (event.text == " " || event.text == Key.Return)) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if focus.has-focus : FocusRing { width: root.width + 6px; height: root.height + 6px; }
+}
+
+// Mutually exclusive options shown side by side (device: Tự động / CPU / GPU).
+export struct Segment { label: string, enabled: bool }
+
+// `selected` and `checked` are inputs only: the parent binds them to its state
+// and sets that state in the callback. A widget that wrote its own property
+// would break the parent's binding, so a later reset (Bỏ thay đổi) would no
+// longer show on screen.
+export component Segmented {
+    in property <[Segment]> options;
+    in property <int> selected;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback changed-to(int);
+    // Fired on every valid activation, including the option already selected.
+    callback chosen(int);
+
+    min-height: Theme.control-height;
+    horizontal-stretch: 0;
+    forward-focus: focus;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+
+    function choose(index: int) {
+        if (root.enabled && index >= 0 && index < root.options.length && root.options[index].enabled) {
+            if (index != root.selected) {
+                root.changed-to(index);
+            }
+            root.chosen(index);
+        }
+    }
+
+    Rectangle {
+        border-radius: Theme.radius-control;
+        border-width: 1px;
+        border-color: Theme.edge;
+        background: root.enabled ? Theme.sheet : Theme.shade;
+        clip: true;
+        HorizontalLayout {
+            padding: 1px;
+            for option[index] in root.options : Rectangle {
+                // Wide enough for its label with room on both sides ("Tiếng Việt", "Automatic").
+                min-width: max(64px, name.preferred-width + 2 * Theme.space-md);
+                border-radius: Theme.radius-control - 1px;
+                background: index == root.selected ? (root.enabled ? Theme.teal-wash : Theme.rule)
+                    : (cell.has-hover && root.enabled && option.enabled ? Theme.shade : transparent);
+                accessible-role: radio-button;
+                accessible-label: option.label;
+                accessible-checked: index == root.selected;
+                accessible-enabled: root.enabled && option.enabled;
+                // Screen readers (and UI Automation) choose an option through this action.
+                accessible-action-default => { root.choose(index); }
+                name := Text {
+                    text: option.label;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-size: Theme.label-size;
+                    font-weight: index == root.selected ? 600 : Theme.label-weight;
+                    color: !root.enabled || !option.enabled ? Theme.ink-faint : index == root.selected ? Theme.ink : Theme.ink-soft;
+                    accessible-role: none;
+                }
+                cell := TouchArea {
+                    enabled: root.enabled && option.enabled;
+                    mouse-cursor: pointer;
+                    clicked => { root.choose(index); focus.focus(); }
+                }
+            }
+        }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (!root.enabled) { return reject; }
+            if (event.text == Key.LeftArrow) { root.choose(root.selected - 1); return accept; }
+            if (event.text == Key.RightArrow) { root.choose(root.selected + 1); return accept; }
+            if (!event.repeat && (event.text == " " || event.text == Key.Return)) {
+                root.choose(root.selected);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if focus.has-focus : FocusRing { width: root.width + 6px; height: root.height + 6px; }
+}
+
+// Pick one model from the bundled catalog. Each entry says what makes it different.
+export struct Choice { title: string, caption: string, enabled: bool }
+
+export component Select {
+    in property <[Choice]> options;
+    in property <int> selected;
+    in property <string> label;
+    in property <bool> enabled: true;
+    // Set to true only for a Select rendered inside the first-run guide itself,
+    // so only the consent dialog blocks it.
+    in property <bool> in-guide: false;
+    callback changed-to(int);
+    // Fired on every valid activation, including the option already selected.
+    callback chosen(int);
+
+    property <length> item-height: 48px;
+    property <length> popup-padding: Theme.space-xs;
+    property <length> popup-gap: Theme.space-xs;
+    property <length> popup-edge: Theme.space-xs;
+    property <bool> blocked-by-overlay: root.in-guide ? Overlay.consent-open : Overlay.open;
+    property <bool> popup-open: popup.is-open;
+    property <int> pointed: -1;
+
+    property <int> visible-items: min(6, root.options.length);
+    property <length> desired-height: root.visible-items * root.item-height + 2 * root.popup-padding;
+    property <length> space-below: max(0px, Viewport.height - (root.absolute-position.y + root.height + root.popup-gap) - root.popup-edge);
+    property <length> space-above: max(0px, root.absolute-position.y - root.popup-gap - root.popup-edge);
+    property <bool> open-above: root.space-below < root.desired-height && root.space-above > root.space-below;
+    property <length> popup-height: root.space-below >= root.desired-height ? root.desired-height
+        : root.space-above >= root.desired-height ? root.desired-height
+        : min(root.desired-height, max(root.space-below, root.space-above));
+    property <length> popup-y: root.open-above ? (-root.popup-gap - root.popup-height) : (root.height + root.popup-gap);
+    property <length> popup-width: min(max(root.width, 280px), max(0px, Viewport.width - 2 * root.popup-edge));
+    property <length> popup-x: max(root.popup-edge, min(root.absolute-position.x, Viewport.width - root.popup-edge - root.popup-width)) - root.absolute-position.x;
+
+    min-height: Theme.control-height;
+    min-width: 160px;
+    horizontal-stretch: 1;
+    forward-focus: focus;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.options[root.selected].title;
+    accessible-enabled: root.enabled;
+    accessible-expandable: root.enabled;
+    accessible-expanded: root.popup-open && root.enabled && !root.blocked-by-overlay;
+    accessible-action-expand => { root.open-popup(); }
+
+    pure function is-option-enabled(i: int) -> bool {
+        return i >= 0 && i < root.options.length && root.options[i].enabled;
+    }
+
+    // Slint functions have no loops and forbid recursion; a 4-way fan-out
+    // searches up to 256 options while stopping as soon as it leaves bounds.
+    pure function find-enabled-4(i: int, dir: int) -> int {
+        if ((dir > 0 && i >= root.options.length) || (dir < 0 && i < 0)) { return -1; }
+        if (root.is-option-enabled(i)) { return i; }
+        if (root.is-option-enabled(i + dir)) { return i + dir; }
+        if (root.is-option-enabled(i + 2 * dir)) { return i + 2 * dir; }
+        if (root.is-option-enabled(i + 3 * dir)) { return i + 3 * dir; }
+        return -1;
+    }
+
+    pure function find-enabled-16(i: int, dir: int) -> int {
+        if ((dir > 0 && i >= root.options.length) || (dir < 0 && i < 0)) { return -1; }
+        let r0 = root.find-enabled-4(i, dir);
+        if (r0 >= 0) { return r0; }
+        let r1 = root.find-enabled-4(i + 4 * dir, dir);
+        if (r1 >= 0) { return r1; }
+        let r2 = root.find-enabled-4(i + 8 * dir, dir);
+        if (r2 >= 0) { return r2; }
+        return root.find-enabled-4(i + 12 * dir, dir);
+    }
+
+    pure function find-enabled-64(i: int, dir: int) -> int {
+        if ((dir > 0 && i >= root.options.length) || (dir < 0 && i < 0)) { return -1; }
+        let r0 = root.find-enabled-16(i, dir);
+        if (r0 >= 0) { return r0; }
+        let r1 = root.find-enabled-16(i + 16 * dir, dir);
+        if (r1 >= 0) { return r1; }
+        let r2 = root.find-enabled-16(i + 32 * dir, dir);
+        if (r2 >= 0) { return r2; }
+        return root.find-enabled-16(i + 48 * dir, dir);
+    }
+
+    pure function find-enabled(i: int, dir: int) -> int {
+        if ((dir > 0 && i >= root.options.length) || (dir < 0 && i < 0)) { return -1; }
+        let r0 = root.find-enabled-64(i, dir);
+        if (r0 >= 0) { return r0; }
+        let r1 = root.find-enabled-64(i + 64 * dir, dir);
+        if (r1 >= 0) { return r1; }
+        let r2 = root.find-enabled-64(i + 128 * dir, dir);
+        if (r2 >= 0) { return r2; }
+        return root.find-enabled-64(i + 192 * dir, dir);
+    }
+
+    pure function first-enabled() -> int {
+        return root.find-enabled(0, 1);
+    }
+
+    pure function last-enabled() -> int {
+        if (root.options.length == 0) { return -1; }
+        return root.find-enabled(root.options.length - 1, -1);
+    }
+
+    pure function next-enabled(from: int) -> int {
+        if (from < 0) { return root.first-enabled(); }
+        return root.find-enabled(from + 1, 1);
+    }
+
+    pure function prev-enabled(from: int) -> int {
+        if (from < 0) { return root.last-enabled(); }
+        return root.find-enabled(from - 1, -1);
+    }
+
+    pure function nearest-enabled(index: int) -> int {
+        if (root.options.length == 0) { return -1; }
+        let clamped = max(0, min(root.options.length - 1, index));
+        if (root.is-option-enabled(clamped)) { return clamped; }
+        let fwd = root.find-enabled(clamped + 1, 1);
+        let bwd = root.find-enabled(clamped - 1, -1);
+        if (fwd < 0) { return bwd; }
+        if (bwd < 0) { return fwd; }
+        return (clamped - bwd <= fwd - clamped) ? bwd : fwd;
+    }
+
+    function open-popup() {
+        if (!root.enabled || root.blocked-by-overlay || root.options.length == 0) {
+            return;
+        }
+        root.pointed = root.nearest-enabled(root.selected);
+        focus.focus();
+        popup.show();
+    }
+
+    function choose(index: int) {
+        if (root.blocked-by-overlay) {
+            if (root.popup-open) {
+                popup.close();
+                Overlay.closed-count += 1;
+            }
+            return;
+        }
+        if (root.enabled && root.is-option-enabled(index)) {
+            if (index != root.selected) {
+                root.changed-to(index);
+            }
+            root.chosen(index);
+            popup.close();
+        }
+    }
+
+    changed enabled => {
+        if (!root.enabled && root.popup-open) {
+            popup.close();
+        }
+    }
+
+    changed blocked-by-overlay => {
+        if (root.blocked-by-overlay && root.popup-open) {
+            popup.close();
+            Overlay.closed-count += 1;
+        }
+    }
+
+    changed options => {
+        if (root.popup-open) {
+            if (root.options.length == 0) {
+                popup.close();
+            } else {
+                root.pointed = root.nearest-enabled(root.pointed);
+            }
+        }
+    }
+
+    Rectangle {
+        border-radius: Theme.radius-control;
+        border-width: 1px;
+        border-color: Theme.edge;
+        background: !root.enabled ? Theme.shade : (touch.has-hover ? Theme.paper : Theme.sheet);
+        HorizontalLayout {
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-sm + Theme.space-xxs;
+            spacing: Theme.space-sm;
+            Text {
+                text: root.options[root.selected].title;
+                vertical-alignment: center;
+                overflow: elide;
+                font-size: Theme.body-size;
+                color: root.enabled ? Theme.ink : Theme.ink-faint;
+                accessible-role: none;
+            }
+            Icon {
+                source: @image-url("../../../ui-kit/icons/chevron-down.svg");
+                cross-axis-self-alignment: center;
+                tint: root.enabled ? Theme.ink-soft : Theme.ink-faint;
+            }
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled && !root.blocked-by-overlay;
+        mouse-cursor: pointer;
+        clicked => { root.open-popup(); }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (!root.enabled || root.blocked-by-overlay) { return reject; }
+            if ((!event.repeat && (event.text == " " || event.text == Key.Return)) || event.text == Key.DownArrow) {
+                root.open-popup();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if focus.has-focus : FocusRing { width: root.width + 6px; height: root.height + 6px; }
+
+    popup := PopupWindow {
+        x: root.popup-x;
+        y: root.popup-y;
+        width: root.popup-width;
+        height: root.popup-height;
+        close-policy: close-on-click-outside;
+        forward-focus: list-focus;
+
+        list-focus := FocusScope {
+            width: 100%;
+            height: 100%;
+            focus-on-click: false;
+            accessible-role: list;
+            accessible-label: root.label;
+            accessible-orientation: Orientation.vertical;
+            accessible-item-count: root.options.length;
+            accessible-delegate-focus: root.pointed;
+
+            property <int> tracked-pointed: root.pointed;
+            changed tracked-pointed => {
+                self.bring-into-view(self.tracked-pointed);
+            }
+
+            init => {
+                self.bring-into-view(root.pointed);
+            }
+
+            function bring-into-view(index: int) {
+                if (index < 0 || index >= root.options.length) {
+                    return;
+                }
+                let view-h = scroll.visible-height > 0px ? scroll.visible-height : root.popup-height;
+                let total-h = root.options.length * root.item-height + 2 * root.popup-padding;
+                let max-scroll = max(0px, total-h - view-h);
+                let item-top = root.popup-padding + index * root.item-height;
+                let item-bottom = item-top + root.item-height;
+                let pad = min(root.popup-padding, max(0px, (view-h - root.item-height) / 2));
+                if (scroll.content-y + item-top < pad) {
+                    scroll.content-y = max(-max-scroll, min(0px, -(item-top - pad)));
+                } else if (scroll.content-y + item-bottom > view-h - pad) {
+                    scroll.content-y = max(-max-scroll, min(0px, view-h - pad - item-bottom));
+                }
+            }
+
+            key-pressed(event) => {
+                if (!root.enabled || root.blocked-by-overlay) {
+                    popup.close();
+                    if (root.blocked-by-overlay) {
+                        Overlay.closed-count += 1;
+                    }
+                    return reject;
+                }
+                if (event.text == Key.DownArrow) {
+                    let next = root.next-enabled(root.pointed);
+                    if (next >= 0) {
+                        root.pointed = next;
+                        self.bring-into-view(root.pointed);
+                    }
+                    return accept;
+                }
+                if (event.text == Key.UpArrow) {
+                    let prev = root.prev-enabled(root.pointed);
+                    if (prev >= 0) {
+                        root.pointed = prev;
+                        self.bring-into-view(root.pointed);
+                    }
+                    return accept;
+                }
+                if (event.text == Key.Home) {
+                    let first = root.first-enabled();
+                    if (first >= 0) {
+                        root.pointed = first;
+                        self.bring-into-view(root.pointed);
+                    }
+                    return accept;
+                }
+                if (event.text == Key.End) {
+                    let last = root.last-enabled();
+                    if (last >= 0) {
+                        root.pointed = last;
+                        self.bring-into-view(root.pointed);
+                    }
+                    return accept;
+                }
+                if (!event.repeat && (event.text == Key.Return || event.text == " ")) {
+                    if (root.pointed >= 0) {
+                        root.choose(root.pointed);
+                    }
+                    return accept;
+                }
+                if (event.text == Key.Escape || event.text == Key.Tab || event.text == Key.Backtab) {
+                    popup.close();
+                    return accept;
+                }
+                return reject;
+            }
+
+            Rectangle {
+                border-radius: Theme.radius-panel;
+                background: Theme.sheet;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-blur: 16px;
+                drop-shadow-color: Theme.dark ? #0000007a : #1a1c203d;
+                scroll := ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                    VerticalLayout {
+                        padding: root.popup-padding;
+                        spacing: 0px;
+                        alignment: start;
+                        for option[index] in root.options : Rectangle {
+                            height: root.item-height;
+                            border-radius: Theme.radius-control;
+                            border-width: index == root.pointed && option.enabled ? 1px : 0px;
+                            border-color: Theme.teal;
+                            background: index == root.selected ? Theme.teal-wash
+                                : (index == root.pointed && option.enabled ? Theme.shade
+                                : (item.has-hover && root.enabled && option.enabled ? Theme.paper : transparent));
+                            accessible-role: list-item;
+                            accessible-label: option.title;
+                            accessible-description: option.caption;
+                            accessible-enabled: root.enabled && !root.blocked-by-overlay && option.enabled;
+                            accessible-item-index: index;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: index == root.selected;
+                            accessible-action-default => { root.choose(index); }
+                            VerticalLayout {
+                                padding-left: Theme.space-md;
+                                padding-right: Theme.space-md;
+                                alignment: center;
+                                spacing: Theme.space-xxs;
+                                Text {
+                                    text: option.title;
+                                    font-size: Theme.body-size;
+                                    font-weight: index == root.selected ? 600 : 400;
+                                    color: option.enabled ? Theme.ink : Theme.ink-faint;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+                                Text {
+                                    text: option.caption;
+                                    font-size: Theme.caption-size;
+                                    color: option.enabled ? Theme.ink-soft : Theme.ink-faint;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+                            }
+                            item := TouchArea {
+                                enabled: root.enabled && !root.blocked-by-overlay && option.enabled;
+                                mouse-cursor: pointer;
+                                clicked => { root.choose(index); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Switch {
+    in property <bool> checked;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    width: 36px;
+    height: Theme.control-height;
+    forward-focus: focus;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.flip(); } }
+
+    function flip() {
+        if (root.enabled) {
+            root.toggled(!root.checked);
+        }
+    }
+
+    track := Rectangle {
+        width: 36px;
+        height: 20px;
+        border-radius: 10px;
+        background: !root.enabled ? Theme.shade : (root.checked ? Theme.teal : Theme.sheet);
+        border-width: root.checked && root.enabled ? 0 : 1px;
+        border-color: !root.enabled ? Theme.rule : Theme.edge;
+        Rectangle {
+            width: 14px;
+            height: 14px;
+            y: 3px;
+            x: root.checked ? parent.width - self.width - 3px : 3px;
+            border-radius: 7px;
+            background: !root.enabled ? Theme.ink-faint : (root.checked ? Theme.teal-ink : Theme.edge);
+        }
+        if focus.has-focus : FocusRing { radius: 10px; width: track.width + 6px; height: track.height + 6px; }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            if (root.enabled) {
+                focus.focus();
+                root.flip();
+            }
+        }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (!root.enabled) { return reject; }
+            if (event.text == " " && !event.repeat) { root.flip(); return accept; }
+            return reject;
+        }
+    }
+}
+
+// Single-line numeric field with its own label, limit caption and error.
+export component NumberField {
+    in property <string> label;
+    in property <string> hint;
+    in property <string> error;
+    in-out property <string> text;
+    in property <InputType> input-type: InputType.number;
+    in property <bool> enabled: true;
+    callback edited();
+
+    // Equal share of a row: no intrinsic preferred width, equal stretch.
+    preferred-width: 0px;
+    min-width: 120px;
+    horizontal-stretch: 1;
+    accessible-role: text-input;
+    accessible-label: root.label;
+    accessible-value: root.text;
+    accessible-description: root.error != "" ? root.error : root.hint;
+    accessible-enabled: root.enabled;
+    // Screen readers and other assistive tools can set the value, as with typing.
+    accessible-action-set-value(value) => {
+        if (root.enabled) {
+            root.text = value;
+            root.edited();
+        }
+    }
+    forward-focus: input;
+
+    VerticalLayout {
+        alignment: start;
+        spacing: Theme.space-xs;
+        Text {
+            text: root.label;
+            font-size: Theme.label-size;
+            font-weight: Theme.label-weight;
+            color: Theme.ink;
+            accessible-role: none;
+        }
+        Rectangle {
+            height: Theme.control-height;
+            border-radius: Theme.radius-control;
+            background: !root.enabled ? Theme.shade : (root.error != "" ? Theme.alarm-wash : Theme.sheet);
+            border-width: root.enabled && input.has-focus ? 2px : 1px;
+            border-color: !root.enabled ? Theme.rule : (root.error != "" ? Theme.alarm : input.has-focus ? Theme.teal : Theme.edge);
+            input := TextInput {
+                x: Theme.space-sm + Theme.space-xxs;
+                width: parent.width - 2 * self.x;
+                vertical-alignment: center;
+                text <=> root.text;
+                input-type: root.input-type;
+                single-line: true;
+                enabled: root.enabled;
+                read-only: !root.enabled;
+                font-size: Theme.body-size;
+                color: root.enabled ? Theme.ink : Theme.ink-faint;
+                selection-background-color: Theme.teal-wash;
+                selection-foreground-color: Theme.ink;
+                accessible-role: none;
+                edited => { if (root.enabled) { root.edited(); } }
+            }
+        }
+        Text {
+            text: root.error != "" ? root.error : root.hint;
+            font-size: Theme.caption-size;
+            color: root.error != "" ? Theme.alarm : Theme.ink-soft;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
+export component Caption inherits Text {
+    font-size: Theme.caption-size;
+    color: Theme.ink-soft;
+    wrap: word-wrap;
+}
+
+export component Title inherits Text {
+    font-size: Theme.title-size;
+    font-weight: Theme.title-weight;
+    letter-spacing: Theme.title-tracking;
+    color: Theme.ink;
+}
+
+export component Rule inherits Rectangle {
+    height: 1px;
+    background: Theme.rule;
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "revision": "catalog-detector-v1",
+  "default": "ppocrv6-small",
+  "models": {
+    "ppocrv6-small": {
+      "name": "PP-OCRv6 small",
+      "purpose": "Tìm dòng chữ sát hơn, cả hiệu ứng âm thanh; gộp furigana vào dòng chính, gom nhóm và tạo mask xóa chữ.",
+      "repository": "PaddlePaddle/PP-OCRv6_small_det_safetensors",
+      "revision": "eae2ee920a39fb3087637d3dbb58df1896ec1f24",
+      "license": "Apache-2.0",
+      "layoutRevision": "pp-layout-mask-v3",
+      "postprocess": {"threshold": 0.2, "box_threshold": 0.45, "max_candidates": 3000, "unclip_ratio": 1.4},
+      "gpuGraph": "model-gpu.onnx",
+      "gpuGraphSource": "torch 2.14.0 onnx opset17 export, dynamic H/W, fp32; DirectML polygons matched PyTorch on 29/29 research pages",
+      "files": {
+        "config.json": {"sha256": "b42d76ab6325d5234e1afc9987b73dc592b0ec8437c8a29d46ba6209b79252eb", "bytes": 1096},
+        "preprocessor_config.json": {"sha256": "74421569a28a78d417db320f9bc039ce0997a1defe2b35f259dfc74299c9f1ed", "bytes": 838},
+        "model.safetensors": {"sha256": "89a96a8adc4e9cd0c994098edc76022e496d35844392562b4694c8fbc583f2da", "bytes": 9938124},
+        "inference.yml": {"sha256": "193f435274bf9f0b5f71a929bbfbcf148282df7e633b34e7c373e8f44741b516", "bytes": 885},
+        "README.md": {"sha256": "1bf0544f47e5535cbf6d88c2e2cfd53192dbf962948db1e2af0accc9f9631e84", "bytes": 23386},
+        "model-gpu.onnx": {"sha256": "2319134a3e4b886335cef97c004b1f78671d6153a099eb8498acbeb577ac88b9", "bytes": 9930167}
+      }
+    },
+    "ctd": {
+      "name": "CTD",
+      "purpose": "Bộ tìm chữ của các bản trước; chỉ chạy CPU.",
+      "lock": "reader/ctd-lock.json",
+      "license": "GPL-3.0",
+      "layoutRevision": "ctd-lines-v2-color"
+    }
+  }
+}

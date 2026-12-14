@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi" data-title="getStartedMangaLens">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manga Lens</title>
+<link rel="stylesheet" href="ui-kit/tokens.css">
+<link rel="stylesheet" href="ui-kit/components.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body class="ml">
+<main class="welcome">
+  <div class="welcome-head">
+    <span class="brand"><img src="icons/48.png" alt="">Manga Lens</span>
+    <!-- Each name in its own language, so either reader finds it. -->
+    <div class="ml-segmented" role="radiogroup" id="language" data-i18n-label="interfaceLanguage">
+      <button type="button" role="radio" data-interface="vi" lang="vi">Tiếng Việt</button>
+      <button type="button" role="radio" data-interface="en" lang="en">English</button>
+    </div>
+  </div>
+  <p class="ml-caption is-alarm" id="settings-error" role="alert" hidden></p>
+  <h1 class="ml-title" data-i18n="getStartedMangaLens"></h1>
+  <p class="ml-caption intro" data-i18n="mangaLensTranslatesTextComic"></p>
+
+  <ol class="steps">
+    <li class="step" id="step-app">
+      <span class="marker" aria-hidden="true"><span>1</span></span>
+      <div class="step-body">
+        <h2 class="ml-heading" data-i18n="openMangaLensApp"></h2>
+        <p class="ml-caption" id="app-text"></p>
+      </div>
+    </li>
+    <li class="step" id="step-pair">
+      <span class="marker" aria-hidden="true"><span>2</span></span>
+      <div class="step-body">
+        <h2 class="ml-heading" data-i18n="pairBrowserApp"></h2>
+        <p class="ml-caption" id="pair-text"></p>
+        <form class="pair-form" id="pair-form" hidden>
+          <input class="ml-field pair-input" id="pair-input" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX" data-i18n-label="twelveCharacterCode">
+          <button type="submit" class="ml-button primary" id="pair-submit" data-i18n="pairButton"></button>
+        </form>
+      </div>
+    </li>
+    <li class="step" id="step-model">
+      <span class="marker" aria-hidden="true"><span>3</span></span>
+      <div class="step-body">
+        <h2 class="ml-heading" data-i18n="loadModelsApp"></h2>
+        <p class="ml-caption" id="model-text"></p>
+      </div>
+    </li>
+    <li class="step" id="step-translate">
+      <span class="marker" aria-hidden="true"><span>4</span></span>
+      <div class="step-body">
+        <h2 class="ml-heading" data-i18n="translateFirstPage"></h2>
+        <p class="ml-caption" id="translate-text"></p>
+      </div>
+    </li>
+  </ol>
+
+  <div class="welcome-foot">
+    <p class="ml-caption" id="foot-text" role="status"></p>
+    <div class="actions">
+      <button type="button" class="ml-button" id="retry" data-i18n="checkAgain"></button>
+      <button type="button" class="ml-button primary" id="done" hidden data-i18n="closePage"></button>
+    </div>
+  </div>
+</main>
+<script src="text/vi.js"></script>
+<script src="text/en.js"></script>
+<script src="common.js"></script>
+<script src="welcome.js"></script>
+</body>
+</html>

@@ -1,0 +1,2106 @@
+// Manga Lens desktop window. Information architecture:
+// - the status strip shows health only (one dot per stage + one headline);
+// - each setting is one row: name and what is really running on the left,
+//   controls on the right, so the eye scans one axis and nothing repeats;
+// - every model/device change waits for the single Save bar.
+import "../../../ui-kit/fonts/BeVietnamPro-Regular.ttf";
+import "../../../ui-kit/fonts/BeVietnamPro-Medium.ttf";
+import "../../../ui-kit/fonts/BeVietnamPro-SemiBold.ttf";
+import { Palette, ScrollView, AboutSlint, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon, FocusRing, Overlay, Viewport, Button, FilePicker, Segment, Segmented, Choice, Select, Switch, NumberField, Caption, Title, Rule } from "widgets.slint";
+
+import { UninstallWindow } from "uninstall.slint";
+
+export { Theme, Segment, Choice, UninstallWindow }
+
+export enum Tone { normal, caution, alarm }
+
+export enum StageState { off, waiting, loading, running, failed }
+// `detail` is spoken by screen readers; the strip itself shows only the dot.
+export struct Stage { name: string, state: StageState, detail: string }
+
+export enum StepState { pending, active, done, failed, skipped }
+export struct SaveStep { label: string, state: StepState, detail: string }
+
+// One pipeline stage: chosen model, chosen device, and what is really running.
+export struct StageSetting {
+    choice: int,
+    device: int,
+    actual: string,
+    tone: Tone,
+}
+
+global Tones {
+    public pure function color(tone: Tone) -> color {
+        return tone == Tone.alarm ? Theme.alarm : tone == Tone.caution ? Theme.caution : Theme.ink-soft;
+    }
+}
+
+component StageChip {
+    in property <Stage> stage;
+    accessible-role: text;
+    accessible-label: stage.name + ": " + stage.detail;
+    height: 26px;
+    Rectangle {
+        border-radius: 13px;
+        background: Theme.sheet;
+        HorizontalLayout {
+            padding-left: Theme.space-sm + Theme.space-xxs;
+            padding-right: Theme.space-md;
+            spacing: Theme.space-xs + Theme.space-xxs;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                cross-axis-self-alignment: center;
+                border-radius: 4px;
+                background: stage.state == StageState.running ? Theme.sound
+                    : stage.state == StageState.failed ? Theme.alarm
+                    : stage.state == StageState.loading ? Theme.caution
+                    : Theme.ink-faint;
+            }
+            Text {
+                text: stage.name;
+                vertical-alignment: center;
+                font-size: Theme.caption-size;
+                font-weight: 600;
+                color: stage.state == StageState.failed ? Theme.alarm : Theme.ink;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+component StatusStrip {
+    in property <[Stage]> stages;
+    in property <string> headline;
+    in property <bool> headline-is-error;
+    in property <int> recovery-action;
+    in property <bool> saving;
+    callback recover();
+
+    height: 56px;
+    Rectangle { background: Theme.shade; }
+    HorizontalLayout {
+        padding-left: Theme.space-lg;
+        padding-right: Theme.space-lg;
+        spacing: Theme.space-xl;
+        HorizontalLayout {
+            spacing: Theme.space-sm;
+            horizontal-stretch: 0;
+            Image {
+                source: @image-url("../../../extension/icons/48.png");
+                width: 24px;
+                height: 24px;
+                cross-axis-self-alignment: center;
+                accessible-role: none;
+            }
+            Text {
+                text: "Manga Lens";
+                vertical-alignment: center;
+                font-size: Theme.heading-size;
+                font-weight: Theme.heading-weight;
+                color: Theme.ink;
+                accessible-role: none;
+            }
+        }
+        HorizontalLayout {
+            spacing: Theme.space-sm;
+            alignment: start;
+            horizontal-stretch: 0;
+            for stage in root.stages : StageChip {
+                stage: stage;
+                cross-axis-self-alignment: center;
+            }
+        }
+        // The headline takes the room left and wraps to two lines; the
+        // recovery button always keeps its full width (a long error must
+        // never push it out of the window).
+        HorizontalLayout {
+            spacing: Theme.space-md;
+            horizontal-stretch: 1;
+            Text {
+                text: root.headline;
+                horizontal-stretch: 1;
+                min-width: 0;
+                // At most two lines inside the 56px strip; longer text ends in "…".
+                height: 40px;
+                cross-axis-self-alignment: center;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                overflow: elide;
+                font-size: Theme.label-size;
+                font-weight: 600;
+                color: root.headline-is-error ? Theme.alarm : Theme.ink;
+            }
+            if root.recovery-action != 0 : Button {
+                text: root.recovery-action == 1 ? @tr("Thử lại") : @tr("Khởi động lại");
+                enabled: !root.saving;
+                horizontal-stretch: 0;
+                min-width: self.preferred-width;
+                cross-axis-self-alignment: center;
+                height: Theme.control-height;
+                clicked => { root.recover(); }
+            }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule; }
+}
+
+component NavItem {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> selected;
+    callback activate();
+    height: 36px;
+    forward-focus: focus;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-checked: root.selected;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.activate(); }
+    Rectangle {
+        border-radius: Theme.radius-control;
+        background: root.selected ? Theme.sheet : (touch.has-hover ? Theme.paper : transparent);
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-md;
+        spacing: Theme.space-sm + Theme.space-xxs;
+        Icon {
+            source: root.icon;
+            cross-axis-self-alignment: center;
+            tint: root.selected ? Theme.teal : Theme.ink-soft;
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: Theme.label-size;
+            font-weight: root.selected ? 600 : Theme.label-weight;
+            color: root.selected ? Theme.ink : Theme.ink-soft;
+            accessible-role: none;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        // The clicked tab takes the focus too, so Enter then acts on it.
+        clicked => { focus.focus(); root.activate(); }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (!event.repeat && (event.text == " " || event.text == Key.Return)) {
+                root.activate();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if focus.has-focus : FocusRing { width: root.width + 6px; height: root.height + 6px; }
+}
+
+// The one row pattern used on every page: what it is (and its live state) on the
+// left, how to change it on the right.
+component SettingRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> caption;
+    in property <Tone> tone: Tone.normal;
+    // Model rows: a fixed 200 px label column so every picker starts on the same
+    // line and fills the rest. Other rows: the text takes the free width and the
+    // controls keep their natural size on the right.
+    in property <bool> fill: false;
+    padding-top: Theme.space-md + Theme.space-xxs;
+    padding-bottom: self.padding-top;
+    spacing: Theme.space-lg;
+    VerticalLayout {
+        min-width: 200px;
+        max-width: root.fill ? 200px : 100000px;
+        horizontal-stretch: root.fill ? 0 : 1;
+        alignment: center;
+        spacing: Theme.space-xxs;
+        Text {
+            text: root.title;
+            font-size: Theme.body-size;
+            font-weight: 600;
+            color: Theme.ink;
+            wrap: word-wrap;
+        }
+        if root.caption != "" : Caption {
+            text: root.caption;
+            color: Tones.color(root.tone);
+        }
+    }
+    HorizontalLayout {
+        horizontal-stretch: root.fill ? 1 : 0;
+        spacing: Theme.space-md;
+        @children
+    }
+}
+
+// The Fluent LineEdit publishes its value to accessibility and can reveal a
+// password. Keep this single-line editor's value in the form alone.
+component ApiKeyLineEdit inherits Rectangle {
+    in-out property <string> text;
+    in property <bool> enabled;
+    callback edited();
+
+    height: Theme.control-height;
+    border-radius: Theme.radius-control;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.teal : Theme.edge;
+    background: root.enabled ? Theme.sheet : Theme.shade;
+    forward-focus: input;
+    accessible-role: text-input;
+    accessible-label: @tr("API key");
+    accessible-enabled: root.enabled;
+
+    input := TextInput {
+        x: Theme.space-sm + Theme.space-xxs;
+        width: parent.width - 2 * self.x;
+        single-line: true;
+        vertical-alignment: center;
+        input-type: InputType.password;
+        text <=> root.text;
+        enabled: root.enabled;
+        read-only: !root.enabled;
+        color: root.enabled ? Theme.ink : Theme.ink-faint;
+        selection-background-color: Theme.teal-wash;
+        selection-foreground-color: Theme.ink;
+        accessible-role: none;
+        edited => { if (root.enabled) { root.edited(); } }
+        key-pressed(event) => {
+            // Undo must never recover a key typed for a previous destination.
+            if (event.modifiers.control &&
+                (event.text == "z" || event.text == "Z" || event.text == "y" || event.text == "Y")) {
+                return accept;
+            }
+            return reject;
+        }
+    }
+}
+
+// The same API form is used on the Model page and in the first-run guide.
+component ApiFields inherits VerticalLayout {
+    in property <[Choice]> providers;
+    in property <int> provider;
+    in property <bool> saving;
+    in property <bool> consent-open;
+    in property <bool> in-guide: false;
+    in property <bool> key-saved-here;
+    // The saved key file could not be read: offer Replace and Remove, never "enter a key".
+    in property <bool> key-unreadable;
+    in property <bool> loopback;
+    in property <string> destination;
+    in property <string> usage;
+    in property <bool> usage-caution;
+    in property <string> url-error;
+    in property <string> model-error;
+    in property <string> key-error;
+    in property <string> cap-error;
+    in property <string> max-tokens-error;
+    in property <int> check-state;
+    in property <string> check-message;
+    in-out property <string> url;
+    in-out property <string> model;
+    in-out property <string> key-text;
+    in-out property <int> key-intent;
+    in-out property <string> cap;
+    in-out property <string> max-tokens;
+    callback provider-changed(int);
+    callback address-edited();
+    callback key-edited();
+    callback edited();
+    callback check();
+
+    spacing: Theme.space-xs;
+    SettingRow {
+        title: @tr("Nhà cung cấp");
+        fill: true;
+        if !root.saving : Select {
+            label: @tr("Nhà cung cấp");
+            options: root.providers;
+            selected: root.provider;
+            in-guide: root.in-guide;
+            init => { if (root.in-guide && !root.consent-open) { self.focus(); } }
+            changed-to(index) => { if (!root.saving) { root.provider-changed(index); } }
+        }
+        if root.saving : Caption { text: root.providers[root.provider].title; }
+    }
+    Rule { }
+    SettingRow {
+        title: @tr("Địa chỉ");
+        fill: true;
+        VerticalLayout {
+            spacing: Theme.space-xs;
+            if root.provider == 5 : Caption {
+                text: @tr("Địa chỉ đầy đủ tới /chat/completions, ví dụ https://api.example.com/v1/chat/completions. Chỉ nhận https, hoặc http với 127.0.0.1 / [::1].");
+            }
+            if root.provider == 5 : LineEdit {
+                accessible-label: @tr("Địa chỉ");
+                enabled: !root.saving;
+                text <=> root.url;
+                edited => { if (!root.saving) { root.address-edited(); } }
+            }
+            if root.provider != 5 : Caption {
+                text: root.url;
+                color: Theme.ink;
+                wrap: char-wrap;
+            }
+            if root.url-error != "" : Caption { text: root.url-error; color: Theme.alarm; }
+        }
+    }
+    Rule { }
+    SettingRow {
+        title: @tr("Tên model");
+        fill: true;
+        VerticalLayout {
+            spacing: Theme.space-xs;
+            Caption {
+                text: root.provider == 0 ? @tr("Tên model đúng như OpenAI ghi, ví dụ gpt-4o-mini.")
+                    : root.provider == 1 ? @tr("Mã model của OpenRouter, gồm cả tên hãng, ví dụ openai/gpt-4o-mini. Model có đuôi :free dùng được khi tài khoản chưa nạp tiền.")
+                    : root.provider == 2 ? @tr("Tên model đúng như DeepSeek ghi, ví dụ deepseek-chat.")
+                    : root.provider == 3 ? @tr("Tên model đã tải trong Ollama, ví dụ qwen3:8b.")
+                    : root.provider == 4 ? @tr("Mã model đang nạp trong LM Studio.")
+                    : @tr("Tên model đúng như nhà cung cấp ghi.");
+            }
+            LineEdit {
+                accessible-label: @tr("Tên model");
+                enabled: !root.saving;
+                text <=> root.model;
+                edited => { if (!root.saving) { root.edited(); } }
+            }
+            if root.model-error != "" : Caption { text: root.model-error; color: Theme.alarm; }
+        }
+    }
+    Rule { }
+    SettingRow {
+        title: @tr("API key");
+        fill: true;
+        VerticalLayout {
+            spacing: Theme.space-xs;
+            if root.loopback : Caption { text: @tr("Địa chỉ trên máy không dùng key."); }
+            // A local address takes no key: only the line above, no key controls.
+            if !root.loopback && root.key-intent != 1 && (root.key-saved-here || root.key-unreadable || root.key-intent == 2) : VerticalLayout {
+                spacing: Theme.space-xs;
+                Caption { text: root.key-intent == 2 ? @tr("Key sẽ bị xóa và chế độ API tắt khi Lưu") : root.key-saved-here ? @tr("Đã lưu key") : @tr("Không đọc được file key đã lưu"); }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: Theme.space-sm;
+                    Button {
+                        text: @tr("Thay key");
+                        enabled: !root.saving;
+                        clicked => { if (!root.saving) { root.key-intent = 1; root.key-edited(); } }
+                    }
+                    if root.key-intent == 0 : Button {
+                        text: @tr("Xóa key");
+                        enabled: !root.saving;
+                        clicked => { if (!root.saving) { root.key-intent = 2; root.key-edited(); } }
+                    }
+                }
+            }
+            if !root.loopback && root.key-intent != 2 && ((!root.key-saved-here && !root.key-unreadable) || root.key-intent == 1) : VerticalLayout {
+                spacing: Theme.space-xs;
+                Caption {
+                    text: @tr("Key chỉ lưu trong app, được mã hóa bằng tài khoản Windows của bạn và gắn với đúng địa chỉ trên.");
+                }
+                ApiKeyLineEdit {
+                    enabled: !root.saving;
+                    text <=> root.key-text;
+                    edited => { if (!root.saving) { root.key-intent = 1; root.key-edited(); } }
+                }
+            }
+            if root.key-error != "" : Caption { text: root.key-error; color: Theme.alarm; }
+        }
+    }
+    Rule { }
+    VerticalLayout {
+        padding-top: Theme.space-md;
+        padding-bottom: Theme.space-md;
+        spacing: Theme.space-xs;
+        if !root.saving : NumberField {
+            label: @tr("Trần token mỗi ngày");
+            hint: @tr("Để trống là không có trần. Nên đặt thêm giới hạn chi tiêu ở trang của nhà cung cấp.");
+            error: root.cap-error;
+            text <=> root.cap;
+            edited => { if (!root.saving) { root.edited(); } }
+        }
+        if root.saving : Caption { text: @tr("Trần token mỗi ngày") + (root.cap == "" ? "" : " · " + root.cap); }
+        Caption { text: root.usage; color: root.usage-caution ? Theme.caution : Theme.ink-soft; }
+        if root.destination != "" : Caption { text: root.destination; }
+    }
+    Rule { }
+    VerticalLayout {
+        padding-top: Theme.space-md;
+        padding-bottom: Theme.space-md;
+        spacing: Theme.space-xs;
+        if !root.saving : NumberField {
+            label: @tr("Max tokens");
+            hint: @tr("256–32.768. Độ dài tối đa của một câu trả lời. Model suy luận cần nhiều hơn vì phần suy nghĩ cũng tính vào đây; nhà cung cấp có thể đặt giới hạn thấp hơn.");
+            error: root.max-tokens-error;
+            text <=> root.max-tokens;
+            edited => { if (!root.saving) { root.edited(); } }
+        }
+        if root.saving : Caption { text: @tr("Max tokens") + (root.max-tokens == "" ? "" : " · " + root.max-tokens); }
+    }
+    Rule { }
+    VerticalLayout {
+        padding-top: Theme.space-md;
+        padding-bottom: Theme.space-md;
+        spacing: Theme.space-xs;
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                text: @tr("Kiểm tra kết nối");
+                enabled: !root.saving && !root.consent-open && root.check-state != 1;
+                clicked => { root.check(); }
+            }
+        }
+        Caption {
+            text: @tr("Gửi một câu mẫu cố định (không phải chữ trong truyện) tới địa chỉ trên với model và key đang điền, không dừng bộ xử lý và không lưu gì. Thường tốn vài trăm tới vài nghìn token, tính vào trần ngày; model suy luận tốn nhiều hơn.");
+        }
+        if root.check-state == 1 : Caption {
+            text: @tr("Đang kiểm tra…");
+        }
+        if root.check-state == 2 && root.check-message != "" : Caption {
+            text: root.check-message;
+            color: Theme.sound;
+        }
+        if root.check-state == 3 && root.check-message != "" : Caption {
+            text: root.check-message;
+            color: Theme.alarm;
+        }
+    }
+}
+
+// The steps of a Save (or of the guide's Nạp model): done, running, failed or waiting.
+component SaveStepList inherits VerticalLayout {
+    in property <[SaveStep]> steps;
+    spacing: Theme.space-xs + Theme.space-xxs;
+    for step in root.steps : HorizontalLayout {
+        spacing: Theme.space-sm;
+        // Waiting steps get an empty ring, not a square that reads as a checkbox.
+        if step.state == StepState.pending || step.state == StepState.skipped : Rectangle {
+            width: 14px;
+            height: 18px;
+            cross-axis-self-alignment: start;
+            Rectangle {
+                y: 2px;
+                width: 14px;
+                height: 14px;
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    border-width: 1.5px;
+                    border-color: Theme.ink-faint;
+                }
+            }
+        }
+        if step.state != StepState.pending && step.state != StepState.skipped : Rectangle {
+            width: 14px;
+            height: 18px;
+            cross-axis-self-alignment: start;
+            Icon {
+                y: 2px;
+                source: step.state == StepState.done ? @image-url("../../../ui-kit/icons/check.svg")
+                    : step.state == StepState.failed ? @image-url("../../../ui-kit/icons/circle-alert.svg")
+                    : @image-url("../../../ui-kit/icons/loader.svg");
+                tint: step.state == StepState.done ? Theme.sound
+                    : step.state == StepState.failed ? Theme.alarm
+                    : Theme.teal;
+                width: 14px;
+                height: 14px;
+            }
+        }
+        Text {
+            text: step.label;
+            vertical-alignment: top;
+            cross-axis-self-alignment: start;
+            horizontal-stretch: 0;
+            font-size: Theme.label-size;
+            font-weight: step.state == StepState.active ? 600 : Theme.label-weight;
+            color: step.state == StepState.pending || step.state == StepState.skipped ? Theme.ink-soft : Theme.ink;
+        }
+        Text {
+            text: step.detail;
+            vertical-alignment: top;
+            font-size: Theme.caption-size;
+            color: step.state == StepState.failed ? Theme.alarm : Theme.ink-soft;
+            wrap: char-wrap;
+            min-width: 0px;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+component SaveBar {
+    in property <string> summary;
+    in property <string> detail;
+    in property <string> blocked-reason;
+    in property <string> lock-reason;
+    in property <bool> saving;
+    in property <bool> save-failed;
+    in property <[SaveStep]> steps;
+    in property <string> failure;
+    in property <string> save-label;
+    callback save();
+    callback discard();
+    callback cancel();
+
+    Rectangle {
+        background: Theme.sheet;
+        Rectangle { y: 0; height: 1px; background: Theme.rule; }
+    }
+    VerticalLayout {
+        padding-left: Theme.space-xl;
+        padding-right: Theme.space-xl;
+        padding-top: Theme.space-md;
+        padding-bottom: Theme.space-md;
+        spacing: Theme.space-sm;
+        if ((root.saving || root.save-failed) && root.steps.length > 0) || root.failure != "" : error-scope := FocusScope {
+            property <bool> can-scroll: error-scroll.content-height > error-scroll.visible-height;
+            height: min(error-content.preferred-height, 160px);
+            focus-on-click: false;
+            enabled: self.can-scroll;
+            accessible-role: region;
+            accessible-label: @tr("Chi tiết lỗi Lưu");
+            key-pressed(event) => {
+                let max-scroll = max(0px, error-scroll.content-height - error-scroll.visible-height);
+                if (max-scroll <= 0px) { return reject; }
+                let line-step = 40px;
+                let page-step = max(line-step, error-scroll.visible-height - line-step);
+                if (event.text == Key.DownArrow) {
+                    error-scroll.content-y = max(-max-scroll, min(0px, error-scroll.content-y - line-step));
+                    return accept;
+                }
+                if (event.text == Key.UpArrow) {
+                    error-scroll.content-y = max(-max-scroll, min(0px, error-scroll.content-y + line-step));
+                    return accept;
+                }
+                if (event.text == Key.PageDown) {
+                    error-scroll.content-y = max(-max-scroll, min(0px, error-scroll.content-y - page-step));
+                    return accept;
+                }
+                if (event.text == Key.PageUp) {
+                    error-scroll.content-y = max(-max-scroll, min(0px, error-scroll.content-y + page-step));
+                    return accept;
+                }
+                return reject;
+            }
+            error-scroll := ScrollView {
+                width: 100%;
+                height: 100%;
+                horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                content-width: self.visible-width;
+                content-height: error-content.preferred-height;
+                error-content := VerticalLayout {
+                    width: error-scroll.visible-width;
+                    padding-right: 14px;
+                    spacing: Theme.space-sm;
+                    alignment: start;
+                    if root.saving || root.save-failed : SaveStepList { steps: root.steps; }
+                    if root.failure != "" : Text {
+                        text: root.failure;
+                        font-size: Theme.label-size;
+                        color: Theme.alarm;
+                        wrap: char-wrap;
+                        min-width: 0px;
+                    }
+                }
+            }
+            if error-scope.has-focus : FocusRing { width: error-scope.width + 6px; height: error-scope.height + 6px; }
+        }
+        HorizontalLayout {
+            spacing: Theme.space-sm;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: root.saving ? @tr("Đang lưu thay đổi") : root.summary;
+                    font-size: Theme.label-size;
+                    font-weight: 600;
+                    color: Theme.ink;
+                    wrap: word-wrap;
+                }
+                Caption {
+                    text: root.saving ? @tr("Dịch tạm dừng tới khi model nạp lại xong.") : root.detail;
+                }
+                if root.saving && root.lock-reason != "" : Caption {
+                    text: root.lock-reason;
+                    color: Theme.caution;
+                }
+                if !root.saving && root.blocked-reason != "" : Caption {
+                    text: root.blocked-reason;
+                    color: Theme.caution;
+                }
+            }
+            if root.saving : Button {
+                text: @tr("Hủy");
+                cross-axis-self-alignment: center;
+                clicked => { root.cancel(); }
+            }
+            if !root.saving : Button {
+                text: @tr("Bỏ thay đổi");
+                cross-axis-self-alignment: center;
+                clicked => { root.discard(); }
+            }
+            if !root.saving : Button {
+                text: root.save-label;
+                primary: true;
+                enabled: root.blocked-reason == "";
+                cross-axis-self-alignment: center;
+                clicked => { root.save(); }
+            }
+        }
+    }
+}
+
+// A browser's extension asks to pair. The code is shown here only: the user
+// types it into the extension, which proves it before the app pairs it
+// (crates/core/src/pairing.rs). There is no Allow button to fake.
+component PairingBar {
+    in property <string> code;
+    in property <bool> conflict;
+    // The last request ended with a wrong code.
+    in property <bool> refused;
+    // Pairing stopped after several wrong codes until the user reopens it.
+    in property <bool> locked;
+    callback deny();
+
+    property <bool> alarm: root.conflict || root.locked || (root.refused && root.code == "");
+
+    Rectangle {
+        background: root.alarm ? Theme.alarm-wash : Theme.teal-wash;
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule; }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-xl;
+        padding-right: Theme.space-xl;
+        padding-top: Theme.space-sm;
+        padding-bottom: Theme.space-sm;
+        spacing: Theme.space-md;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Text {
+                text: root.locked ? @tr("Đã tạm khóa ghép đôi sau nhiều lần nhập sai mã")
+                    : root.conflict ? @tr("Đã từ chối hai yêu cầu kết nối cùng lúc")
+                    : root.code != "" ? @tr("Một trình duyệt muốn kết nối với Manga Lens · gõ mã {} vào trình duyệt", root.code)
+                    : @tr("Đã hủy yêu cầu kết nối: mã nhập trong trình duyệt chưa đúng");
+                font-size: Theme.label-size;
+                font-weight: 600;
+                color: root.alarm ? Theme.alarm : Theme.ink;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.locked
+                    ? @tr("Có thể có chương trình khác đang đoán mã. Chỉ mở lại khi chính bạn đang ghép đôi một trình duyệt.")
+                    : root.conflict
+                    ? @tr("Hai extension cùng xin kết nối một lúc, nên không biết cái nào là Manga Lens. Kiểm tra các extension đã cài, rồi mở lại popup Manga Lens.")
+                    : root.code != ""
+                    ? @tr("Chỉ gõ mã khi chính bạn vừa mở popup hoặc trang chào Manga Lens để ghép đôi. Mã chỉ hiện trong cửa sổ này. Mỗi hồ sơ trình duyệt chỉ cần một lần.")
+                    : @tr("Mở lại popup Manga Lens trong trình duyệt để lấy mã mới.");
+                font-size: Theme.caption-size;
+                color: Theme.ink-soft;
+                wrap: word-wrap;
+            }
+        }
+        if root.locked : Button {
+            text: @tr("Mở lại ghép đôi");
+            cross-axis-self-alignment: center;
+            clicked => { root.deny(); }
+        }
+        if !root.locked && root.code == "" : Button {
+            text: @tr("Đã hiểu");
+            cross-axis-self-alignment: center;
+            clicked => { root.deny(); }
+        }
+        if !root.locked && root.code != "" : Button {
+            text: @tr("Từ chối");
+            cross-axis-self-alignment: center;
+            clicked => { root.deny(); }
+        }
+    }
+}
+
+// One language on the first screen of Bắt đầu: its own name, large, and its
+// name in the other language below, so either reader finds it.
+component LanguageCard {
+    in property <string> name;
+    in property <string> other;
+    in property <bool> selected;
+    callback chosen();
+
+    width: 240px;
+    height: 88px;
+    forward-focus: focus;
+    accessible-role: radio-button;
+    accessible-label: root.name;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.chosen(); }
+
+    Rectangle {
+        border-radius: Theme.radius-panel;
+        background: root.selected ? Theme.teal-wash : (touch.has-hover ? Theme.shade : Theme.sheet);
+        border-width: root.selected ? 2px : 1px;
+        border-color: root.selected ? Theme.teal : Theme.edge;
+    }
+    VerticalLayout {
+        padding-left: Theme.space-lg;
+        padding-right: Theme.space-lg;
+        alignment: center;
+        spacing: Theme.space-xxs;
+        Text {
+            text: root.name;
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.ink;
+            accessible-role: none;
+        }
+        Text {
+            text: root.other;
+            font-size: Theme.caption-size;
+            color: Theme.ink-soft;
+            accessible-role: none;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { focus.focus(); root.chosen(); }
+    }
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (!event.repeat && (event.text == " " || event.text == Key.Return)) {
+                root.chosen();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if focus.has-focus : FocusRing {
+        radius: Theme.radius-panel;
+        width: root.width + 6px;
+        height: root.height + 6px;
+    }
+}
+
+component Page inherits ScrollView {
+    in property <string> title;
+    VerticalLayout {
+        padding: Theme.space-xl;
+        padding-top: Theme.space-xl - Theme.space-xs;
+        spacing: Theme.space-xs;
+        alignment: start;
+        Title { text: root.title; }
+        HorizontalLayout {
+            // Content fills the page up to 760 px; on wider windows the rest stays
+            // empty on the right instead of stretching rows across the screen.
+            VerticalLayout {
+                max-width: 760px;
+                horizontal-stretch: 1;
+                @children
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Manga Lens";
+    icon: @image-url("../../../extension/icons/48.png");
+    preferred-width: 960px;
+    preferred-height: 640px;
+    min-width: 820px;
+    min-height: 600px;
+    background: Theme.paper;
+    default-font-family: Theme.font-family;
+    default-font-size: Theme.body-size;
+
+    property <length> tracked-width: root.width;
+    property <length> tracked-height: root.height;
+    changed tracked-width => { if (self.tracked-width > 0px) { Viewport.width = self.tracked-width; } }
+    changed tracked-height => { if (self.tracked-height > 0px) { Viewport.height = self.tracked-height; } }
+    init => {
+        if (root.width > 0px) { Viewport.width = root.width; }
+        if (root.height > 0px) { Viewport.height = root.height; }
+    }
+
+    // ---- status strip ----
+    in property <[Stage]> stages;
+    in property <string> headline;
+    in property <bool> headline-is-error;
+    // 0 none, 1 retry, 2 restart.
+    in property <int> recovery-action;
+    callback recover();
+
+    // ---- navigation ----
+    in-out property <int> page: 0;
+
+    // ---- Model: translator ----
+    in property <string> gguf-name;
+    in property <string> gguf-detail;
+    in property <bool> downloading;
+    in property <string> download-text;
+    in-out property <StageSetting> translator;
+    in property <[Segment]> translator-devices;
+    in-out property <bool> advanced-open;
+    in-out property <string> context-size;
+    in-out property <string> max-tokens;
+    in-out property <string> temperature;
+    in property <string> context-error;
+    in property <string> max-tokens-error;
+    in property <string> temperature-error;
+    callback pick-gguf();
+    callback download-default();
+    callback cancel-download();
+
+    // ---- Model: user's API (draft values until Save) ----
+    in-out property <int> translator-mode;
+    in property <[Choice]> api-providers;
+    in-out property <int> api-provider;
+    in-out property <string> api-url;
+    in-out property <string> api-model;
+    in-out property <string> api-key-text;
+    in-out property <int> api-key-intent;
+    in-out property <bool> api-key-format-error;
+    in-out property <string> api-cap;
+    in-out property <string> api-max-tokens;
+    in property <bool> api-key-saved;
+    // Why the saved key file could not be read; empty when it could.
+    in property <string> api-key-unreadable;
+    in property <bool> api-key-matches;
+    in property <bool> api-loopback;
+    in property <bool> api-running;
+    in property <string> api-usage;
+    in property <bool> api-usage-caution;
+    in property <string> api-destination;
+    in property <string> api-unavailable: @tr("Đang khởi động…");
+    in property <string> api-url-error;
+    in property <string> api-model-error;
+    in property <string> api-key-error;
+    in property <string> api-cap-error;
+    in property <string> api-max-tokens-error;
+    in property <string> api-mode-error;
+    in-out property <int> api-check-state;
+    in-out property <string> api-check-message;
+    callback api-provider-changed(int);
+    callback api-check();
+
+    function choose-translator-mode(mode: int) {
+        if (!root.saving && !root.downloading && !root.consent-open && mode != root.translator-mode &&
+            (mode == 0 || root.api-unavailable == "" || root.api-key-saved || root.api-key-unreadable != "")) {
+            root.translator-mode = mode;
+            if (mode == 0) {
+                root.api-key-text = "";
+                root.api-key-format-error = false;
+                // The typed key never stays in a hidden field; a pending Replace stays
+                // as the intent, so the Local Save is held instead of dropping it.
+                // Forget can be committed with Local if the HTTPS API requires a key.
+            }
+            root.draft-changed();
+        }
+    }
+
+    function api-address-edited() {
+        if (!root.saving) {
+            root.api-key-text = "";
+            root.api-key-intent = 0;
+            root.api-key-format-error = false;
+            root.draft-changed();
+        }
+    }
+
+    // ---- Model: detector, OCR, restoration ----
+    in property <[Choice]> detector-options;
+    in-out property <StageSetting> detector;
+    in property <[Segment]> detector-devices;
+    in property <[Choice]> ocr-options;
+    in-out property <StageSetting> ocr;
+    in property <[Segment]> ocr-devices;
+    in-out property <bool> restoration;
+    in property <string> restoration-actual;
+    callback draft-changed();
+
+    // ---- Save ----
+    in property <int> changes;
+    in property <string> save-summary;
+    in property <string> save-detail;
+    in property <string> save-blocked;
+    in property <bool> saving;
+    in property <bool> save-failed;
+    in property <[SaveStep]> save-steps;
+    in property <string> save-failure;
+    in property <string> save-label: @tr("Lưu và nạp lại");
+    out property <string> save-lock-reason: root.saving ? @tr("Đang lưu cấu hình: các lựa chọn tạm khóa tới khi lưu xong.") : "";
+    callback save();
+    callback discard();
+    callback cancel-save();
+
+    // ---- Consent for the canonical API address ----
+    in-out property <bool> consent-open <=> Overlay.consent-open;
+    in property <string> consent-host;
+    in property <string> consent-url;
+    in property <bool> consent-loopback;
+    in property <int> consent-paired;
+    callback consent-accept();
+    callback consent-cancel();
+    changed consent-open => {
+        if (root.consent-open) {
+            consent-scroll.content-y = 0px;
+            cancel-consent.focus();
+        } else if (!root.guide-open) {
+            // The dialog's buttons are hidden now: a focus left on one would keep it, and the
+            // dialog with it, in the accessibility tree. The guide refocuses its own step.
+            root.focus-current-nav();
+        }
+    }
+    property <int> overlay-popup-closed: Overlay.closed-count;
+    changed overlay-popup-closed => {
+        if (root.consent-open) {
+            cancel-consent.focus();
+        }
+    }
+
+    // ---- Browser ----
+    in property <string> api-address;
+    in property <string> queue-text;
+    in-out property <int> browser: 0;
+    in property <[Segment]> browsers;
+    in property <[string]> install-steps;
+    in property <string> extension-folder;
+    callback browser-changed();
+    callback open-extension-folder();
+    callback copy-extension-folder();
+    callback open-extensions-page();
+    // Browser pairing: the waiting request's code, a refused double request,
+    // and how many browser profiles are paired.
+    in property <string> pairing-code;
+    in property <bool> pairing-conflict;
+    in property <bool> pairing-refused;
+    in property <bool> pairing-locked;
+    in property <int> paired-browsers;
+    callback pair-deny();
+    callback pair-forget();
+
+    // ---- System ----
+    in property <string> data-folder;
+    in property <string> last-error;
+    // Why the last preference change could not be kept; empty once one is kept.
+    in property <string> preferences-error;
+    // The interface-language error, for step 1 of Bắt đầu.
+    in property <string> guide-language-error;
+    // Closing Bắt đầu could not be saved: shown in its footer on every step.
+    in property <string> guide-error;
+    in property <string> version;
+    callback open-data-folder();
+    callback open-logs();
+    // The app's log (Hệ thống → Nhật ký): on/off, delete, a note after either.
+    in-out property <bool> log-enabled: true;
+    in property <bool> log-failed;
+    in property <string> log-note;
+    callback log-enabled-changed(bool);
+    callback delete-logs();
+    callback open-licences();
+
+    // ---- Language and appearance ----
+    // Applied at once, without Save: nothing here reloads a model. The app keeps
+    // them and every paired browser follows.
+    in property <[Choice]> source-options;
+    in-out property <int> source-language;
+    callback source-language-changed(int);
+    callback source-language-chosen(int);
+    in property <[Choice]> target-options;
+    in-out property <int> target-language;
+    callback target-language-changed(int);
+    callback target-language-chosen(int);
+    // 0 Tiếng Việt, 1 English.
+    in-out property <int> ui-language;
+    callback ui-language-changed(int);
+    callback ui-language-chosen(int);
+    // 0 Tự động (system), 1 light, 2 dark.
+    in-out property <int> theme-mode <=> Theme.mode;
+    callback theme-mode-changed(int);
+
+    // Bắt đầu (page 4): shown until the user closes or skips it. Each step is
+    // ticked from what the app sees: a translation model running, a paired
+    // browser, a page translated.
+    in-out property <bool> guide-open <=> Overlay.guide-open;
+    in property <bool> guide-model-done;
+    in property <string> guide-model-caption;
+    in property <Tone> guide-model-tone: Tone.normal;
+    in property <bool> guide-translated;
+    // Facts measured on this machine, shown before the default download.
+    in property <string> guide-disk;
+    in property <bool> guide-disk-short;
+    in property <string> guide-machine;
+    // The screen of the guide shown: 0 language, 1 model, 2 browser, 3 first page.
+    in-out property <int> guide-step: 0;
+    callback guide-close();
+    callback guide-reopen();
+
+    function focus-current-nav() {
+        if (root.page == 1) {
+            nav-browser.focus();
+        } else if (root.page == 2) {
+            nav-system.focus();
+        } else if (root.page == 3) {
+            nav-language.focus();
+        } else {
+            nav-model.focus();
+        }
+    }
+
+    changed guide-open => {
+        if (!root.guide-open && !root.consent-open) {
+            root.focus-current-nav();
+        }
+    }
+
+    VerticalLayout {
+        visible: !root.consent-open && !root.guide-open;
+        StatusStrip {
+            stages: root.stages;
+            headline: root.headline;
+            headline-is-error: root.headline-is-error;
+            recovery-action: root.recovery-action;
+            saving: root.saving;
+            recover => { root.recover(); }
+        }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            Rectangle {
+                width: Theme.nav-width;
+                background: Theme.shade;
+                VerticalLayout {
+                    padding: Theme.space-md;
+                    spacing: Theme.space-xxs;
+                    alignment: start;
+                    accessible-role: tab-list;
+                    nav-model := NavItem {
+                        text: @tr("Model");
+                        icon: @image-url("../../../ui-kit/icons/layers.svg");
+                        selected: root.page == 0;
+                        activate => { root.page = 0; }
+                    }
+                    nav-browser := NavItem {
+                        text: @tr("Trình duyệt");
+                        icon: @image-url("../../../ui-kit/icons/globe.svg");
+                        selected: root.page == 1;
+                        activate => { root.page = 1; }
+                    }
+                    nav-language := NavItem {
+                        text: @tr("Ngôn ngữ & giao diện");
+                        icon: @image-url("../../../ui-kit/icons/languages.svg");
+                        selected: root.page == 3;
+                        activate => { root.page = 3; }
+                    }
+                    nav-system := NavItem {
+                        text: @tr("Hệ thống");
+                        icon: @image-url("../../../ui-kit/icons/settings-2.svg");
+                        selected: root.page == 2;
+                        activate => { root.page = 2; }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+
+                if root.pairing-code != "" || root.pairing-conflict || root.pairing-refused || root.pairing-locked : PairingBar {
+                    code: root.pairing-code;
+                    conflict: root.pairing-conflict;
+                    refused: root.pairing-refused;
+                    locked: root.pairing-locked;
+                    deny => { root.pair-deny(); }
+                }
+
+                if root.page == 0 : Page {
+                    title: @tr("Model");
+                    vertical-stretch: 1;
+
+                    SettingRow {
+                        title: @tr("Cách dịch");
+                        fill: true;
+                        VerticalLayout {
+                            alignment: start;
+                            spacing: Theme.space-xs;
+                            Segmented {
+                                label: @tr("Cách dịch");
+                                enabled: !root.saving;
+                                options: [
+                                    { label: @tr("Model trên máy"), enabled: !root.saving },
+                                    { label: @tr("API của bạn"), enabled: !root.saving && !root.downloading && (root.api-unavailable == "" || root.api-key-saved || root.api-key-unreadable != "") },
+                                ];
+                                selected: root.translator-mode;
+                                changed-to(index) => { root.choose-translator-mode(index); }
+                            }
+                            if root.api-unavailable != "" : Caption { text: root.api-unavailable; color: Theme.caution; }
+                            if root.api-mode-error != "" && root.api-mode-error != root.api-unavailable : Caption { text: root.api-mode-error; color: Theme.alarm; }
+                        }
+                    }
+                    if root.translator-mode == 1 && !root.guide-open : ApiFields {
+                        providers: root.api-providers;
+                        provider: root.api-provider;
+                        saving: root.saving;
+                        consent-open: root.consent-open;
+                        key-saved-here: root.api-key-saved && root.api-key-matches;
+                        key-unreadable: root.api-key-unreadable != "" && root.api-key-matches;
+                        loopback: root.api-loopback;
+                        destination: root.api-destination;
+                        usage: root.api-usage;
+                        usage-caution: root.api-usage-caution;
+                        url-error: root.api-url-error;
+                        model-error: root.api-model-error;
+                        key-error: root.api-key-error;
+                        cap-error: root.api-cap-error;
+                        max-tokens-error: root.api-max-tokens-error;
+                        check-state: root.api-check-state;
+                        check-message: root.api-check-message;
+                        url <=> root.api-url;
+                        model <=> root.api-model;
+                        key-text <=> root.api-key-text;
+                        key-intent <=> root.api-key-intent;
+                        cap <=> root.api-cap;
+                        max-tokens <=> root.api-max-tokens;
+                        provider-changed(index) => { if (!root.saving) { root.api-provider-changed(index); } }
+                        address-edited => { if (!root.saving) { root.api-address-edited(); } }
+                        key-edited => { if (!root.saving) { root.api-key-format-error = false; root.draft-changed(); } }
+                        edited => { if (!root.saving) { root.draft-changed(); } }
+                        check => { root.api-check(); }
+                    }
+                    // Local translator: a file the user owns, or the default download.
+                    if root.translator-mode == 0 && root.gguf-name == "" && !root.downloading : SettingRow {
+                        title: @tr("Dịch văn bản");
+                        caption: @tr("Chưa có model dịch");
+                        tone: Tone.caution;
+                        Button {
+                            text: @tr("Tải model mặc định (5,6 GB)");
+                            primary: true;
+                            enabled: !root.saving;
+                            has-icon: true;
+                            icon: @image-url("../../../ui-kit/icons/download.svg");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.download-default(); }
+                        }
+                        Button {
+                            text: @tr("Chọn file GGUF có sẵn…");
+                            enabled: !root.saving;
+                            cross-axis-self-alignment: center;
+                            clicked => { root.pick-gguf(); }
+                        }
+                    }
+                    if root.translator-mode == 0 && root.downloading : SettingRow {
+                        title: @tr("Dịch văn bản");
+                        caption: root.download-text;
+                        Button {
+                            text: @tr("Hủy tải");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.cancel-download(); }
+                        }
+                    }
+                    if root.translator-mode == 0 && root.gguf-name != "" && !root.downloading : SettingRow {
+                        title: @tr("Dịch văn bản");
+                        fill: true;
+                        caption: root.translator.actual;
+                        tone: root.translator.tone;
+                        FilePicker {
+                            label: @tr("File model dịch");
+                            file-name: root.gguf-name;
+                            enabled: !root.saving;
+                            cross-axis-self-alignment: center;
+                            clicked => { root.pick-gguf(); }
+                        }
+                        Segmented {
+                            label: @tr("Thiết bị cho model dịch");
+                            enabled: !root.saving;
+                            options: root.translator-devices;
+                            selected: root.translator.device;
+                            cross-axis-self-alignment: center;
+                            changed-to(index) => { if (!root.saving) { root.translator.device = index; root.draft-changed(); } }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Tìm vùng chữ");
+                        fill: true;
+                        caption: root.detector.actual;
+                        tone: root.detector.tone;
+                        Select {
+                            label: @tr("Model tìm vùng chữ");
+                            enabled: !root.saving;
+                            options: root.detector-options;
+                            selected: root.detector.choice;
+                            cross-axis-self-alignment: center;
+                            changed-to(index) => { if (!root.saving) { root.detector.choice = index; root.draft-changed(); } }
+                        }
+                        Segmented {
+                            label: @tr("Thiết bị cho bộ tìm vùng chữ");
+                            enabled: !root.saving;
+                            options: root.detector-devices;
+                            selected: root.detector.device;
+                            cross-axis-self-alignment: center;
+                            changed-to(index) => { if (!root.saving) { root.detector.device = index; root.draft-changed(); } }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Đọc chữ (OCR)");
+                        fill: true;
+                        caption: root.ocr.actual;
+                        tone: root.ocr.tone;
+                        Select {
+                            label: @tr("Model đọc chữ");
+                            enabled: !root.saving;
+                            options: root.ocr-options;
+                            selected: root.ocr.choice;
+                            cross-axis-self-alignment: center;
+                            changed-to(index) => { if (!root.saving) { root.ocr.choice = index; root.draft-changed(); } }
+                        }
+                        Segmented {
+                            label: @tr("Thiết bị cho bộ đọc chữ");
+                            enabled: !root.saving;
+                            options: root.ocr-devices;
+                            selected: root.ocr.device;
+                            cross-axis-self-alignment: center;
+                            changed-to(index) => { if (!root.saving) { root.ocr.device = index; root.draft-changed(); } }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Phục hồi nền");
+                        caption: root.restoration ? root.restoration-actual : @tr("Tắt: chữ gốc còn nằm dưới bản dịch");
+                        tone: root.restoration ? Tone.normal : Tone.caution;
+                        Switch {
+                            label: @tr("Xóa chữ gốc và dựng lại nền");
+                            enabled: !root.saving;
+                            checked: root.restoration;
+                            cross-axis-self-alignment: center;
+                            toggled(on) => { if (!root.saving) { root.restoration = on; root.draft-changed(); } }
+                        }
+                    }
+                    Rule { }
+                    if root.translator-mode == 0 && root.gguf-name != "" : SettingRow {
+                        title: @tr("Nâng cao");
+                        caption: root.gguf-detail;
+                        Button {
+                            text: root.advanced-open ? @tr("Ẩn") : @tr("Chỉnh ngữ cảnh, độ dài, nhiệt độ");
+                            has-icon: true;
+                            icon: root.advanced-open ? @image-url("../../../ui-kit/icons/chevron-up.svg") : @image-url("../../../ui-kit/icons/chevron-down.svg");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.advanced-open = !root.advanced-open; }
+                        }
+                    }
+                    if root.translator-mode == 0 && root.advanced-open && root.gguf-name != "" : HorizontalLayout {
+                        padding-bottom: Theme.space-lg;
+                        spacing: Theme.space-lg;
+                        NumberField {
+                            label: @tr("Ngữ cảnh (token)");
+                            hint: @tr("2.048–16.384. Lớn hơn đọc được trang nhiều chữ nhưng tốn RAM.");
+                            enabled: !root.saving;
+                            error: root.context-error;
+                            text <=> root.context-size;
+                            edited => { if (!root.saving) { root.draft-changed(); } }
+                        }
+                        NumberField {
+                            label: @tr("Max tokens");
+                            hint: @tr("256–4.096. Độ dài tối đa của bản dịch một trang.");
+                            enabled: !root.saving;
+                            error: root.max-tokens-error;
+                            text <=> root.max-tokens;
+                            edited => { if (!root.saving) { root.draft-changed(); } }
+                        }
+                        NumberField {
+                            label: @tr("Nhiệt độ");
+                            hint: @tr("0–2. Thấp thì bám sát, cao thì đa dạng hơn.");
+                            enabled: !root.saving;
+                            error: root.temperature-error;
+                            input-type: InputType.decimal;
+                            text <=> root.temperature;
+                            edited => { if (!root.saving) { root.draft-changed(); } }
+                        }
+                    }
+                }
+
+                if root.page == 1 : Page {
+                    title: @tr("Trình duyệt");
+                    vertical-stretch: 1;
+                    SettingRow {
+                        title: @tr("Kết nối");
+                        caption: root.queue-text;
+                        Text {
+                            text: root.api-address;
+                            vertical-alignment: center;
+                            font-size: Theme.body-size;
+                            color: Theme.ink;
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Cài extension");
+                        caption: @tr("Chọn trình duyệt bạn dùng");
+                        Segmented {
+                            label: @tr("Trình duyệt cần cài extension");
+                            options: root.browsers;
+                            selected: root.browser;
+                            cross-axis-self-alignment: center;
+                            changed-to(index) => { root.browser = index; root.browser-changed(); }
+                        }
+                    }
+                    VerticalLayout {
+                        padding-left: 200px + Theme.space-lg;
+                        padding-bottom: Theme.space-md;
+                        spacing: Theme.space-sm;
+                        for step[index] in root.install-steps : HorizontalLayout {
+                            spacing: Theme.space-sm;
+                            Text {
+                                text: (index + 1) + ".";
+                                width: 16px;
+                                font-size: Theme.body-size;
+                                font-weight: 600;
+                                color: Theme.ink-soft;
+                            }
+                            Text {
+                                text: step;
+                                font-size: Theme.body-size;
+                                color: Theme.ink;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Thư mục extension");
+                        caption: root.extension-folder;
+                        Button {
+                            text: @tr("Mở thư mục");
+                            has-icon: true;
+                            icon: @image-url("../../../ui-kit/icons/folder-open.svg");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.open-extension-folder(); }
+                        }
+                        Button {
+                            text: @tr("Chép đường dẫn");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.copy-extension-folder(); }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Trang Tiện ích");
+                        caption: @tr("Nơi bật chế độ nhà phát triển và nạp extension");
+                        Button {
+                            text: @tr("Mở trong trình duyệt");
+                            has-icon: true;
+                            icon: @image-url("../../../ui-kit/icons/external-link.svg");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.open-extensions-page(); }
+                        }
+                    }
+                    if root.paired-browsers > 0 : Rule { }
+                    if root.paired-browsers > 0 : SettingRow {
+                        title: @tr("Trình duyệt đã ghép đôi");
+                        caption: @tr("Một hồ sơ trình duyệt được phép kết nối với app." | "{n} hồ sơ trình duyệt được phép kết nối với app." % root.paired-browsers);
+                        Button {
+                            text: @tr("Bỏ ghép đôi");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.pair-forget(); }
+                        }
+                    }
+                }
+
+                if root.page == 2 : Page {
+                    title: @tr("Hệ thống");
+                    vertical-stretch: 1;
+                    SettingRow {
+                        title: @tr("Quyền riêng tư");
+                        caption: @tr("Mọi xử lý chạy trên máy này; chỉ khi bạn bật API của bạn, chữ trong ảnh mới được gửi tới nhà cung cấp đó. App chỉ nhận kết nối từ extension trên máy này.");
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Thư mục dữ liệu");
+                        caption: root.data-folder;
+                        Button {
+                            text: @tr("Mở thư mục");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.open-data-folder(); }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Lỗi gần nhất");
+                        caption: root.last-error == "" ? @tr("Chưa có lỗi trong phiên này") : root.last-error;
+                        tone: root.last-error == "" ? Tone.normal : Tone.alarm;
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Nhật ký (log)");
+                        caption: @tr("Tiếng Anh, chỉ trên máy này, tối đa 2 MB. Không ghi key, ảnh, chữ trong ảnh, bản dịch hay địa chỉ trang. Chi tiết: README, mục Quyền riêng tư.");
+                        Switch {
+                            label: @tr("Ghi nhật ký");
+                            checked: root.log-enabled;
+                            cross-axis-self-alignment: center;
+                            toggled(on) => { root.log-enabled = on; root.log-enabled-changed(on); }
+                        }
+                        Button {
+                            text: @tr("Mở thư mục log");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.open-logs(); }
+                        }
+                        Button {
+                            text: @tr("Xóa nhật ký");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.delete-logs(); }
+                        }
+                    }
+                    if root.log-failed || root.log-note != "" : Caption {
+                        text: root.log-failed ? @tr("Không ghi được nhật ký vào đĩa: app ngừng ghi trong phiên này.") : root.log-note;
+                        color: root.log-failed ? Theme.alarm : Theme.ink-soft;
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Gỡ app");
+                        caption: @tr("Đóng app rồi chạy Uninstall.exe cùng thư mục. File GGUF bạn chọn ngoài app không bị xóa.");
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Hướng dẫn bắt đầu");
+                        caption: @tr("Chọn ngôn ngữ, model dịch, nạp extension và dịch thử, từng bước một.");
+                        Button {
+                            text: @tr("Xem lại hướng dẫn");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.guide-reopen(); }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Phiên bản");
+                        caption: root.version;
+                        Button {
+                            text: @tr("Giấy phép bên thứ ba");
+                            cross-axis-self-alignment: center;
+                            clicked => { root.open-licences(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: 200px + Theme.space-lg;
+                        alignment: start;
+                        slint-link := FocusScope {
+                            width: 180px;
+                            height: 96px;
+                            focus-on-click: false;
+                            accessible-role: button;
+                            accessible-label: @tr("Làm bằng Slint (slint.dev)");
+                            accessible-action-default => { Platform.open-url("https://slint.dev"); }
+                            key-pressed(event) => {
+                                if (!event.repeat && (event.text == " " || event.text == Key.Return)) {
+                                    Platform.open-url("https://slint.dev");
+                                    return accept;
+                                }
+                                return reject;
+                            }
+                            AboutSlint { width: 100%; height: 100%; }
+                            if slint-link.has-focus : FocusRing { width: slint-link.width + 6px; height: slint-link.height + 6px; }
+                        }
+                    }
+                }
+
+                if root.page == 3 : Page {
+                    title: @tr("Ngôn ngữ và giao diện");
+                    vertical-stretch: 1;
+                    SettingRow {
+                        title: @tr("Dịch từ");
+                        caption: @tr("Bộ đọc chữ hiện chỉ đọc được tiếng Nhật.");
+                        Select {
+                            label: @tr("Ngôn ngữ của truyện");
+                            options: root.source-options;
+                            selected: root.source-language;
+                            cross-axis-self-alignment: center;
+                            chosen(index) => { root.source-language = index; root.source-language-chosen(index); }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Dịch sang");
+                        caption: @tr("Áp dụng ngay cho mọi trình duyệt đã ghép đôi. Đổi trong popup extension cũng đổi ở đây.");
+                        Select {
+                            label: @tr("Ngôn ngữ của bản dịch");
+                            options: root.target-options;
+                            selected: root.target-language;
+                            cross-axis-self-alignment: center;
+                            chosen(index) => { root.target-language = index; root.target-language-chosen(index); }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Ngôn ngữ giao diện");
+                        caption: @tr("App, popup, trang Tùy chọn và các nút trên ảnh.");
+                        Segmented {
+                            label: @tr("Ngôn ngữ giao diện");
+                            // Each name in its own language, so it can be found from either.
+                            options: [{ label: "Tiếng Việt", enabled: true }, { label: "English", enabled: true }];
+                            selected: root.ui-language;
+                            cross-axis-self-alignment: center;
+                            chosen(index) => { root.ui-language = index; root.ui-language-chosen(index); }
+                        }
+                    }
+                    Rule { }
+                    SettingRow {
+                        title: @tr("Sáng / tối");
+                        caption: root.theme-mode != 0 ? @tr("Áp dụng cho app và extension.")
+                            : Theme.dark ? @tr("Theo Windows, đang tối.") : @tr("Theo Windows, đang sáng.");
+                        Segmented {
+                            label: @tr("Sáng / tối");
+                            options: [{ label: @tr("Tự động"), enabled: true }, { label: @tr("Sáng"), enabled: true }, { label: @tr("Tối"), enabled: true }];
+                            selected: root.theme-mode;
+                            cross-axis-self-alignment: center;
+                            changed-to(index) => { root.theme-mode = index; root.theme-mode-changed(index); }
+                        }
+                    }
+                    // A choice the app could not keep (a write that failed): said where it was made.
+                    if root.preferences-error != "" : Caption {
+                        text: root.preferences-error;
+                        color: Theme.alarm;
+                    }
+                }
+
+                if root.changes > 0 || root.saving || root.save-failure != "" : SaveBar {
+                    summary: root.save-summary;
+                    detail: root.save-detail;
+                    blocked-reason: root.save-blocked;
+                    lock-reason: root.save-lock-reason;
+                    saving: root.saving;
+                    save-failed: root.save-failed;
+                    steps: root.save-steps;
+                    failure: root.save-failure;
+                    save-label: root.save-label;
+                    save => { root.save(); }
+                    discard => { root.discard(); }
+                    cancel => { root.cancel-save(); }
+                }
+            }
+        }
+    }
+
+    // Bắt đầu: the first-run guide covers the whole window, one step a screen,
+    // until it is finished or skipped. Steps are ticked from what the app sees.
+    if root.guide-open : Rectangle {
+        visible: !root.consent-open;
+        background: Theme.paper;
+        property <int> current-step: root.guide-step;
+        property <int> popup-closed: Overlay.closed-count;
+        // The control in use can leave the step without the step changing: pairing ends
+        // (step 2), a load starts or ends, or the model finishes loading on its own (step 1).
+        // Each change finds the focus a home.
+        property <int> paired: root.paired-browsers;
+        property <bool> loading: root.saving;
+        property <bool> model-done: root.guide-model-done;
+        function focus-step-fallback() {
+            if (root.consent-open) { return; }
+            if (root.guide-step == 1 && root.translator-mode == 0 && root.saving) {
+                guide-cancel-load.focus();
+            } else if (root.guide-step == 3
+                || (root.guide-step == 2 && root.paired-browsers > 0)
+                || (root.guide-step == 1 && root.translator-mode == 0 && root.guide-model-done)) {
+                guide-primary.focus();
+            }
+        }
+        init => { self.focus-step-fallback(); }
+        changed current-step => { self.focus-step-fallback(); }
+        changed popup-closed => { self.focus-step-fallback(); }
+        changed paired => { self.focus-step-fallback(); }
+        changed loading => { self.focus-step-fallback(); }
+        changed model-done => { self.focus-step-fallback(); }
+        // The consent dialog closed over the guide: the focus comes back to the guide.
+        property <bool> consent: root.consent-open;
+        changed consent => { if (!root.consent-open) { guide-primary.focus(); self.focus-step-fallback(); } }
+        // Nothing behind the guide takes a click while it is shown.
+        TouchArea { }
+        VerticalLayout {
+            if root.pairing-code != "" || root.pairing-conflict || root.pairing-refused || root.pairing-locked : PairingBar {
+                code: root.pairing-code;
+                conflict: root.pairing-conflict;
+                refused: root.pairing-refused;
+                locked: root.pairing-locked;
+                deny => { root.pair-deny(); }
+            }
+            HorizontalLayout {
+                padding-left: Theme.space-xl;
+                padding-right: Theme.space-xl;
+                padding-top: Theme.space-lg;
+                spacing: Theme.space-sm;
+                Image {
+                    source: @image-url("../../../extension/icons/48.png");
+                    width: 24px;
+                    height: 24px;
+                    cross-axis-self-alignment: center;
+                    accessible-role: none;
+                }
+                Text {
+                    text: "Manga Lens";
+                    vertical-alignment: center;
+                    font-size: Theme.heading-size;
+                    font-weight: Theme.heading-weight;
+                    color: Theme.ink;
+                    accessible-role: none;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if root.guide-step < 3 : Button {
+                    text: @tr("Bỏ qua hướng dẫn");
+                    cross-axis-self-alignment: center;
+                    clicked => { root.guide-close(); }
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                HorizontalLayout {
+                    alignment: center;
+                    padding-top: Theme.space-xl;
+                    padding-bottom: Theme.space-xl;
+                    VerticalLayout {
+                        width: 600px;
+                        spacing: Theme.space-md;
+                        alignment: start;
+                        HorizontalLayout {
+                            spacing: Theme.space-sm;
+                            alignment: start;
+                            for index in 4 : Rectangle {
+                                width: index == root.guide-step ? 24px : 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                cross-axis-self-alignment: center;
+                                background: index <= root.guide-step ? Theme.teal : Theme.edge;
+                            }
+                            Caption {
+                                text: @tr("Bước {} / {}", root.guide-step + 1, 4);
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        // 0. Language first, before anything there is to read.
+                        if root.guide-step == 0 : Title {
+                            text: @tr("Chọn ngôn ngữ");
+                            wrap: word-wrap;
+                        }
+                        if root.guide-step == 0 : Caption {
+                            text: @tr("Ngôn ngữ của app, extension và các thông báo. Đổi lại được bất cứ lúc nào ở trang Ngôn ngữ & giao diện.");
+                        }
+                        if root.guide-step == 0 : HorizontalLayout {
+                            alignment: start;
+                            spacing: Theme.space-md;
+                            accessible-role: radio-group;
+                            accessible-label: @tr("Ngôn ngữ giao diện");
+                            // Names are not translated: each is written in its own language.
+                            LanguageCard {
+                                name: "Tiếng Việt";
+                                other: "Vietnamese";
+                                selected: root.ui-language == 0;
+                                init => { if (!root.consent-open) { self.focus(); } }
+                                chosen => { root.ui-language = 0; root.ui-language-chosen(0); }
+                            }
+                            LanguageCard {
+                                name: "English";
+                                other: "Tiếng Anh";
+                                selected: root.ui-language == 1;
+                                chosen => { root.ui-language = 1; root.ui-language-chosen(1); }
+                            }
+                        }
+                        if root.guide-step == 0 && root.guide-language-error != "" : Caption {
+                            text: root.guide-language-error;
+                            color: Theme.alarm;
+                        }
+
+                        // 1. The translation model, loaded right here.
+                        if root.guide-step == 1 : HorizontalLayout {
+                            spacing: Theme.space-sm;
+                            alignment: start;
+                            Title { text: @tr("Chọn model dịch"); }
+                            if root.guide-model-done : Icon {
+                                source: @image-url("../../../ui-kit/icons/check.svg");
+                                tint: Theme.sound;
+                                width: 24px;
+                                height: 24px;
+                                cross-axis-self-alignment: center;
+                            }
+                        }
+                        if root.guide-step == 1 : Caption {
+                            text: root.guide-model-caption;
+                            color: Tones.color(root.guide-model-tone);
+                        }
+                        if root.guide-step == 1 && root.translator-mode == 0 && !root.downloading && !root.saving : HorizontalLayout {
+                            spacing: Theme.space-md;
+                            alignment: start;
+                            if root.gguf-name == "" : Button {
+                                text: @tr("Tải model mặc định (5,6 GB)");
+                                primary: true;
+                                enabled: !root.guide-disk-short;
+                                has-icon: true;
+                                icon: @image-url("../../../ui-kit/icons/download.svg");
+                                init => { if (!root.consent-open && !root.guide-disk-short) { self.focus(); } }
+                                clicked => { root.download-default(); }
+                            }
+                            if root.gguf-name == "" : Button {
+                                text: @tr("Chọn file GGUF có sẵn…");
+                                init => { if (!root.consent-open && root.guide-disk-short) { self.focus(); } }
+                                clicked => { root.pick-gguf(); }
+                            }
+                            Button {
+                                text: @tr("Dùng API của bạn");
+                                enabled: root.api-unavailable == "";
+                                clicked => { root.choose-translator-mode(1); }
+                            }
+                        }
+                        if root.guide-step == 1 && root.api-unavailable != "" : Caption {
+                            text: root.api-unavailable;
+                            color: Theme.caution;
+                        }
+                        if root.guide-step == 1 && root.api-mode-error != "" && root.api-mode-error != root.api-unavailable : Caption {
+                            text: root.api-mode-error;
+                            color: Theme.alarm;
+                        }
+                        if root.guide-step == 1 && root.translator-mode == 1 : ApiFields {
+                            providers: root.api-providers;
+                            provider: root.api-provider;
+                            saving: root.saving;
+                            consent-open: root.consent-open;
+                            in-guide: true;
+                            key-saved-here: root.api-key-saved && root.api-key-matches;
+                            key-unreadable: root.api-key-unreadable != "" && root.api-key-matches;
+                            loopback: root.api-loopback;
+                            destination: root.api-destination;
+                            usage: root.api-usage;
+                            usage-caution: root.api-usage-caution;
+                            url-error: root.api-url-error;
+                            model-error: root.api-model-error;
+                            key-error: root.api-key-error;
+                            cap-error: root.api-cap-error;
+                            max-tokens-error: root.api-max-tokens-error;
+                            check-state: root.api-check-state;
+                            check-message: root.api-check-message;
+                            url <=> root.api-url;
+                            model <=> root.api-model;
+                            key-text <=> root.api-key-text;
+                            key-intent <=> root.api-key-intent;
+                            cap <=> root.api-cap;
+                            max-tokens <=> root.api-max-tokens;
+                            provider-changed(index) => { if (!root.saving) { root.api-provider-changed(index); } }
+                            address-edited => { if (!root.saving) { root.api-address-edited(); } }
+                            key-edited => { if (!root.saving) { root.api-key-format-error = false; root.draft-changed(); } }
+                            edited => { if (!root.saving) { root.draft-changed(); } }
+                            check => { root.api-check(); }
+                        }
+                        if root.guide-step == 1 && root.translator-mode == 1 : HorizontalLayout {
+                            alignment: start;
+                            spacing: Theme.space-md;
+                            if !root.saving && root.changes > 0 : Button {
+                                text: @tr("Lưu và thử kết nối");
+                                primary: true;
+                                enabled: root.save-blocked == "";
+                                clicked => { root.save(); }
+                            }
+                            if !root.saving : Button {
+                                text: @tr("Quay lại model trên máy");
+                                clicked => { root.choose-translator-mode(0); }
+                            }
+                            if root.saving : Button {
+                                text: @tr("Hủy");
+                                init => { if (!root.consent-open) { self.focus(); } }
+                                clicked => { root.cancel-save(); }
+                            }
+                        }
+                        if root.guide-step == 1 && root.translator-mode == 0 && root.gguf-name == "" && !root.downloading : VerticalLayout {
+                            spacing: Theme.space-xxs;
+                            Caption {
+                                text: root.guide-disk;
+                                color: root.guide-disk-short ? Theme.caution : Theme.ink-soft;
+                            }
+                            Caption { text: root.guide-machine; }
+                            Caption { text: @tr("Model mặc định mới được kiểm trên máy 32 GB RAM với GPU Intel Arc 130T; máy khác chưa kiểm."); }
+                        }
+                        if root.guide-step == 1 && root.downloading : HorizontalLayout {
+                            spacing: Theme.space-md;
+                            Text {
+                                text: root.download-text;
+                                vertical-alignment: center;
+                                font-size: Theme.body-size;
+                                color: Theme.ink;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                            }
+                            Button {
+                                text: @tr("Hủy tải");
+                                cross-axis-self-alignment: center;
+                                init => { if (!root.consent-open) { self.focus(); } }
+                                clicked => { root.cancel-download(); }
+                            }
+                        }
+                        if root.guide-step == 1 && root.translator-mode == 0 && root.gguf-name != "" && !root.downloading && !root.guide-model-done && !root.saving : HorizontalLayout {
+                            spacing: Theme.space-md;
+                            alignment: start;
+                            if root.changes > 0 : Button {
+                                text: @tr("Nạp model");
+                                primary: true;
+                                enabled: root.save-blocked == "";
+                                init => { if (!root.consent-open && root.save-blocked == "") { self.focus(); } }
+                                clicked => { root.save(); }
+                            }
+                            if root.changes == 0 && root.recovery-action != 0 : Button {
+                                text: root.recovery-action == 1 ? @tr("Thử lại") : @tr("Khởi động lại");
+                                primary: true;
+                                init => { if (!root.consent-open) { self.focus(); } }
+                                clicked => { root.recover(); }
+                            }
+                            Button {
+                                text: @tr("Chọn file khác…");
+                                init => { if (!root.consent-open && (root.changes == 0 || root.save-blocked != "") && (root.changes != 0 || root.recovery-action == 0)) { self.focus(); } }
+                                clicked => { root.pick-gguf(); }
+                            }
+                        }
+                        if root.guide-step == 1 && root.save-blocked != "" && !root.saving : Caption {
+                            text: root.save-blocked;
+                            color: Theme.caution;
+                        }
+                        if root.guide-step == 1 && root.save-lock-reason != "" : Caption {
+                            text: root.save-lock-reason;
+                            color: Theme.caution;
+                        }
+                        if root.guide-step == 1 && (root.saving || root.save-failed) : SaveStepList { steps: root.save-steps; }
+                        // A load started from the guide can be cancelled here, as from the Save bar.
+                        HorizontalLayout {
+                            alignment: start;
+                            visible: root.guide-step == 1 && root.translator-mode == 0 && root.saving;
+                            height: self.visible ? self.preferred-height : 0px;
+                            guide-cancel-load := Button {
+                                text: @tr("Hủy");
+                                clicked => { root.cancel-save(); }
+                            }
+                        }
+
+                        // 2. The extension, and pairing in the bar at the top.
+                        if root.guide-step == 2 : HorizontalLayout {
+                            spacing: Theme.space-sm;
+                            alignment: start;
+                            Title { text: @tr("Nạp extension vào trình duyệt"); }
+                            if root.paired-browsers > 0 : Icon {
+                                source: @image-url("../../../ui-kit/icons/check.svg");
+                                tint: Theme.sound;
+                                width: 24px;
+                                height: 24px;
+                                cross-axis-self-alignment: center;
+                            }
+                        }
+                        if root.guide-step == 2 : Caption {
+                            text: root.paired-browsers > 0 ? @tr("Đã ghép đôi với trình duyệt.")
+                                : @tr("Làm theo các bước dưới đây. Khi bạn mở popup Manga Lens, thanh trên cùng của app hiện mã 12 ký tự: gõ mã đó vào popup.");
+                        }
+                        if root.guide-step == 2 && root.paired-browsers == 0 : HorizontalLayout {
+                            alignment: start;
+                            Segmented {
+                                label: @tr("Trình duyệt cần cài extension");
+                                options: root.browsers;
+                                selected: root.browser;
+                                init => { if (!root.consent-open) { self.focus(); } }
+                                changed-to(index) => { root.browser = index; root.browser-changed(); }
+                            }
+                        }
+                        if root.guide-step == 2 && root.paired-browsers == 0 : VerticalLayout {
+                            spacing: Theme.space-xs;
+                            for step[index] in root.install-steps : HorizontalLayout {
+                                spacing: Theme.space-sm;
+                                Text {
+                                    text: (index + 1) + ".";
+                                    width: 16px;
+                                    font-size: Theme.body-size;
+                                    font-weight: 600;
+                                    color: Theme.ink-soft;
+                                }
+                                Text {
+                                    text: step;
+                                    font-size: Theme.body-size;
+                                    color: Theme.ink;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                        }
+                        if root.guide-step == 2 && root.paired-browsers == 0 : Caption {
+                            text: @tr("Thư mục extension: {}", root.extension-folder);
+                        }
+                        if root.guide-step == 2 && root.paired-browsers == 0 : HorizontalLayout {
+                            spacing: Theme.space-md;
+                            alignment: start;
+                            Button {
+                                text: @tr("Mở thư mục extension");
+                                has-icon: true;
+                                icon: @image-url("../../../ui-kit/icons/folder-open.svg");
+                                clicked => { root.open-extension-folder(); }
+                            }
+                            Button {
+                                text: @tr("Mở trang Tiện ích");
+                                has-icon: true;
+                                icon: @image-url("../../../ui-kit/icons/external-link.svg");
+                                clicked => { root.open-extensions-page(); }
+                            }
+                        }
+
+                        // 3. A first page, translated from the browser.
+                        if root.guide-step == 3 : HorizontalLayout {
+                            spacing: Theme.space-sm;
+                            alignment: start;
+                            Title { text: @tr("Dịch trang đầu tiên"); }
+                            if root.guide-translated : Icon {
+                                source: @image-url("../../../ui-kit/icons/check.svg");
+                                tint: Theme.sound;
+                                width: 24px;
+                                height: 24px;
+                                cross-axis-self-alignment: center;
+                            }
+                        }
+                        if root.guide-step == 3 : Caption {
+                            text: root.guide-translated ? @tr("Đã dịch xong một ảnh. Manga Lens đã sẵn sàng.")
+                                : @tr("Mở một trang truyện, rê chuột lên ảnh và bấm Dịch. Hoặc bấm chuột phải vào ảnh → Dịch ảnh bằng Manga Lens. Bước này tự đánh dấu khi app dịch xong.");
+                        }
+                        if root.guide-step == 3 && (!root.guide-model-done || root.paired-browsers == 0) : Caption {
+                            text: !root.guide-model-done ? @tr("Model chưa chạy: quay lại bước 2 để nạp model.") : @tr("Chưa có trình duyệt nào ghép đôi: quay lại bước 3.");
+                            color: Theme.caution;
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.rule; }
+            HorizontalLayout {
+                padding-left: Theme.space-xl;
+                padding-right: Theme.space-xl;
+                padding-top: Theme.space-md;
+                padding-bottom: Theme.space-md;
+                spacing: Theme.space-md;
+                if root.guide-step > 0 : Button {
+                    text: @tr("Quay lại");
+                    clicked => { root.guide-step -= 1; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if root.guide-error != "" : Caption {
+                    text: root.guide-error;
+                    color: Theme.alarm;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    horizontal-stretch: 2;
+                }
+                guide-primary := Button {
+                    text: root.guide-step < 3 ? @tr("Tiếp") : @tr("Bắt đầu dùng Manga Lens");
+                    primary: true;
+                    clicked => {
+                        if (root.guide-step < 3) {
+                            root.guide-step += 1;
+                        } else {
+                            root.guide-close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Keep both the guide and the Model page out of focus and pointer input.
+    Rectangle {
+        visible: root.consent-open;
+        background: Theme.shade;
+        TouchArea { }
+        Rectangle {
+            width: min(640px, parent.width - 2 * Theme.space-xl);
+            height: min(460px, parent.height - 2 * Theme.space-xl);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.sheet;
+            border-radius: Theme.radius-panel;
+            border-color: Theme.edge;
+            border-width: 1px;
+            accessible-role: region;
+            accessible-label: @tr("Gửi chữ tới {}?", root.consent-host);
+            accessible-description: root.consent-url;
+            VerticalLayout {
+                padding: Theme.space-xl;
+                spacing: Theme.space-lg;
+                consent-body := FocusScope {
+                    vertical-stretch: 1;
+                    min-height: 50px;
+                    focus-on-click: false;
+                    accessible-role: region;
+                    accessible-label: @tr("Gửi chữ tới {}?", root.consent-host);
+                    accessible-description: root.consent-url;
+                    key-pressed(event) => {
+                        let max-scroll = max(0px, consent-scroll.content-height - consent-scroll.visible-height);
+                        let line-step = 40px;
+                        let page-step = max(line-step, consent-scroll.visible-height - line-step);
+                        if (event.text == Key.DownArrow) {
+                            consent-scroll.content-y = max(-max-scroll, min(0px, consent-scroll.content-y - line-step));
+                            return accept;
+                        }
+                        if (event.text == Key.UpArrow) {
+                            consent-scroll.content-y = max(-max-scroll, min(0px, consent-scroll.content-y + line-step));
+                            return accept;
+                        }
+                        if (event.text == Key.PageDown) {
+                            consent-scroll.content-y = max(-max-scroll, min(0px, consent-scroll.content-y - page-step));
+                            return accept;
+                        }
+                        if (event.text == Key.PageUp) {
+                            consent-scroll.content-y = max(-max-scroll, min(0px, consent-scroll.content-y + page-step));
+                            return accept;
+                        }
+                        return reject;
+                    }
+                    consent-scroll := ScrollView {
+                        width: 100%;
+                        height: 100%;
+                        VerticalLayout {
+                            spacing: Theme.space-md;
+                            alignment: start;
+                            Title {
+                                text: @tr("Gửi chữ tới {}?", root.consent-host);
+                                wrap: char-wrap;
+                            }
+                            Caption {
+                                text: @tr("Từ giờ, chữ OCR của mỗi vùng, các cách đọc khác của vùng đó, và chữ của cả trang khi cần sửa bản dịch sẽ được gửi tới địa chỉ:");
+                            }
+                            // The address alone may break anywhere: it has no spaces. The prose breaks at words.
+                            Caption {
+                                text: root.consent-url;
+                                color: Theme.ink;
+                                wrap: char-wrap;
+                            }
+                            Caption {
+                                text: @tr("Ảnh, địa chỉ trang và tiêu đề trang không được gửi.");
+                            }
+                            Caption {
+                                text: @tr("Dịch vụ trung gian như OpenRouter có thể chuyển chữ tới nhà cung cấp model phía sau. Việc giữ dữ liệu do nhà cung cấp quyết định, không phải Manga Lens.");
+                            }
+                            Caption {
+                                text: @tr("{} trình duyệt đã ghép đôi sẽ dịch qua API này khi bạn bấm Dịch. Trình duyệt nào lạ thì gỡ bằng Bỏ ghép đôi ở trang Trình duyệt.", root.consent-paired);
+                            }
+                            if root.consent-loopback : Caption {
+                                text: @tr("Địa chỉ này nằm trên máy. Nếu chương trình bạn định dùng đang tắt, một chương trình khác có thể chiếm cổng đó và đọc được chữ.");
+                                color: Theme.caution;
+                            }
+                        }
+                    }
+                    if consent-body.has-focus : FocusRing { width: consent-body.width + 6px; height: consent-body.height + 6px; }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: Theme.space-md;
+                    cancel-consent := Button {
+                        text: @tr("Hủy");
+                        clicked => { root.consent-cancel(); }
+                    }
+                    Button {
+                        text: @tr("Đồng ý và lưu");
+                        primary: true;
+                        clicked => { root.consent-accept(); }
+                    }
+                }
+            }
+        }
+    }
+}

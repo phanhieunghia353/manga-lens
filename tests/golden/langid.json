@@ -1,0 +1,7116 @@
+{
+ "capturedFrom": "Captured from the earlier JavaScript implementation",
+ "purpose": "Golden fixtures for the Rust implementation.",
+ "description": "francAll ranks (top 8, minLength 40 and 120) and translationLanguage() verdicts for every target.",
+ "ranks": [
+  {
+   "label": "en",
+   "text": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station.",
+   "ranks40": [
+    [
+     "eng",
+     1
+    ],
+    [
+     "nld",
+     0.7547920146345344
+    ],
+    [
+     "swe",
+     0.6531456295235822
+    ],
+    [
+     "deu",
+     0.645112542750338
+    ],
+    [
+     "fra",
+     0.6222858506323073
+    ],
+    [
+     "ita",
+     0.5783822476735863
+    ],
+    [
+     "spa",
+     0.5518173864630558
+    ],
+    [
+     "fuv",
+     0.5425117314881094
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "en-nfd",
+   "text": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station.",
+   "ranks40": [
+    [
+     "eng",
+     1
+    ],
+    [
+     "nld",
+     0.7547920146345344
+    ],
+    [
+     "swe",
+     0.6531456295235822
+    ],
+    [
+     "deu",
+     0.645112542750338
+    ],
+    [
+     "fra",
+     0.6222858506323073
+    ],
+    [
+     "ita",
+     0.5783822476735863
+    ],
+    [
+     "spa",
+     0.5518173864630558
+    ],
+    [
+     "fuv",
+     0.5425117314881094
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "vi",
+   "text": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé.",
+   "ranks40": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "ceb",
+     0.8932013545194061
+    ],
+    [
+     "tgl",
+     0.8460536598072415
+    ],
+    [
+     "hau",
+     0.8158374576712686
+    ],
+    [
+     "ilo",
+     0.8158374576712686
+    ],
+    [
+     "jav",
+     0.8121038464878007
+    ],
+    [
+     "mad",
+     0.804028826951463
+    ],
+    [
+     "plt",
+     0.8018581227750282
+    ]
+   ],
+   "ranks120": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "ceb",
+     0.8932013545194061
+    ],
+    [
+     "tgl",
+     0.8460536598072415
+    ],
+    [
+     "hau",
+     0.8158374576712686
+    ],
+    [
+     "ilo",
+     0.8158374576712686
+    ],
+    [
+     "jav",
+     0.8121038464878007
+    ],
+    [
+     "mad",
+     0.804028826951463
+    ],
+    [
+     "plt",
+     0.8018581227750282
+    ]
+   ]
+  },
+  {
+   "label": "vi-nfd",
+   "text": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé.",
+   "ranks40": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "ceb",
+     0.8932013545194061
+    ],
+    [
+     "tgl",
+     0.8460536598072415
+    ],
+    [
+     "hau",
+     0.8158374576712686
+    ],
+    [
+     "ilo",
+     0.8158374576712686
+    ],
+    [
+     "jav",
+     0.8121038464878007
+    ],
+    [
+     "mad",
+     0.804028826951463
+    ],
+    [
+     "plt",
+     0.8018581227750282
+    ]
+   ],
+   "ranks120": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "ceb",
+     0.8932013545194061
+    ],
+    [
+     "tgl",
+     0.8460536598072415
+    ],
+    [
+     "hau",
+     0.8158374576712686
+    ],
+    [
+     "ilo",
+     0.8158374576712686
+    ],
+    [
+     "jav",
+     0.8121038464878007
+    ],
+    [
+     "mad",
+     0.804028826951463
+    ],
+    [
+     "plt",
+     0.8018581227750282
+    ]
+   ]
+  },
+  {
+   "label": "fr",
+   "text": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare.",
+   "ranks40": [
+    [
+     "fra",
+     1
+    ],
+    [
+     "eng",
+     0.7546290301696232
+    ],
+    [
+     "spa",
+     0.7133885795675255
+    ],
+    [
+     "nld",
+     0.6798523889680176
+    ],
+    [
+     "ron",
+     0.6771979800595623
+    ],
+    [
+     "ita",
+     0.649164832319047
+    ],
+    [
+     "por",
+     0.6142690664249644
+    ],
+    [
+     "swe",
+     0.6087660235659718
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "fr-nfd",
+   "text": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare.",
+   "ranks40": [
+    [
+     "fra",
+     1
+    ],
+    [
+     "eng",
+     0.7546290301696232
+    ],
+    [
+     "spa",
+     0.7133885795675255
+    ],
+    [
+     "nld",
+     0.6798523889680176
+    ],
+    [
+     "ron",
+     0.6771979800595623
+    ],
+    [
+     "ita",
+     0.649164832319047
+    ],
+    [
+     "por",
+     0.6142690664249644
+    ],
+    [
+     "swe",
+     0.6087660235659718
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "de",
+   "text": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist.",
+   "ranks40": [
+    [
+     "deu",
+     1
+    ],
+    [
+     "nld",
+     0.7276484996938151
+    ],
+    [
+     "tur",
+     0.6266840171463564
+    ],
+    [
+     "eng",
+     0.6225505205143906
+    ],
+    [
+     "jav",
+     0.6176515615431721
+    ],
+    [
+     "swe",
+     0.6050979791794244
+    ],
+    [
+     "fra",
+     0.5824402939375383
+    ],
+    [
+     "mad",
+     0.55526638089406
+    ]
+   ],
+   "ranks120": [
+    [
+     "deu",
+     1
+    ],
+    [
+     "nld",
+     0.7276484996938151
+    ],
+    [
+     "tur",
+     0.6266840171463564
+    ],
+    [
+     "eng",
+     0.6225505205143906
+    ],
+    [
+     "jav",
+     0.6176515615431721
+    ],
+    [
+     "swe",
+     0.6050979791794244
+    ],
+    [
+     "fra",
+     0.5824402939375383
+    ],
+    [
+     "mad",
+     0.55526638089406
+    ]
+   ]
+  },
+  {
+   "label": "de-nfd",
+   "text": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist.",
+   "ranks40": [
+    [
+     "deu",
+     1
+    ],
+    [
+     "nld",
+     0.7276484996938151
+    ],
+    [
+     "tur",
+     0.6266840171463564
+    ],
+    [
+     "eng",
+     0.6225505205143906
+    ],
+    [
+     "jav",
+     0.6176515615431721
+    ],
+    [
+     "swe",
+     0.6050979791794244
+    ],
+    [
+     "fra",
+     0.5824402939375383
+    ],
+    [
+     "mad",
+     0.55526638089406
+    ]
+   ],
+   "ranks120": [
+    [
+     "deu",
+     1
+    ],
+    [
+     "nld",
+     0.7276484996938151
+    ],
+    [
+     "tur",
+     0.6266840171463564
+    ],
+    [
+     "eng",
+     0.6225505205143906
+    ],
+    [
+     "jav",
+     0.6176515615431721
+    ],
+    [
+     "swe",
+     0.6050979791794244
+    ],
+    [
+     "fra",
+     0.5824402939375383
+    ],
+    [
+     "mad",
+     0.55526638089406
+    ]
+   ]
+  },
+  {
+   "label": "es",
+   "text": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación.",
+   "ranks40": [
+    [
+     "spa",
+     1
+    ],
+    [
+     "por",
+     0.8367014151767516
+    ],
+    [
+     "fra",
+     0.6826626288509696
+    ],
+    [
+     "lin",
+     0.5990914914681731
+    ],
+    [
+     "ita",
+     0.5975190728553957
+    ],
+    [
+     "ron",
+     0.5489488090384951
+    ],
+    [
+     "nya",
+     0.546735775435327
+    ],
+    [
+     "eng",
+     0.5465610622561295
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "es-nfd",
+   "text": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación.",
+   "ranks40": [
+    [
+     "spa",
+     1
+    ],
+    [
+     "por",
+     0.8367014151767516
+    ],
+    [
+     "fra",
+     0.6826626288509696
+    ],
+    [
+     "lin",
+     0.5990914914681731
+    ],
+    [
+     "ita",
+     0.5975190728553957
+    ],
+    [
+     "ron",
+     0.5489488090384951
+    ],
+    [
+     "nya",
+     0.546735775435327
+    ],
+    [
+     "eng",
+     0.5465610622561295
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "id",
+   "text": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun.",
+   "ranks40": [
+    [
+     "zlm",
+     1
+    ],
+    [
+     "ind",
+     0.955674133558749
+    ],
+    [
+     "jav",
+     0.8146132713440406
+    ],
+    [
+     "sun",
+     0.7884615384615384
+    ],
+    [
+     "ilo",
+     0.7878803888419272
+    ],
+    [
+     "mad",
+     0.7850803043110736
+    ],
+    [
+     "tgl",
+     0.7197273879966188
+    ],
+    [
+     "ceb",
+     0.7127007607776839
+    ]
+   ],
+   "ranks120": [
+    [
+     "zlm",
+     1
+    ],
+    [
+     "ind",
+     0.955674133558749
+    ],
+    [
+     "jav",
+     0.8146132713440406
+    ],
+    [
+     "sun",
+     0.7884615384615384
+    ],
+    [
+     "ilo",
+     0.7878803888419272
+    ],
+    [
+     "mad",
+     0.7850803043110736
+    ],
+    [
+     "tgl",
+     0.7197273879966188
+    ],
+    [
+     "ceb",
+     0.7127007607776839
+    ]
+   ]
+  },
+  {
+   "label": "id-nfd",
+   "text": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun.",
+   "ranks40": [
+    [
+     "zlm",
+     1
+    ],
+    [
+     "ind",
+     0.955674133558749
+    ],
+    [
+     "jav",
+     0.8146132713440406
+    ],
+    [
+     "sun",
+     0.7884615384615384
+    ],
+    [
+     "ilo",
+     0.7878803888419272
+    ],
+    [
+     "mad",
+     0.7850803043110736
+    ],
+    [
+     "tgl",
+     0.7197273879966188
+    ],
+    [
+     "ceb",
+     0.7127007607776839
+    ]
+   ],
+   "ranks120": [
+    [
+     "zlm",
+     1
+    ],
+    [
+     "ind",
+     0.955674133558749
+    ],
+    [
+     "jav",
+     0.8146132713440406
+    ],
+    [
+     "sun",
+     0.7884615384615384
+    ],
+    [
+     "ilo",
+     0.7878803888419272
+    ],
+    [
+     "mad",
+     0.7850803043110736
+    ],
+    [
+     "tgl",
+     0.7197273879966188
+    ],
+    [
+     "ceb",
+     0.7127007607776839
+    ]
+   ]
+  },
+  {
+   "label": "ja",
+   "text": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。",
+   "ranks40": [
+    [
+     "jpn",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "ja-nfd",
+   "text": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。",
+   "ranks40": [
+    [
+     "jpn",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "zh",
+   "text": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。",
+   "ranks40": [
+    [
+     "cmn",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "zh-nfd",
+   "text": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。",
+   "ranks40": [
+    [
+     "cmn",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "ko",
+   "text": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요.",
+   "ranks40": [
+    [
+     "kor",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "ko-nfd",
+   "text": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요.",
+   "ranks40": [
+    [
+     "kor",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "th",
+   "text": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง",
+   "ranks40": [
+    [
+     "tha",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "tha",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "th-nfd",
+   "text": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง",
+   "ranks40": [
+    [
+     "tha",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "tha",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra0",
+   "text": "John Smith",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra1",
+   "text": "OK!",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra2",
+   "text": "BANG!!!",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra3",
+   "text": "1234",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra4",
+   "text": "東京大学",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra5",
+   "text": "",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra6",
+   "text": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!",
+   "ranks40": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "mad",
+     0.7654114365411436
+    ],
+    [
+     "tgl",
+     0.7507670850767085
+    ],
+    [
+     "hau",
+     0.7468619246861925
+    ],
+    [
+     "sun",
+     0.7369595536959554
+    ],
+    [
+     "jav",
+     0.7287308228730822
+    ],
+    [
+     "ceb",
+     0.7256624825662483
+    ],
+    [
+     "qug",
+     0.699442119944212
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra7",
+   "text": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?",
+   "ranks40": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "plt",
+     0.9560327198364008
+    ],
+    [
+     "tgl",
+     0.9263803680981595
+    ],
+    [
+     "ilo",
+     0.8668711656441718
+    ],
+    [
+     "hau",
+     0.838241308793456
+    ],
+    [
+     "zyb",
+     0.8366053169734151
+    ],
+    [
+     "jav",
+     0.8321063394683026
+    ],
+    [
+     "spa",
+     0.8194274028629857
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra8",
+   "text": "I will never forgive you for what you did to my family. Never!",
+   "ranks40": [
+    [
+     "eng",
+     1
+    ],
+    [
+     "plt",
+     0.7964946445959105
+    ],
+    [
+     "por",
+     0.7379329531228265
+    ],
+    [
+     "hnj",
+     0.7357073306440395
+    ],
+    [
+     "hms",
+     0.7336208095701766
+    ],
+    [
+     "swe",
+     0.7320906941160106
+    ],
+    [
+     "fuv",
+     0.7297259702322993
+    ],
+    [
+     "deu",
+     0.7279176519682848
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra9",
+   "text": "Hey hey, what are you doing here? Get out before the boss sees you.",
+   "ranks40": [
+    [
+     "eng",
+     1
+    ],
+    [
+     "nld",
+     0.8963118519490747
+    ],
+    [
+     "fra",
+     0.8379052369077307
+    ],
+    [
+     "ckb",
+     0.8339677122982019
+    ],
+    [
+     "deu",
+     0.8338364614778843
+    ],
+    [
+     "zyb",
+     0.7915736973356083
+    ],
+    [
+     "tur",
+     0.7630922693266833
+    ],
+    [
+     "hnj",
+     0.7323795773723586
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra10",
+   "text": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả.",
+   "ranks40": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "ilo",
+     0.5560013373453694
+    ],
+    [
+     "ceb",
+     0.5533266466064861
+    ],
+    [
+     "tgl",
+     0.5406218655967904
+    ],
+    [
+     "uzn",
+     0.5177198261451019
+    ],
+    [
+     "plt",
+     0.5101972584419927
+    ],
+    [
+     "eng",
+     0.4933132731527917
+    ],
+    [
+     "spa",
+     0.49114008692744904
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra11",
+   "text": "Was machst du hier? Verschwinde, bevor der Chef dich sieht.",
+   "ranks40": [
+    [
+     "deu",
+     1
+    ],
+    [
+     "nld",
+     0.8575133485888635
+    ],
+    [
+     "eng",
+     0.656140350877193
+    ],
+    [
+     "swe",
+     0.593440122044241
+    ],
+    [
+     "spa",
+     0.5534706331045004
+    ],
+    [
+     "fra",
+     0.5446224256292906
+    ],
+    [
+     "ckb",
+     0.5380625476735317
+    ],
+    [
+     "tur",
+     0.48985507246376814
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra12",
+   "text": "お前、何をしているんだ？ボスに見つかる前に出て行け！",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra13",
+   "text": "你在这里做什么？在老板看到你之前快走吧！",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra14",
+   "text": "ドドドドドド",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra15",
+   "text": "Ồ! Hả?! Ừm...",
+   "ranks40": [
+    [
+     "und",
+     1
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "extra16",
+   "text": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. ",
+   "ranks40": [
+    [
+     "eng",
+     1
+    ],
+    [
+     "fra",
+     0.9938498822561102
+    ],
+    [
+     "spa",
+     0.9832872265026635
+    ],
+    [
+     "vie",
+     0.9822812592880495
+    ],
+    [
+     "ita",
+     0.9787146482544182
+    ],
+    [
+     "hnj",
+     0.9782802533208349
+    ],
+    [
+     "por",
+     0.976268318891607
+    ],
+    [
+     "fuv",
+     0.9749194083083746
+    ]
+   ],
+   "ranks120": [
+    [
+     "eng",
+     1
+    ],
+    [
+     "fra",
+     0.9938498822561102
+    ],
+    [
+     "spa",
+     0.9832872265026635
+    ],
+    [
+     "vie",
+     0.9822812592880495
+    ],
+    [
+     "ita",
+     0.9787146482544182
+    ],
+    [
+     "hnj",
+     0.9782802533208349
+    ],
+    [
+     "por",
+     0.976268318891607
+    ],
+    [
+     "fuv",
+     0.9749194083083746
+    ]
+   ]
+  },
+  {
+   "label": "extra17",
+   "text": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu.",
+   "ranks40": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "tgl",
+     0.818308658243547
+    ],
+    [
+     "ceb",
+     0.7920316254553911
+    ],
+    [
+     "ilo",
+     0.7724982559491512
+    ],
+    [
+     "sun",
+     0.7559103945430586
+    ],
+    [
+     "plt",
+     0.7493992713743121
+    ],
+    [
+     "zlm",
+     0.7466863033873343
+    ],
+    [
+     "jav",
+     0.7433532284319044
+    ]
+   ],
+   "ranks120": [
+    [
+     "vie",
+     1
+    ],
+    [
+     "tgl",
+     0.818308658243547
+    ],
+    [
+     "ceb",
+     0.7920316254553911
+    ],
+    [
+     "ilo",
+     0.7724982559491512
+    ],
+    [
+     "sun",
+     0.7559103945430586
+    ],
+    [
+     "plt",
+     0.7493992713743121
+    ],
+    [
+     "zlm",
+     0.7466863033873343
+    ],
+    [
+     "jav",
+     0.7433532284319044
+    ]
+   ]
+  },
+  {
+   "label": "extra18",
+   "text": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe.",
+   "ranks40": [
+    [
+     "eng",
+     1
+    ],
+    [
+     "vie",
+     0.9727543635589613
+    ],
+    [
+     "swe",
+     0.9650915283099191
+    ],
+    [
+     "zyb",
+     0.9164183340428551
+    ],
+    [
+     "ita",
+     0.9046402724563645
+    ],
+    [
+     "spa",
+     0.900950759188307
+    ],
+    [
+     "nya",
+     0.8800908187881368
+    ],
+    [
+     "nld",
+     0.8549737476940542
+    ]
+   ],
+   "ranks120": [
+    [
+     "und",
+     1
+    ]
+   ]
+  }
+ ],
+ "verdicts": [
+  {
+   "label": "en",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "en",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "en-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "en-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "vi",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "vi-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "vi-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "fr",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "fr-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "fr-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "fr",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "de",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "de-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "de-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Wir haben den ganzen Morgen auf dich gewartet. Komm bitte herein und erzähle uns, was auf dem Weg zum Bahnhof passiert ist."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "es",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "es-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "es-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Te hemos estado esperando toda la mañana. Por favor, entra y cuéntanos lo que te pasó durante el viaje a la estación."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "es",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "id",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "id-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Kami sudah menunggumu sepanjang pagi. Silakan masuk dan ceritakan kepada kami apa yang terjadi dalam perjalanan menuju stasiun."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "ja",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "ja",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "ja-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ja-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "朝からずっとあなたを待っていました。どうぞ中に入って、駅に来る途中で何があったのか私たちに教えてください。明日はみんなで一緒に出発しましょう。"
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "ja",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "zh",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "zh",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "zh-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "zh-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "zh-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "我们整个早上都在等你。请进来告诉我们，你在前往车站的路上究竟遇到了什么事情。明天大家一起出发，希望这次旅行能够顺利进行。"
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "zh",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "ko",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "ko-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "ko-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "우리는 아침 내내 당신을 기다리고 있었어요. 안으로 들어와서 역으로 오는 길에 무슨 일이 있었는지 이야기해 주세요. 내일은 모두 함께 출발하면 좋겠어요."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "ko",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "th",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "th-nfd",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "th-nfd",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "พวกเรารอคุณมาตลอดทั้งเช้า กรุณาเข้ามาข้างในแล้วเล่าให้พวกเราฟังว่าเกิดอะไรขึ้นระหว่างทางมาที่สถานี พรุ่งนี้พวกเราจะออกเดินทางไปด้วยกันอีกครั้ง"
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "th",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra0",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra0",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "John Smith"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra1",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "OK!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra2",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "BANG!!!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra3",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "1234"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra4",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "東京大学"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra5",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra6",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra6",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra6",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra6",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra6",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra6",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra6",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra6",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra6",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra6",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ngươi dám chạm vào ta sao? Ta sẽ không tha cho ngươi đâu!"
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra7",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra7",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Đừng có giỡn mặt với tao! Mày nghĩ mày là ai mà dám ra lệnh cho tao hả?"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra8",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra8",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra8",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra8",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra8",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra8",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra8",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra8",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra8",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra8",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra9",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra9",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra9",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra9",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra9",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra9",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra9",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra9",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra9",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra9",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "en",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra10",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra10",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Cậu ấy nói rằng sẽ quay lại trước khi trời tối, nhưng đến giờ vẫn chưa thấy đâu cả."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra11",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra11",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Was machst du hier? Verschwinde, bevor der Chef dich sieht."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "de",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra12",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra12",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "お前、何をしているんだ？ボスに見つかる前に出て行け！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra13",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "你在这里做什么？在老板看到你之前快走吧！"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra14",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "ドドドドドド"
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra15",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Ồ! Hả?! Ừm..."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra16",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. "
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra17",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "ja",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra17",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra17",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra17",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "ko",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra17",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "zh",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra17",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "fr",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra17",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "de",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra17",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "es",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra17",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "th",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra17",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Xin chào các bạn, hôm nay chúng ta sẽ cùng nhau học tiếng Việt. Tiếng Việt là ngôn ngữ chính thức của Việt Nam và có sáu thanh điệu."
+    }
+   ],
+   "result": {
+    "target": "id",
+    "detected": "vi",
+    "ids": [
+     "r1"
+    ]
+   }
+  },
+  {
+   "label": "extra18",
+   "target": "ja",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "vi",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "en",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "ko",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "zh",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "fr",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "de",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "es",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "th",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  },
+  {
+   "label": "extra18",
+   "target": "id",
+   "regions": [
+    {
+     "id": "r1",
+     "translated": "Mixed: chúng tôi đã đợi you all morning, please come inside và kể cho chúng tôi nghe."
+    }
+   ],
+   "result": null
+  }
+ ],
+ "multiRegion": [
+  {
+   "target": "vi",
+   "regions": [
+    {
+     "id": "right",
+     "translated": "Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé.Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé.Chúng tôi đã đợi bạn suốt buổi sáng. Mời bạn vào trong và kể cho chúng tôi chuyện gì đã xảy ra trên đường đến nhà ga nhé."
+    },
+    {
+     "id": "wrong",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    },
+    {
+     "id": "name",
+     "translated": "John Smith"
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "en",
+    "ids": [
+     "wrong"
+    ]
+   }
+  },
+  {
+   "target": "en",
+   "regions": [
+    {
+     "id": "a",
+     "translated": "We have been waiting for you all morning. Please come inside and tell us what happened on your way to the station."
+    },
+    {
+     "id": "b",
+     "translated": "Nous vous attendons depuis ce matin. Entrez et racontez-nous ce qui vous est arrivé pendant le voyage vers la gare."
+    },
+    {
+     "id": "c",
+     "translated": "BANG!"
+    }
+   ],
+   "result": {
+    "target": "en",
+    "detected": "fr",
+    "ids": [
+     "b"
+    ]
+   }
+  },
+  {
+   "target": "vi",
+   "regions": [
+    {
+     "id": "a",
+     "translated": "Hả?"
+    },
+    {
+     "id": "b",
+     "translated": "Ừ."
+    },
+    {
+     "id": "c",
+     "translated": "Đi thôi!"
+    }
+   ],
+   "result": null
+  },
+  {
+   "target": "vi",
+   "regions": [
+    {
+     "id": "e0",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    },
+    {
+     "id": "e1",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    },
+    {
+     "id": "e2",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    },
+    {
+     "id": "e3",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    },
+    {
+     "id": "e4",
+     "translated": "I will never forgive you for what you did to my family. Never!"
+    },
+    {
+     "id": "e5",
+     "translated": "Hey hey, what are you doing here? Get out before the boss sees you."
+    }
+   ],
+   "result": {
+    "target": "vi",
+    "detected": "en",
+    "ids": [
+     "e0",
+     "e1",
+     "e2",
+     "e3",
+     "e4",
+     "e5"
+    ]
+   }
+  }
+ ]
+}

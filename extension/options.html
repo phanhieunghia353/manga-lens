@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi" data-title="mangaLensOptions">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manga Lens</title>
+<link rel="stylesheet" href="ui-kit/tokens.css">
+<link rel="stylesheet" href="ui-kit/components.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body class="ml">
+<main class="options">
+  <h1 class="ml-title" data-i18n="mangaLensOptions"></h1>
+
+  <section class="ml-group">
+    <h2 class="ml-heading" data-i18n="imagesGetTranslateButton"></h2>
+    <div class="pair sizes">
+      <label class="ml-row"><span class="ml-label" data-i18n="minimumWidth"></span><input class="ml-field" id="minWidth" inputmode="numeric" aria-describedby="sizes-help"></label>
+      <label class="ml-row"><span class="ml-label" data-i18n="minimumHeight"></span><input class="ml-field" id="minHeight" inputmode="numeric" aria-describedby="sizes-help"></label>
+    </div>
+    <p class="ml-caption" id="sizes-help" data-i18n="smallerImagesIconsAdsGet"></p>
+  </section>
+
+  <section class="ml-group">
+    <h2 class="ml-heading" data-i18n="translationText"></h2>
+    <label class="ml-row font"><span class="ml-label" data-i18n="font"></span><select class="ml-select" id="fontFamily"></select></label>
+    <canvas class="preview" id="preview" width="520" height="240" role="img" data-i18n-label="previewTranslationText"></canvas>
+    <p class="ml-caption" data-i18n="previewDrawnSameTextRenderer"></p>
+  </section>
+
+  <section class="ml-group">
+    <h2 class="ml-heading" data-i18n="whenTranslationDoesNotWork"></h2>
+    <ul class="troubles">
+      <li><strong data-i18n="saysAppNotFound"></strong><span class="ml-caption" data-i18n="openMangalensExeExtensionFinds"></span></li>
+      <li><strong data-i18n="saysNotPaired"></strong><span class="ml-caption" data-i18n="openMangaLensPopupApp"></span></li>
+      <li><strong data-i18n="saysWrongVersion"></strong><span class="ml-caption" data-i18n="removeOldExtensionLoadAgain"></span></li>
+      <li><strong data-i18n="imageHasNoTranslateButton"></strong><span class="ml-caption" data-i18n="smallerThanMinimumSizeAbove"></span></li>
+    </ul>
+  </section>
+
+  <p class="ml-caption" id="saved" role="status"><span data-i18n="changesSavedAtOnce"></span> Manga Lens {{APP_VERSION}}.</p>
+</main>
+<script src="text/vi.js"></script>
+<script src="text/en.js"></script>
+<script src="common.js"></script>
+<script src="renderer.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

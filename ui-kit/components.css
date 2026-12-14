@@ -1,0 +1,101 @@
+/* Manga Lens web controls (popup, options, overlay). Values come from tokens.css;
+   rules from DESIGN.md. Every interactive element has hover, focus-visible and
+   disabled states; state is never carried by color alone. */
+
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 400; font-display: swap; src: url("fonts/BeVietnamPro-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 500; font-display: swap; src: url("fonts/BeVietnamPro-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Be Vietnam Pro"; font-weight: 600; font-display: swap; src: url("fonts/BeVietnamPro-SemiBold.ttf") format("truetype"); }
+
+.ml {
+  font-family: var(--font-family);
+  font-size: var(--body-size);
+  line-height: var(--body-line);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+.ml *, .ml *::before, .ml *::after { box-sizing: border-box; }
+.ml ::selection { background: var(--teal-wash); color: var(--ink); }
+.ml :focus-visible { outline: var(--focus-ring) solid var(--teal); outline-offset: 2px; }
+
+.ml-title { font-size: var(--title-size); font-weight: var(--title-weight); line-height: var(--title-line); letter-spacing: var(--title-tracking); margin: 0; }
+.ml-heading { font-size: var(--heading-size); font-weight: var(--heading-weight); line-height: var(--heading-line); margin: 0; }
+.ml-label { font-size: var(--label-size); font-weight: var(--label-weight); line-height: var(--label-line); }
+.ml-caption { font-size: var(--caption-size); line-height: var(--caption-line); color: var(--ink-soft); margin: 0; }
+.ml-caption.is-caution { color: var(--caution); }
+.ml-caption.is-alarm { color: var(--alarm); }
+.ml-rule { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+
+.ml-icon {
+  display: inline-block; width: 16px; height: 16px; flex: none;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+/* Buttons */
+.ml-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: var(--control-height); padding: 0 var(--space-md);
+  font: inherit; font-size: var(--label-size); font-weight: var(--label-weight); white-space: nowrap;
+  color: var(--ink); background: var(--sheet);
+  border: 1px solid var(--edge); border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.ml-button:hover { background: var(--shade); }
+.ml-button.primary { padding: 0 var(--space-lg); color: var(--teal-ink); background: var(--teal); border-color: transparent; }
+.ml-button.primary:hover { background: var(--teal-hover); }
+.ml-button:disabled { color: var(--ink-faint); background: var(--shade); border-color: transparent; cursor: default; }
+.ml-link { justify-self: start; font: inherit; font-size: var(--label-size); font-weight: 600; color: var(--teal); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Native select, restyled */
+.ml-select {
+  height: var(--control-height); width: 100%; padding: 0 32px 0 var(--space-md);
+  font: inherit; color: var(--ink); background: var(--sheet);
+  border: 1px solid var(--edge); border-radius: var(--radius-control);
+  appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+
+/* Number / text field */
+.ml-field {
+  height: var(--control-height); width: 100%; padding: 0 10px;
+  font: inherit; color: var(--ink); background: var(--sheet);
+  border: 1px solid var(--edge); border-radius: var(--radius-control);
+}
+.ml-field:focus-visible { outline: none; border: 2px solid var(--teal); padding: 0 9px; }
+.ml-field[aria-invalid="true"] { background: var(--alarm-wash); border-color: var(--alarm); }
+textarea.ml-field { height: auto; min-height: 72px; padding: 8px 10px; resize: vertical; line-height: var(--body-line); }
+
+/* Segmented choice */
+.ml-segmented { display: inline-flex; padding: 1px; background: var(--sheet); border: 1px solid var(--edge); border-radius: var(--radius-control); }
+.ml-segmented button {
+  min-width: 64px; height: calc(var(--control-height) - 4px); padding: 0 var(--space-md);
+  font: inherit; font-size: var(--label-size); font-weight: var(--label-weight); color: var(--ink-soft);
+  background: none; border: 0; border-radius: calc(var(--radius-control) - 1px); cursor: pointer;
+}
+.ml-segmented button:hover { background: var(--shade); }
+.ml-segmented button[aria-checked="true"] { color: var(--ink); font-weight: 600; background: var(--teal-wash); }
+.ml-segmented button:disabled { color: var(--ink-faint); background: none; cursor: default; }
+
+/* Switch (checkbox) */
+.ml-switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.ml-switch input { appearance: none; margin: 0; flex: none; width: 36px; height: 20px; border-radius: 10px; background: var(--sheet); border: 1px solid var(--edge); position: relative; cursor: pointer; }
+.ml-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 7px; background: var(--edge); transition: transform 120ms ease-out; }
+.ml-switch input:checked { background: var(--teal); border-color: var(--teal); }
+.ml-switch input:checked::after { background: var(--teal-ink); transform: translateX(16px); }
+@media (prefers-reduced-motion: reduce) { .ml-switch input::after { transition: none; } }
+
+/* Group and row layout used by popup and options */
+.ml-group { display: grid; gap: var(--space-sm); padding: var(--space-lg) 0; border-top: 1px solid var(--rule); }
+.ml-group:first-of-type { border-top: 0; padding-top: 0; }
+.ml-row { display: grid; gap: var(--space-xs); }
+.ml-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--label-size); font-weight: 600; }
+.ml-dot { width: 8px; height: 8px; border-radius: 4px; background: var(--ink-faint); flex: none; }
+.ml-dot.is-sound { background: var(--sound); }
+.ml-dot.is-caution { background: var(--caution); }
+.ml-dot.is-alarm { background: var(--alarm); }
+.ml-notice { padding: var(--space-md); border-radius: var(--radius-control); background: var(--caution-wash); color: var(--ink); display: grid; gap: var(--space-sm); }
+.ml-notice.is-alarm { background: var(--alarm-wash); }

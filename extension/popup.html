@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manga Lens</title>
+<link rel="stylesheet" href="ui-kit/tokens.css">
+<link rel="stylesheet" href="ui-kit/components.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body class="ml">
+<main class="popup">
+  <div class="popup-head">
+    <span class="brand"><img src="icons/48.png" alt="">Manga Lens</span>
+    <span class="ml-status" role="status"><span class="ml-dot" id="dot"></span><span id="status" data-i18n="lookingApp"></span></span>
+  </div>
+
+  <div class="ml-notice" id="notice" hidden>
+    <span id="notice-text"></span>
+    <form class="pair-form" id="pair-form" hidden>
+      <input class="ml-field pair-input" id="pair-input" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX" data-i18n-label="twelveCharacterCode">
+      <button type="submit" class="ml-button primary" id="pair-submit" data-i18n="pairButton"></button>
+    </form>
+    <div class="actions" id="notice-actions" hidden><button type="button" class="ml-button" id="retry" data-i18n="tryAgain"></button></div>
+  </div>
+
+  <p class="ml-caption" id="translator" hidden></p>
+  <div class="ml-group" id="page" hidden>
+    <h3 class="ml-heading" data-i18n="thisPage"></h3>
+    <p class="ml-caption"><span id="summary"></span><span id="busy" hidden><span id="busy-sep"> · </span><span id="busy-count"></span> <span data-i18n="translatingStatus"></span> · <button type="button" class="ml-link" id="stop" data-i18n="stopButton"></button></span></p>
+    <div class="actions" id="page-actions">
+      <button type="button" class="ml-button primary" id="translate" data-i18n="translateVisibleImages"></button>
+      <button type="button" class="ml-button" id="panel" data-i18n="openImagePanel"></button>
+    </div>
+  </div>
+
+  <div class="ml-group">
+    <div class="pair">
+      <label class="ml-row"><span class="ml-label" data-i18n="translateFrom"></span><select class="ml-select" id="sourceLanguage"></select></label>
+      <label class="ml-row"><span class="ml-label" data-i18n="translateTo"></span><select class="ml-select" id="targetLanguage"></select></label>
+    </div>
+    <p class="ml-caption" id="languages-pending" hidden data-i18n="appClosedLanguageChoiceKept"></p>
+    <p class="ml-caption is-alarm" id="settings-error" role="alert" hidden></p>
+    <label class="ml-switch"><input type="checkbox" id="enabled"><span data-i18n="showTranslateButtonImages"></span></label>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="ml-link" id="options" data-i18n="moreOptions"></button>
+    <button type="button" class="ml-link" id="welcome" hidden data-i18n="gettingStarted"></button>
+  </div>
+</main>
+<script src="text/vi.js"></script>
+<script src="text/en.js"></script>
+<script src="common.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

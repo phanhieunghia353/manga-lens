@@ -1,0 +1,5 @@
+# Add to the Japanese reader venv; no training/tracking dependencies.
+opencv-python==5.0.0.93
+numpy==2.5.3
+shapely==2.1.2
+pyclipper==1.4.0

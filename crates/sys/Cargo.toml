@@ -1,0 +1,14 @@
+[package]
+name = "manga-lens-sys"
+version = "0.25.27"
+description = "Manga Lens: the few operating-system calls safe Rust cannot make, each behind a safe function"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", default-features = false, features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dxgi", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[lints]
+workspace = true

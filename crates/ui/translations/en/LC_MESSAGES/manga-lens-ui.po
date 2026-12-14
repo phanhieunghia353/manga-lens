@@ -1,0 +1,480 @@
+# English for the Manga Lens desktop app. Source strings are Vietnamese (@tr in crates/ui/ui/*.slint).
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Đang lưu thay đổi"
+msgstr "Saving changes"
+
+msgid "Dịch tạm dừng tới khi model nạp lại xong."
+msgstr "Translation pauses until the models finish reloading."
+
+msgid "Hủy"
+msgstr "Cancel"
+
+msgid "Bỏ thay đổi"
+msgstr "Discard changes"
+
+msgid "Đã từ chối hai yêu cầu kết nối cùng lúc"
+msgstr "Two connection requests at once were refused"
+
+msgid "Hai extension cùng xin kết nối một lúc, nên không biết cái nào là Manga Lens. Kiểm tra các extension đã cài, rồi mở lại popup Manga Lens."
+msgstr "Two extensions asked to connect at the same time, so neither can be trusted as Manga Lens. Check your installed extensions, then open the Manga Lens popup again."
+
+msgid "Đã hiểu"
+msgstr "Got it"
+
+msgid "Từ chối"
+msgstr "Deny"
+
+msgid "Lưu và nạp lại"
+msgstr "Save and reload"
+
+msgid "Model"
+msgstr "Models"
+
+msgid "Trình duyệt"
+msgstr "Browser"
+
+msgid "Ngôn ngữ & giao diện"
+msgstr "Language & theme"
+
+msgid "Hệ thống"
+msgstr "System"
+
+msgid "Dịch văn bản"
+msgstr "Translation"
+
+msgid "Đang khởi động…"
+msgstr "Starting…"
+
+msgid "Cách dịch"
+msgstr "Translation method"
+
+msgid "Model trên máy"
+msgstr "On-device model"
+
+msgid "API của bạn"
+msgstr "Your API"
+
+msgid "Nhà cung cấp"
+msgstr "Provider"
+
+msgid "Địa chỉ"
+msgstr "Address"
+
+msgid "Địa chỉ đầy đủ tới /chat/completions, ví dụ https://api.example.com/v1/chat/completions. Chỉ nhận https, hoặc http với 127.0.0.1 / [::1]."
+msgstr "Enter the full /chat/completions address, for example https://api.example.com/v1/chat/completions. Only HTTPS or HTTP with 127.0.0.1 / [::1] is accepted."
+
+msgid "Tên model"
+msgstr "Model name"
+
+msgid "Tên model đúng như OpenAI ghi, ví dụ gpt-4o-mini."
+msgstr "Enter the model name as OpenAI lists it, for example gpt-4o-mini."
+
+msgid "Mã model của OpenRouter, gồm cả tên hãng, ví dụ openai/gpt-4o-mini. Model có đuôi :free dùng được khi tài khoản chưa nạp tiền."
+msgstr "OpenRouter model ID, including the provider prefix, for example openai/gpt-4o-mini. Models ending in :free work without adding credit."
+
+msgid "Tên model đúng như DeepSeek ghi, ví dụ deepseek-chat."
+msgstr "Enter the model name as DeepSeek lists it, for example deepseek-chat."
+
+msgid "Tên model đã tải trong Ollama, ví dụ qwen3:8b."
+msgstr "Name of a model pulled in Ollama, for example qwen3:8b."
+
+msgid "Mã model đang nạp trong LM Studio."
+msgstr "Model ID currently loaded in LM Studio."
+
+msgid "Tên model đúng như nhà cung cấp ghi."
+msgstr "Enter the model name as listed by the provider."
+
+msgid "API key"
+msgstr "API key"
+
+msgid "Địa chỉ trên máy không dùng key."
+msgstr "A local address uses no key."
+
+msgid "Key sẽ bị xóa và chế độ API tắt khi Lưu"
+msgstr "The key is deleted and API mode turns off when you save"
+
+msgid "Đã lưu key"
+msgstr "Key saved"
+
+msgid "Không đọc được file key đã lưu"
+msgstr "The saved key file could not be read"
+
+msgid "Thay key"
+msgstr "Replace key"
+
+msgid "Xóa key"
+msgstr "Remove key"
+
+msgid "Key chỉ lưu trong app, được mã hóa bằng tài khoản Windows của bạn và gắn với đúng địa chỉ trên."
+msgstr "The app stores the key encrypted under your Windows account and binds it to the exact address above."
+
+msgid "Trần token mỗi ngày"
+msgstr "Daily token cap"
+
+msgid "Để trống là không có trần. Nên đặt thêm giới hạn chi tiêu ở trang của nhà cung cấp."
+msgstr "Leave blank for no cap. Also consider setting a spending limit on the provider's website."
+
+msgid "256–32.768. Độ dài tối đa của một câu trả lời. Model suy luận cần nhiều hơn vì phần suy nghĩ cũng tính vào đây; nhà cung cấp có thể đặt giới hạn thấp hơn."
+msgstr "256–32,768. Maximum length of one answer. Reasoning models need more because their thinking counts toward it; the provider may set a lower limit."
+
+msgid "Dùng API của bạn"
+msgstr "Use your API"
+
+msgid "Lưu và thử kết nối"
+msgstr "Save and test connection"
+
+msgid "Quay lại model trên máy"
+msgstr "Back to the on-device model"
+
+msgid "Gửi chữ tới {}?"
+msgstr "Send text to {}?"
+
+msgid "Từ giờ, chữ OCR của mỗi vùng, các cách đọc khác của vùng đó, và chữ của cả trang khi cần sửa bản dịch sẽ được gửi tới địa chỉ:"
+msgstr "From now on, OCR text for each region, alternative readings of that region, and whole-page text when a translation needs repair will be sent to this address:"
+
+msgid "Ảnh, địa chỉ trang và tiêu đề trang không được gửi."
+msgstr "Images, page addresses and page titles are not sent."
+
+msgid "Dịch vụ trung gian như OpenRouter có thể chuyển chữ tới nhà cung cấp model phía sau. Việc giữ dữ liệu do nhà cung cấp quyết định, không phải Manga Lens."
+msgstr "A gateway such as OpenRouter may forward text to the underlying model provider. The provider decides how long to retain the data."
+
+msgid "{} trình duyệt đã ghép đôi sẽ dịch qua API này khi bạn bấm Dịch. Trình duyệt nào lạ thì gỡ bằng Bỏ ghép đôi ở trang Trình duyệt."
+msgstr "{} paired browser(s) will use this API when you click Translate. To remove unfamiliar browsers, use Unpair on the Browser page."
+
+msgid "Địa chỉ này nằm trên máy. Nếu chương trình bạn định dùng đang tắt, một chương trình khác có thể chiếm cổng đó và đọc được chữ."
+msgstr "This address is on your computer. If the intended program is closed, another program could take over the port and read the text."
+
+msgid "Đồng ý và lưu"
+msgstr "Agree and save"
+
+msgid "Chưa có model dịch"
+msgstr "No translation model yet"
+
+msgid "Tải model mặc định (5,6 GB)"
+msgstr "Download the default model (5.6 GB)"
+
+msgid "Chọn file GGUF có sẵn…"
+msgstr "Choose a GGUF file…"
+
+msgid "Hủy tải"
+msgstr "Cancel download"
+
+msgid "File model dịch"
+msgstr "Translation model file"
+
+msgid "Thiết bị cho model dịch"
+msgstr "Device for the translation model"
+
+msgid "Tìm vùng chữ"
+msgstr "Text detection"
+
+msgid "Model tìm vùng chữ"
+msgstr "Text detection model"
+
+msgid "Thiết bị cho bộ tìm vùng chữ"
+msgstr "Device for text detection"
+
+msgid "Đọc chữ (OCR)"
+msgstr "Text reading (OCR)"
+
+msgid "Model đọc chữ"
+msgstr "Text reading model"
+
+msgid "Thiết bị cho bộ đọc chữ"
+msgstr "Device for text reading"
+
+msgid "Phục hồi nền"
+msgstr "Background restoration"
+
+msgid "Tắt: chữ gốc còn nằm dưới bản dịch"
+msgstr "Off: the original text stays under the translation"
+
+msgid "Xóa chữ gốc và dựng lại nền"
+msgstr "Remove the original text and rebuild the background"
+
+msgid "Nâng cao"
+msgstr "Advanced"
+
+msgid "Ẩn"
+msgstr "Hide"
+
+msgid "Chỉnh ngữ cảnh, độ dài, nhiệt độ"
+msgstr "Context, length, temperature"
+
+msgid "Ngữ cảnh (token)"
+msgstr "Context (tokens)"
+
+msgid "2.048–16.384. Lớn hơn đọc được trang nhiều chữ nhưng tốn RAM."
+msgstr "2,048–16,384. Larger fits pages with more text but uses more RAM."
+
+msgid "Max tokens"
+msgstr "Max tokens"
+
+msgid "256–4.096. Độ dài tối đa của bản dịch một trang."
+msgstr "256–4,096. The longest translation of one page."
+
+msgid "Nhiệt độ"
+msgstr "Temperature"
+
+msgid "0–2. Thấp thì bám sát, cao thì đa dạng hơn."
+msgstr "0–2. Low stays close to the text, high varies more."
+
+msgid "Kết nối"
+msgstr "Connection"
+
+msgid "Cài extension"
+msgstr "Install the extension"
+
+msgid "Chọn trình duyệt bạn dùng"
+msgstr "Choose the browser you use"
+
+msgid "Trình duyệt cần cài extension"
+msgstr "Browser to install the extension in"
+
+msgid "Thư mục extension"
+msgstr "Extension folder"
+
+msgid "Mở thư mục"
+msgstr "Open folder"
+
+msgid "Chép đường dẫn"
+msgstr "Copy path"
+
+msgid "Trang Tiện ích"
+msgstr "Extensions page"
+
+msgid "Nơi bật chế độ nhà phát triển và nạp extension"
+msgstr "Where you turn on developer mode and load the extension"
+
+msgid "Mở trong trình duyệt"
+msgstr "Open in browser"
+
+msgid "Trình duyệt đã ghép đôi"
+msgstr "Paired browsers"
+
+msgid "Bỏ ghép đôi"
+msgstr "Unpair"
+
+msgid "Quyền riêng tư"
+msgstr "Privacy"
+
+msgid "Mọi xử lý chạy trên máy này; chỉ khi bạn bật API của bạn, chữ trong ảnh mới được gửi tới nhà cung cấp đó. App chỉ nhận kết nối từ extension trên máy này."
+msgstr "Everything runs on this computer; only when you turn on your own API is the text in images sent to that provider. The app only accepts connections from the extension on this computer."
+
+msgid "Thư mục dữ liệu"
+msgstr "Data folder"
+
+msgid "Lỗi gần nhất"
+msgstr "Last error"
+
+msgid "Nhật ký (log)"
+msgstr "Log"
+
+msgid "Tiếng Anh, chỉ trên máy này, tối đa 2 MB. Không ghi key, ảnh, chữ trong ảnh, bản dịch hay địa chỉ trang. Chi tiết: README, mục Quyền riêng tư."
+msgstr "English, on this computer only, 2 MB at most. Never keys, images, text in images, translations or page addresses. Details: README, Privacy."
+
+msgid "Ghi nhật ký"
+msgstr "Keep a log"
+
+msgid "Mở thư mục log"
+msgstr "Open log folder"
+
+msgid "Xóa nhật ký"
+msgstr "Delete log"
+
+msgid "Không ghi được nhật ký vào đĩa: app ngừng ghi trong phiên này."
+msgstr "The log could not be written to disk: the app stopped logging for this session."
+
+msgid "Chưa có lỗi trong phiên này"
+msgstr "No errors in this session"
+
+
+msgid "Gỡ app"
+msgstr "Uninstall"
+
+msgid "Đóng app rồi chạy Uninstall.exe cùng thư mục. File GGUF bạn chọn ngoài app không bị xóa."
+msgstr "Close the app, then run Uninstall.exe in the same folder. GGUF files you chose outside the app are not deleted."
+
+msgid "Phiên bản"
+msgstr "Version"
+
+msgid "Giấy phép bên thứ ba"
+msgstr "Third-party licenses"
+
+msgid "Ngôn ngữ và giao diện"
+msgstr "Language and theme"
+
+msgid "Dịch từ"
+msgstr "Translate from"
+
+msgid "Bộ đọc chữ hiện chỉ đọc được tiếng Nhật."
+msgstr "Text reading supports Japanese only for now."
+
+msgid "Ngôn ngữ của truyện"
+msgstr "Language of the comic"
+
+msgid "Dịch sang"
+msgstr "Translate to"
+
+msgid "Áp dụng ngay cho mọi trình duyệt đã ghép đôi. Đổi trong popup extension cũng đổi ở đây."
+msgstr "Applies at once to every paired browser. Changing it in the extension popup changes it here too."
+
+msgid "Ngôn ngữ của bản dịch"
+msgstr "Language of the translation"
+
+msgid "Ngôn ngữ giao diện"
+msgstr "Interface language"
+
+msgid "App, popup, trang Tùy chọn và các nút trên ảnh."
+msgstr "The app, the popup, the Options page and the buttons on images."
+
+msgid "Sáng / tối"
+msgstr "Light / dark"
+
+msgid "Áp dụng cho app và extension."
+msgstr "Applies to the app and the extension."
+
+msgid "Theo Windows, đang tối."
+msgstr "Follows Windows, dark right now."
+
+msgid "Theo Windows, đang sáng."
+msgstr "Follows Windows, light right now."
+
+msgid "Tự động"
+msgstr "Automatic"
+
+msgid "Sáng"
+msgstr "Light"
+
+msgid "Tối"
+msgstr "Dark"
+
+msgid "Một hồ sơ trình duyệt được phép kết nối với app."
+msgid_plural "{n} hồ sơ trình duyệt được phép kết nối với app."
+msgstr[0] "One browser profile may connect to the app."
+msgstr[1] "{n} browser profiles may connect to the app."
+
+msgid "Chọn model dịch"
+msgstr "Choose a translation model"
+
+msgid "Model mặc định mới được kiểm trên máy 32 GB RAM với GPU Intel Arc 130T; máy khác chưa kiểm."
+msgstr "The default model has been tested on a computer with 32 GB RAM and an Intel Arc 130T GPU only; other computers are untested."
+
+msgid "Nạp extension vào trình duyệt"
+msgstr "Load the extension in your browser"
+
+msgid "Đã ghép đôi với trình duyệt."
+msgstr "Paired with a browser."
+
+msgid "Mở thư mục extension"
+msgstr "Open the extension folder"
+
+msgid "Mở trang Tiện ích"
+msgstr "Open the Extensions page"
+
+msgid "Dịch trang đầu tiên"
+msgstr "Translate your first page"
+
+msgid "Bỏ qua hướng dẫn"
+msgstr "Skip the guide"
+
+msgid "Thư mục extension: {}"
+msgstr "Extension folder: {}"
+
+msgid "Bước {} / {}"
+msgstr "Step {} of {}"
+
+msgid "Chọn ngôn ngữ"
+msgstr "Choose your language"
+
+msgid "Ngôn ngữ của app, extension và các thông báo. Đổi lại được bất cứ lúc nào ở trang Ngôn ngữ & giao diện."
+msgstr "The language of the app, the extension and the messages. You can change it any time on the Language & theme page."
+
+msgid "Nạp model"
+msgstr "Load the models"
+
+msgid "Chọn file khác…"
+msgstr "Choose another file…"
+
+msgid "Đã dịch xong một ảnh. Manga Lens đã sẵn sàng."
+msgstr "An image has been translated. Manga Lens is ready."
+
+msgid "Mở một trang truyện, rê chuột lên ảnh và bấm Dịch. Hoặc bấm chuột phải vào ảnh → Dịch ảnh bằng Manga Lens. Bước này tự đánh dấu khi app dịch xong."
+msgstr "Open a comic page, hover over an image and click Translate. Or right-click the image → Translate image with Manga Lens. This step is ticked when the app has translated it."
+
+msgid "Model chưa chạy: quay lại bước 2 để nạp model."
+msgstr "The models are not running: go back to step 2 to load them."
+
+msgid "Chưa có trình duyệt nào ghép đôi: quay lại bước 3."
+msgstr "No browser is paired yet: go back to step 3."
+
+msgid "Quay lại"
+msgstr "Back"
+
+msgid "Tiếp"
+msgstr "Next"
+
+msgid "Bắt đầu dùng Manga Lens"
+msgstr "Start using Manga Lens"
+
+msgid "Hướng dẫn bắt đầu"
+msgstr "Getting started"
+
+msgid "Chọn ngôn ngữ, model dịch, nạp extension và dịch thử, từng bước một."
+msgstr "Choose the language and the translation model, load the extension and translate a page, one step at a time."
+
+msgid "Xem lại hướng dẫn"
+msgstr "Open the guide again"
+
+msgid "Đã tạm khóa ghép đôi sau nhiều lần nhập sai mã"
+msgstr "Pairing paused after several wrong codes"
+
+msgid "Một trình duyệt muốn kết nối với Manga Lens · gõ mã {} vào trình duyệt"
+msgstr "A browser wants to connect to Manga Lens · type the code {} into the browser"
+
+msgid "Đã hủy yêu cầu kết nối: mã nhập trong trình duyệt chưa đúng"
+msgstr "Connection request ended: the code typed in the browser was wrong"
+
+msgid "Có thể có chương trình khác đang đoán mã. Chỉ mở lại khi chính bạn đang ghép đôi một trình duyệt."
+msgstr "Another program may be guessing the code. Reopen only when you yourself are pairing a browser."
+
+msgid "Chỉ gõ mã khi chính bạn vừa mở popup hoặc trang chào Manga Lens để ghép đôi. Mã chỉ hiện trong cửa sổ này. Mỗi hồ sơ trình duyệt chỉ cần một lần."
+msgstr "Type the code only if you just opened the Manga Lens popup or welcome page to pair. The code is shown only in this window. Each browser profile needs this once."
+
+msgid "Mở lại popup Manga Lens trong trình duyệt để lấy mã mới."
+msgstr "Open the Manga Lens popup in the browser again to get a new code."
+
+msgid "Mở lại ghép đôi"
+msgstr "Reopen pairing"
+
+msgid "Làm theo các bước dưới đây. Khi bạn mở popup Manga Lens, thanh trên cùng của app hiện mã 12 ký tự: gõ mã đó vào popup."
+msgstr "Follow the steps below. When you open the Manga Lens popup, the bar at the top of the app shows a 12-character code: type it into the popup."
+
+msgid "Kiểm tra kết nối"
+msgstr "Test connection"
+
+msgid "Gửi một câu mẫu cố định (không phải chữ trong truyện) tới địa chỉ trên với model và key đang điền, không dừng bộ xử lý và không lưu gì. Thường tốn vài trăm tới vài nghìn token, tính vào trần ngày; model suy luận tốn nhiều hơn."
+msgstr "Sends a fixed sample sentence (not text from your comics) to the address above with the model and key as typed, without stopping the engine or saving anything. It usually costs a few hundred to a few thousand tokens, counted against the daily cap; reasoning models cost more."
+
+msgid "Đang kiểm tra…"
+msgstr "Testing…"
+
+msgid "Đang lưu cấu hình: các lựa chọn tạm khóa tới khi lưu xong."
+msgstr "Saving the configuration: options are locked until saving finishes."
+
+msgid "Làm bằng Slint (slint.dev)"
+msgstr "Made with Slint (slint.dev)"
+
+msgid "Thử lại"
+msgstr "Try again"
+
+msgid "Khởi động lại"
+msgstr "Restart"
+
+msgid "Chi tiết lỗi Lưu"
+msgstr "Save error details"

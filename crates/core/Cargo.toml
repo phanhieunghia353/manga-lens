@@ -1,0 +1,63 @@
+[package]
+name = "manga-lens-core"
+version = "0.25.27"
+description = "Manga Lens engine: contracts, translation, language checks, jobs, workers"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Stand-in worker for the supervisor tests; never shipped.
+[[bin]]
+name = "manga-lens-fake-worker"
+path = "tests/support/fake_worker.rs"
+test = false
+doc = false
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "json"] }
+base64 = "0.23.1"
+hex = "0.4.3"
+# The only OS calls core needs that safe Rust cannot make (core forbids unsafe).
+manga-lens-sys = { path = "../sys" }
+# Used directly only for the HTTP/1 connection settings axum::serve does not
+# expose (header read timeout); both are already in the tree through axum.
+hyper = { version = "1.12.0", default-features = false, features = ["server", "http1"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio", "service"] }
+imagesize = { version = "0.15.0", default-features = false, features = ["png", "jpeg", "webp"] }
+# Workers run in a job object (Windows) or process group (Unix) and die with the app.
+process-wrap = { version = "10.0.1", default-features = false, features = ["tokio1", "job-object", "process-group", "kill-on-drop", "creation-flags"] }
+# TLS is rustls with ring, set up per client in tls.rs:
+# no aws-lc-rs (C built at compile time), no OpenSSL of the system.
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls-no-provider"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+# The API address (api_key.rs): WHATWG parsing, IDN to ASCII; already in the tree through reqwest.
+url = "2.5.9"
+# Wiping the API key from memory (api_key.rs); already in the tree through rustls.
+zeroize = "1.9.2"
+# AES-256-GCM of protocol v5 (seal.rs); the same ring that rustls uses, no new crate.
+ring = { version = "0.17.14", default-features = false }
+# Certificates checked against the operating system's store (already in the tree through reqwest).
+rustls-platform-verifier = "0.7.1"
+serde = { version = "1.0.229", features = ["derive", "rc"] }
+# preserve_order keeps object keys in insertion order: the JSON schema sent to the
+# translator lists region ids in reading order, which steers generation order.
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = "0.11.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", default-features = false, features = ["rt", "sync", "time", "macros", "net"] }
+tokio-util = { version = "0.7.20", default-features = false }
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+unicode-normalization = "0.1.26"
+uuid = { version = "1.29.3", features = ["v4"] }
+
+# Only for CREATE_NO_WINDOW on worker processes (already in the tree through process-wrap).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", default-features = false, features = ["Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", default-features = false, features = ["rt", "macros", "test-util", "rt-multi-thread", "io-util", "net"] }
+
+[lints]
+workspace = true
