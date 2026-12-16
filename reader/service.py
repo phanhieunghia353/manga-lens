@@ -34,6 +34,8 @@ def require_secret():
     """Workers run only under MangaLens.exe, which passes a secret made for this run."""
     if len(WORKER_SECRET) < 32:
         raise SystemExit('Worker chỉ chạy dưới MangaLens.exe (thiếu khóa phiên). Mở Manga Lens để dùng.')
+
+
 SECRET_HEADER = 'X-Manga-Worker-Secret'
 NONCE_HEADER = 'X-Manga-Worker-Nonce'
 PROOF_HEADER = 'X-Manga-Worker-Proof'
@@ -81,6 +83,8 @@ class WorkerServer(ThreadingHTTPServer):
             super().process_request_thread(request, client_address)
         finally:
             self.slots.release()
+
+
 from PIL import Image, UnidentifiedImageError
 Image.MAX_IMAGE_PIXELS = 40_000_000
 # A hostile image can make Pillow warn once for each of its broken tags: the log is not filled with them.
@@ -105,6 +109,7 @@ def decode_image(value):
     image.load()
     return image.convert('RGB')
 
+
 def _build_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8771)
@@ -120,7 +125,9 @@ class Reader:
     def __init__(self, component='all'):
         from ocr_catalog import selection
         selected = selection(ROOT) if component in ('all', 'ocr') else {'model': 'manga-ocr', 'device': 'auto'}
-        self.torch = None; self.component = component; self.device = 'cpu'
+        self.torch = None
+        self.component = component
+        self.device = 'cpu'
         if component in ('all', 'detector') or selected['model'] == 'manga-ocr':
             import torch
             self.torch = torch
@@ -144,7 +151,9 @@ class Reader:
             from transformers import AutoImageProcessor, RTDetrV2ForObjectDetection
             print(f'Loading detector on {self.device}…', flush=True)
             self.processor = AutoImageProcessor.from_pretrained(self.models['detector']['path'], local_files_only=True)
-            self.detector = RTDetrV2ForObjectDetection.from_pretrained(self.models['detector']['path'], local_files_only=True).to(self.device).eval()
+            self.detector = RTDetrV2ForObjectDetection.from_pretrained(
+                self.models['detector']['path'], local_files_only=True
+            ).to(self.device).eval()
         if component in ('all', 'ocr'):
             if selected['model'] != 'manga-ocr':
                 from ocr_runtime import CatalogOCR
@@ -172,7 +181,10 @@ class Reader:
                 }
                 from manga_ocr import MangaOcr
                 print('Loading Japanese Manga OCR…', flush=True)
-                self.ocr = MangaOcr(pretrained_model_name_or_path=str(verified_snapshot), force_cpu=self.device == 'cpu')
+                self.ocr = MangaOcr(
+                    pretrained_model_name_or_path=str(verified_snapshot),
+                    force_cpu=self.device == 'cpu',
+                )
         self.lock = threading.Lock()
 
     def ocr_info(self):
@@ -180,10 +192,18 @@ class Reader:
             return self.ocr.health()
         from ocr_catalog import selection
         selected = selection(ROOT)
-        identity = hashlib.sha256(json.dumps([selected, self.models['ocr'], self.device, 'legacy-ocr-v1'], sort_keys=True).encode()).hexdigest()
-        return {'model': 'manga-ocr', 'name': 'Manga OCR', 'revision': self.models['ocr']['revision'],
-                'pipelineFingerprint': identity, 'requestedDevice': selected['device'],
-                'execution': {'backend': 'pytorch', 'device': self.device}, 'fallbackReason': None}
+        identity = hashlib.sha256(
+            json.dumps([selected, self.models['ocr'], self.device, 'legacy-ocr-v1'], sort_keys=True).encode()
+        ).hexdigest()
+        return {
+            'model': 'manga-ocr',
+            'name': 'Manga OCR',
+            'revision': self.models['ocr']['revision'],
+            'pipelineFingerprint': identity,
+            'requestedDevice': selected['device'],
+            'execution': {'backend': 'pytorch', 'device': self.device},
+            'fallbackReason': None,
+        }
 
     def detect(self, image):
         w, h = image.size
@@ -192,31 +212,44 @@ class Reader:
             step, size = 1024, 1280
             for y in range(0, h, step):
                 for x in range(0, w, step):
-                    if len(views) >= 33: break
-                    views.append((x, y, image.crop((x,y,min(w,x+size),min(h,y+size)))))
-                if len(views) >= 33: break
+                    if len(views) >= 33:
+                        break
+                    views.append((x, y, image.crop((x, y, min(w, x + size), min(h, y + size)))))
+                if len(views) >= 33:
+                    break
         found, bubbles = [], []
         with self.lock, self.torch.inference_mode():
             for ox, oy, view in views:
                 batch = self.processor(images=view, return_tensors='pt').to(self.device)
                 output = self.detector(**batch)
-                result = self.processor.post_process_object_detection(output, target_sizes=self.torch.tensor([[view.height, view.width]]), threshold=0.35)[0]
-                for score, label, box in zip(result['scores'].tolist(), result['labels'].tolist(), result['boxes'].tolist()):
-                    if label not in (0, 1, 2): continue
-                    x0,y0,x1,y1 = box
-                    x0,y0,x1,y1 = max(0,x0+ox),max(0,y0+oy),min(w,x1+ox),min(h,y1+oy)
-                    if x1-x0 < 3 or y1-y0 < 3: continue
+                result = self.processor.post_process_object_detection(
+                    output,
+                    target_sizes=self.torch.tensor([[view.height, view.width]]),
+                    threshold=0.35,
+                )[0]
+                for score, label, box in zip(
+                    result['scores'].tolist(), result['labels'].tolist(), result['boxes'].tolist()
+                ):
+                    if label not in (0, 1, 2):
+                        continue
+                    x0, y0, x1, y1 = box
+                    x0, y0, x1, y1 = max(0, x0 + ox), max(0, y0 + oy), min(w, x1 + ox), min(h, y1 + oy)
+                    if x1 - x0 < 3 or y1 - y0 < 3:
+                        continue
                     if label == 0:
-                        if view is image: bubbles.append({'pixels':[x0,y0,x1,y1],'score':score})
+                        if view is image:
+                            bubbles.append({'pixels': [x0, y0, x1, y1], 'score': score})
                         continue  # Bubble geometry is a grouping veto, never OCR content.
-                    found.append({'pixels':[x0,y0,x1,y1], 'score':score, 'kind':'dialogue' if label==1 else 'caption'})
+                    found.append(
+                        {'pixels': [x0, y0, x1, y1], 'score': score, 'kind': 'dialogue' if label == 1 else 'caption'}
+                    )
         # Remove contained column/tile fragments before confidence-based NMS.
         # Raw geometry is used so display padding cannot fuse neighboring text.
         kept = group_vertical_columns(deduplicate(found), bubbles)
         # A generic geometric starting point; full panel reading order is not solved.
-        kept.sort(key=lambda r:(round(r['pixels'][1]/50), -r['pixels'][0]))
-        regions=[normalized_region(region,index,w,h) for index,region in enumerate(kept[:300])]
-        return {'regions':regions}
+        kept.sort(key=lambda r: (round(r['pixels'][1] / 50), -r['pixels'][0]))
+        regions = [normalized_region(region, index, w, h) for index, region in enumerate(kept[:300])]
+        return {'regions': regions}
 
     def recognize(self, image, regions):
         from ocr_jobs import recognize_regions_with_info
@@ -237,72 +270,136 @@ class Handler(BaseHTTPRequestHandler):
     # taken. It never limits the model: no socket is waited on meanwhile.
     timeout = 15
     deadline = None
+
     def handle(self):
         # And seconds in all for the request line and headers: a byte now and
         # then must not hold the connection.
         self.deadline = threading.Timer(self.timeout, self.expire)
         self.deadline.daemon = True
         self.deadline.start()
-        try: super().handle()
-        finally: self.deadline.cancel()
+        try:
+            super().handle()
+        finally:
+            self.deadline.cancel()
+
     def expire(self):
-        try: self.connection.shutdown(socket.SHUT_RDWR)
-        except OSError: pass
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
     def parse_request(self):
         parsed = super().parse_request()
-        if self.deadline: self.deadline.cancel()
+        if self.deadline:
+            self.deadline.cancel()
         return parsed
-    def log_message(self, *_): pass  # Do not log image bytes or recognized text.
-    def send_json(self,status,data,headers=None):
-        raw=json.dumps(data,ensure_ascii=False).encode('utf-8')
+
+    def log_message(self, *_):
+        pass  # Do not log image bytes or recognized text.
+
+    def send_json(self, status, data, headers=None):
+        raw = json.dumps(data, ensure_ascii=False).encode('utf-8')
         try:
-            self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Content-Length',str(len(raw)));self.send_header('Cache-Control','no-store')
-            for name,value in (headers or {}).items():self.send_header(name,value)
-            self.end_headers();self.wfile.write(raw)
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError): pass
+            self.send_response(status)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(raw)))
+            self.send_header('Cache-Control', 'no-store')
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
+            pass
+
     def local(self):
-        host=self.headers.get('Host','').split(':')[0]
-        return host in ('127.0.0.1','localhost') and not self.headers.get('Origin')
+        host = self.headers.get('Host', '').split(':')[0]
+        return host in ('127.0.0.1', 'localhost') and not self.headers.get('Origin')
+
     def allowed(self):
-        if not self.local() or not WORKER_SECRET:return False
-        given=self.headers.get(SECRET_HEADER,'').encode('ascii','ignore')
-        return hmac.compare_digest(given,WORKER_SECRET)
+        if not self.local() or not WORKER_SECRET:
+            return False
+        given = self.headers.get(SECRET_HEADER, '').encode('ascii', 'ignore')
+        return hmac.compare_digest(given, WORKER_SECRET)
+
     def proof(self):
         # /health needs no secret: the app asks with a fresh nonce and checks this
         # HMAC before it sends the secret or any image, so a program that took the
         # port cannot pass as the worker.
-        nonce=self.headers.get(NONCE_HEADER,'')
-        if not WORKER_SECRET or not 16<=len(nonce)<=128 or not nonce.isascii():return {}
-        return {PROOF_HEADER:hmac.new(WORKER_SECRET,nonce.encode('ascii'),hashlib.sha256).hexdigest()}
-    def do_OPTIONS(self): self.send_json(403,{'error':'Browser pages cannot call this reader directly.'})
-    def do_GET(self):
-        if not self.local():return self.send_json(403,{'error':'Local module requests only.'})
-        if self.path!='/health':return self.send_json(404,{'error':'Not found.'})
-        layouts=['boxes','vertical-columns']+(['text-lines'] if importlib.util.find_spec('cv2') else [])
-        return self.send_json(200,{'contractVersion':'1','ready':not bool(getattr(self.reader.ocr,'failure',None)),'postprocessRevision':POSTPROCESS_REVISION,'ocrRevision':'ink-block-v2','ocrLayouts':layouts,'languages':['ja'],'device':self.reader.device,'execution':self.reader.ocr_info()['execution'] if self.reader.component=='ocr' else {'backend':'pytorch','device':self.reader.device},'ocr':self.reader.ocr_info() if self.reader.component in ('ocr','all') else None,'models':{key:{'repo':data['repo'],'revision':data['revision']} for key,data in self.reader.models.items()}},self.proof())
-    def do_POST(self):
-        if not self.allowed():return self.send_json(403,{'error':'Local module requests only.'})
-        if self.path not in ('/detect','/recognize') or (self.path=='/detect' and self.reader.detector is None):return self.send_json(404,{'error':'Not found.'})
-        if not self.headers.get('Content-Type','').startswith('application/json'):return self.send_json(415,{'error':'JSON required.'})
-        try:
-            length=int(self.headers.get('Content-Length','0'))
-            if length<=0 or length>29_000_000:raise ValueError('Payload không hợp lệ hoặc quá lớn.')
-            data=json.loads(self.rfile.read(length)); image=decode_image(data.get('image'))
-            if str(data.get('contractVersion'))!='1':raise ValueError('Cần Module API v1.')
-            if data.get('sourceLanguage') not in ('ja','auto'):raise ValueError('Bộ OCR mặc định hiện chỉ hỗ trợ tiếng Nhật.')
-            start=time.monotonic()
-            result=self.reader.detect(image) if self.path=='/detect' else self.reader.recognize(image,data.get('regions'))
-            result['elapsedMs']=round((time.monotonic()-start)*1000)
-            if self.path=='/detect':
-                result['execution']={'backend':'pytorch','device':self.reader.device}
-            self.send_json(200,result)
-        except (ValueError,KeyError,TypeError,Image.DecompressionBombError) as error:self.send_json(400,{'error':str(error)})
-        except Exception:self.send_json(500,{'error':'Bộ đọc ảnh gặp lỗi. Kiểm tra runtime và mô hình.'})
+        nonce = self.headers.get(NONCE_HEADER, '')
+        if not WORKER_SECRET or not 16 <= len(nonce) <= 128 or not nonce.isascii():
+            return {}
+        return {PROOF_HEADER: hmac.new(WORKER_SECRET, nonce.encode('ascii'), hashlib.sha256).hexdigest()}
 
-if __name__=='__main__':
-    args=_build_parser().parse_args()
-    component=parse_component(['--component',args.component])
+    def do_OPTIONS(self):
+        self.send_json(403, {'error': 'Browser pages cannot call this reader directly.'})
+
+    def do_GET(self):
+        if not self.local():
+            return self.send_json(403, {'error': 'Local module requests only.'})
+        if self.path != '/health':
+            return self.send_json(404, {'error': 'Not found.'})
+        layouts = ['boxes', 'vertical-columns'] + (['text-lines'] if importlib.util.find_spec('cv2') else [])
+        return self.send_json(
+            200,
+            {
+                'contractVersion': '1',
+                'ready': not bool(getattr(self.reader.ocr, 'failure', None)),
+                'postprocessRevision': POSTPROCESS_REVISION,
+                'ocrRevision': 'ink-block-v2',
+                'ocrLayouts': layouts,
+                'languages': ['ja'],
+                'device': self.reader.device,
+                'execution': (
+                    self.reader.ocr_info()['execution']
+                    if self.reader.component == 'ocr'
+                    else {'backend': 'pytorch', 'device': self.reader.device}
+                ),
+                'ocr': self.reader.ocr_info() if self.reader.component in ('ocr', 'all') else None,
+                'models': {
+                    key: {'repo': data['repo'], 'revision': data['revision']}
+                    for key, data in self.reader.models.items()
+                },
+            },
+            self.proof(),
+        )
+
+    def do_POST(self):
+        if not self.allowed():
+            return self.send_json(403, {'error': 'Local module requests only.'})
+        if self.path not in ('/detect', '/recognize') or (self.path == '/detect' and self.reader.detector is None):
+            return self.send_json(404, {'error': 'Not found.'})
+        if not self.headers.get('Content-Type', '').startswith('application/json'):
+            return self.send_json(415, {'error': 'JSON required.'})
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if length <= 0 or length > 29_000_000:
+                raise ValueError('Payload không hợp lệ hoặc quá lớn.')
+            data = json.loads(self.rfile.read(length))
+            image = decode_image(data.get('image'))
+            if str(data.get('contractVersion')) != '1':
+                raise ValueError('Cần Module API v1.')
+            if data.get('sourceLanguage') not in ('ja', 'auto'):
+                raise ValueError('Bộ OCR mặc định hiện chỉ hỗ trợ tiếng Nhật.')
+            start = time.monotonic()
+            result = (
+                self.reader.detect(image)
+                if self.path == '/detect'
+                else self.reader.recognize(image, data.get('regions'))
+            )
+            result['elapsedMs'] = round((time.monotonic() - start) * 1000)
+            if self.path == '/detect':
+                result['execution'] = {'backend': 'pytorch', 'device': self.reader.device}
+            self.send_json(200, result)
+        except (ValueError, KeyError, TypeError, Image.DecompressionBombError) as error:
+            self.send_json(400, {'error': str(error)})
+        except Exception:
+            self.send_json(500, {'error': 'Bộ đọc ảnh gặp lỗi. Kiểm tra runtime và mô hình.'})
+
+
+if __name__ == '__main__':
+    args = _build_parser().parse_args()
+    component = parse_component(['--component', args.component])
     require_secret()
-    Handler.reader=Reader(component)
-    print(f'Local detector/OCR ready at http://127.0.0.1:{args.port}',flush=True)
-    WorkerServer(('127.0.0.1',args.port),Handler).serve_forever()
+    Handler.reader = Reader(component)
+    print(f'Local detector/OCR ready at http://127.0.0.1:{args.port}', flush=True)
+    WorkerServer(('127.0.0.1', args.port), Handler).serve_forever()

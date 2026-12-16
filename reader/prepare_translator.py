@@ -47,9 +47,15 @@ def download(url, path, expected, total):
                 raise ValueError('Unexpected partial range size.')
             if count == required:
                 return piece
-            request = urllib.request.Request(url, headers={'User-Agent': 'Manga-Lens-local-translator', 'Range': f'bytes={first+count}-{last}'})
+            request = urllib.request.Request(
+                url,
+                headers={'User-Agent': 'Manga-Lens-local-translator', 'Range': f'bytes={first+count}-{last}'},
+            )
             with urllib.request.urlopen(request, timeout=120) as response:
-                if response.status != 206 or response.headers.get('Content-Range') != f'bytes {first+count}-{last}/{total}':
+                if (
+                    response.status != 206
+                    or response.headers.get('Content-Range') != f'bytes {first+count}-{last}/{total}'
+                ):
                     raise ValueError('Download server did not honor the requested byte range.')
                 with piece.open('ab') as output:
                     while chunk := response.read(4 * 1024 * 1024):
@@ -65,7 +71,11 @@ def download(url, path, expected, total):
             futures = [pool.submit(fetch_part, spec) for spec in ranges]
             while not all(f.done() for f in futures):
                 wait(futures, timeout=10)
-                progress = start + sum(p.stat().st_size for _, first, last in ranges if (p := partial.with_suffix(f'.part-{first}-{last}')).exists())
+                progress = start + sum(
+                    p.stat().st_size
+                    for _, first, last in ranges
+                    if (p := partial.with_suffix(f'.part-{first}-{last}')).exists()
+                )
                 print(f'{path.name}: {progress/1e9:.2f}/{total/1e9:.2f} GB', flush=True)
             pieces = [f.result() for f in futures]
         assembled = path.with_suffix(path.suffix + '.assembled')
@@ -87,7 +97,10 @@ def download(url, path, expected, total):
             piece.unlink()
         print(f'{path.name}: SHA-256 verified.', flush=True)
         return
-    request = urllib.request.Request(url, headers={'User-Agent': 'Manga-Lens-local-translator', **({'Range': f'bytes={start}-'} if start else {})})
+    request = urllib.request.Request(
+        url,
+        headers={'User-Agent': 'Manga-Lens-local-translator', **({'Range': f'bytes={start}-'} if start else {})},
+    )
     with urllib.request.urlopen(request, timeout=120) as response:
         if response.status != 206:
             start = 0

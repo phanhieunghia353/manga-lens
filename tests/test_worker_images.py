@@ -49,9 +49,9 @@ class Images(unittest.TestCase):
 
     def test_a_jpeg_whose_tags_all_name_one_big_value_opens_without_filling_memory_or_the_log(self):
         # CVE-2026-128066: 4000 entries of 300 kB each took 1.2 GB in Pillow 12.3.
-        import contextlib
+        import json
         import struct
-        import tracemalloc
+        import subprocess
         entries, value = 4000, 300_000
         table = 2 + entries * 12 + 4
         tiff = b'II*\0' + struct.pack('<IH', 8, entries)
@@ -62,15 +62,26 @@ class Images(unittest.TestCase):
             payload = b'Exif\0\0' + tiff[at:at + 65000]
             parts.append(b'\xff\xe1' + struct.pack('>H', len(payload) + 2) + payload)
         raw = b''.join(parts) + base[2:]
-        log = io.StringIO()
-        tracemalloc.start()
-        with contextlib.redirect_stderr(log):
-            size = service.decode_image(data_url('jpeg', raw)).size
-        peak = tracemalloc.get_traced_memory()[1]
-        tracemalloc.stop()
-        self.assertEqual(size, (64, 48))
-        self.assertLess(peak, 50_000_000)
-        self.assertLess(len(log.getvalue()), 2000)
+        # In a new interpreter started as the app starts a worker: the unittest
+        # runner resets the warning filters of this process, a worker's are its own.
+        # What the worker writes to stderr is what reaches the app's log.
+        child = (
+            'import json, sys, tracemalloc\n'
+            f'sys.path[:0] = {[str(Path(__file__).resolve().parents[1] / "reader"), *sys.path]!r}\n'
+            'import service\n'
+            'url = sys.stdin.read()\n'
+            'tracemalloc.start()\n'
+            'size = service.decode_image(url).size\n'
+            'print(json.dumps({"size": list(size), "peak": tracemalloc.get_traced_memory()[1]}))\n'
+        )
+        env = {**os.environ, 'MANGA_LENS_WORKER_SECRET': 'test-secret'}
+        run = subprocess.run([sys.executable, '-I', '-B', '-u', '-X', 'utf8', '-c', child], input=data_url('jpeg', raw),
+                             capture_output=True, text=True, encoding='utf-8', env=env, timeout=120)
+        self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+        result = json.loads(run.stdout)
+        self.assertEqual(result['size'], [64, 48])
+        self.assertLess(result['peak'], 50_000_000)
+        self.assertLess(len(run.stderr), 2000, run.stderr[:500])
 
     def test_other_addresses_are_refused(self):
         for value in (None, 7, '', 'http://example.com/a.png', 'data:image/gif;base64,AAAA', 'data:image/png,AAAA', 'data:image/png;base64', 'data:text/html;base64,AAAA'):

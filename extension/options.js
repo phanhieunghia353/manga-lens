@@ -36,7 +36,13 @@
       bitmap.close();
       return;
     }
-    const region = { box: [140, 170, 720, 660], translated: t('previewSample'), color: '#111111', automatic: false, paintBackground: false };
+    const region = {
+      box: [140, 170, 720, 660],
+      translated: t('previewSample'),
+      color: '#111111',
+      automatic: false,
+      paintBackground: false
+    };
     const { canvas: drawn } = renderer.render(bitmap, [region], { fontFamily });
     bitmap.close();
     const target = canvas.getContext('2d');

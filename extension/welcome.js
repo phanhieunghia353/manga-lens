@@ -35,7 +35,7 @@
   // Why the app is not reachable, in the words a person can act on.
   function noApp(state, detail) {
     if (state === 'no-app') return t('appWasNotFoundOpen');
-    return detail || t('unknownError');
+    return problemText({ code: state, message: detail }) || t('unknownError');
   }
 
   /** Ask the app to show a code: tracks the current request id (clearing the
@@ -101,7 +101,9 @@
           ? t('askingAppPair')
           : problemText(pairResult);
         form = !reason;
-        texts['pair-text'] = [problemText(pairProblem), reason || t('appNowShowsBrowserWants')].filter(Boolean).join(' ');
+        texts['pair-text'] = [problemText(pairProblem), reason || t('appNowShowsBrowserWants')]
+          .filter(Boolean)
+          .join(' ');
       }
     } else {
       texts['app-text'] = noApp(status.state, status.message);
@@ -158,6 +160,7 @@
       if (status.state === 'connected') {
         pairRequest = null;
         pairConflict = false;
+        pairProblem = null;
       } else if (status.state === 'unpaired') {
         if (!pairConflict) {
           pairResult = await askToPair();
@@ -188,7 +191,8 @@
   async function render() {
     const settings = await loadSettings();
     applyLook(settings, document.documentElement);
-    for (const button of document.querySelectorAll('[data-interface]')) button.setAttribute('aria-checked', String(button.dataset.interface === settings.interface));
+    for (const button of document.querySelectorAll('[data-interface]'))
+      button.setAttribute('aria-checked', String(button.dataset.interface === settings.interface));
     if (shownLanguage !== settings.interface) {
       shownLanguage = settings.interface;
       translatePage(document);

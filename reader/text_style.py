@@ -8,23 +8,27 @@ def ink_for_line(rgb, probability, points):
     # image once per line.
     points = np.asarray(points, np.int32)
     height, width = probability.shape
-    x0, y0 = max(0, int(points[:, 0].min())-1), max(0, int(points[:, 1].min())-1)
-    x1, y1 = min(width, int(points[:, 0].max())+2), min(height, int(points[:, 1].max())+2)
+    x0, y0 = max(0, int(points[:, 0].min()) - 1), max(0, int(points[:, 1].min()) - 1)
+    x1, y1 = min(width, int(points[:, 0].max()) + 2), min(height, int(points[:, 1].max()) + 2)
     if x1 <= x0 or y1 <= y0:
         return None
     rgb, probability = rgb[y0:y1, x0:x1], probability[y0:y1, x0:x1]
     inside = np.zeros(probability.shape, np.uint8)
-    cv2.fillPoly(inside, [points-[x0, y0]], 255)
+    cv2.fillPoly(inside, [points - [x0, y0]], 255)
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     eligible = (inside > 0) & (probability >= 128)
     colored = eligible & (hsv[:, :, 1] > 140) & (hsv[:, :, 2] > 80)
     dark = eligible & (hsv[:, :, 2] < 75) & (hsv[:, :, 1] < 120)
-    if colored.sum() < 30 or colored.sum() / max(1, int(eligible.sum())) < .12 or colored.sum() / max(1, int(colored.sum()+dark.sum())) < .85:
+    if (
+        colored.sum() < 30
+        or colored.sum() / max(1, int(eligible.sum())) < .12
+        or colored.sum() / max(1, int(colored.sum() + dark.sum())) < .85
+    ):
         return None
     hues = hsv[:, :, 0][colored]
     bins = np.bincount((hues // 8).astype(int), minlength=23)
     hue = float(np.median(hues[(hues // 8) == bins.argmax()]))
-    distance = np.minimum(abs(hsv[:, :, 0].astype(float)-hue), 180-abs(hsv[:, :, 0].astype(float)-hue))
+    distance = np.minimum(abs(hsv[:, :, 0].astype(float) - hue), 180 - abs(hsv[:, :, 0].astype(float) - hue))
     pixels = rgb[colored & (distance < 12)]
     color = np.median(pixels, axis=0).astype(int)
     return {'hue': hue, 'color': '#' + ''.join(f'{v:02x}' for v in color)}
@@ -40,8 +44,8 @@ def style_blocks(blocks, rgb, probability):
                 runs.append({'lines': [line], 'ink': ink})
             else:
                 previous = runs[-1]['ink']
-                distance = abs(previous['hue']-ink['hue']) if previous and ink else 0
-                if previous and ink and min(distance, 180-distance) > 16:
+                distance = abs(previous['hue'] - ink['hue']) if previous and ink else 0
+                if previous and ink and min(distance, 180 - distance) > 16:
                     runs.append({'lines': [line], 'ink': ink})
                 else:
                     runs[-1]['lines'].append(line)
@@ -65,8 +69,8 @@ def normalize_ink(crop, color):
     reference = np.uint8([[list(bytes.fromhex(color[1:]))]])
     hue = float(cv2.cvtColor(reference, cv2.COLOR_RGB2HSV)[0, 0, 0])
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
-    distance = abs(hsv[:, :, 0].astype(float)-hue)
-    selected = (np.minimum(distance, 180-distance) < 14) & (hsv[:, :, 1] > 80) & (hsv[:, :, 2] > 45)
+    distance = abs(hsv[:, :, 0].astype(float) - hue)
+    selected = (np.minimum(distance, 180 - distance) < 14) & (hsv[:, :, 1] > 80) & (hsv[:, :, 2] > 45)
     if selected.sum() < 10:
         raise InkNotFound('Cannot normalize the detected ink color; inspect the crop.')
     output = np.full(rgb.shape, 255, np.uint8)

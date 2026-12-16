@@ -3,9 +3,17 @@
    interface language and theme the app shows. */
 (() => {
   'use strict';
-  const { api, LANGUAGES, READABLE, problemText, t, languageName, applyLook, translatePage, loadSettings, message, translatorLabel } = MangaLens;
+  const {
+    api, LANGUAGES, READABLE, problemText, t, languageName,
+    applyLook, translatePage, loadSettings, message, translatorLabel
+  } = MangaLens;
   const $ = id => document.getElementById(id);
-  const SHORT = { 'no-app': 'appNotFound', many: 'severalAppsOpen', 'client-version': 'wrongVersion', unpaired: 'notPaired' };
+  const SHORT = {
+    'no-app': 'appNotFound',
+    many: 'severalAppsOpen',
+    'client-version': 'wrongVersion',
+    unpaired: 'notPaired'
+  };
   const validTabId = value => Number.isSafeInteger(value) && value >= 0;
   // Bind every PAGE command of this popup instance to the tab it opened on.
   const targetTab = (async () => {
@@ -21,14 +29,17 @@
   // A refusal is kept as { code, message } and drawn with problemText, so a
   // language change redraws it (common.js).
   const view = { connection: null, pair: 'idle', stop: null, formError: null };
-  let page = null, shown = null, healthRequest = 0, pairToken = 0, pageRequest = 0, pageInFlight = 0, settingsRequest = 0;
+  let page = null, shown = null, healthRequest = 0, pairToken = 0,
+    pageRequest = 0, pageInFlight = 0, settingsRequest = 0;
   let pairRequest = null, confirming = false;
 
   function option(code, disabled = false) {
     const item = document.createElement('option');
     item.value = code;
     item.disabled = disabled;
-    item.textContent = disabled ? `${languageName(code)} · ${t('readerCannotReadLanguage')}` : languageName(code);
+    item.textContent = disabled
+      ? `${languageName(code)} · ${t('readerCannotReadLanguage')}`
+      : languageName(code);
     return item;
   }
 
@@ -38,14 +49,23 @@
     applyLook(settings, document.documentElement);
     if (relabel) translatePage(document);
     // Every language is listed; the text reader reads Japanese only so far.
-    $('sourceLanguage').replaceChildren(...Object.keys(LANGUAGES).map(code => option(code, !READABLE.includes(code))));
-    $('targetLanguage').replaceChildren(...Object.keys(LANGUAGES).filter(code => code !== settings.sourceLanguage).map(code => option(code)));
+    $('sourceLanguage').replaceChildren(
+      ...Object.keys(LANGUAGES).map(code => option(code, !READABLE.includes(code)))
+    );
+    $('targetLanguage').replaceChildren(
+      ...Object.keys(LANGUAGES)
+        .filter(code => code !== settings.sourceLanguage)
+        .map(code => option(code))
+    );
     $('sourceLanguage').value = settings.sourceLanguage;
     $('targetLanguage').value = settings.targetLanguage;
     $('languages-pending').hidden = !settings.languagesPending;
     $('enabled').checked = settings.enabled;
     shown = settings;
-    if (relabel && view.connection) { draw(); void refresh(); }
+    if (relabel && view.connection) {
+      draw();
+      void refresh();
+    }
   }
 
   function showTranslator(current = view) {
@@ -94,7 +114,8 @@
       } else if (current.pair === 'form' || current.pair === 'confirming') {
         const disabled = current.pair === 'confirming';
         showStatus('caution', t(SHORT.unpaired));
-        if (current.formError) showNotice('alarm', problemText(current.formError), { form: true, retry: false, disabled });
+        if (current.formError)
+          showNotice('alarm', problemText(current.formError), { form: true, retry: false, disabled });
         else showNotice('', t('barTopMangaLensApp'), { form: true, retry: false, disabled });
       } else {
         showStatus('caution', t(SHORT.unpaired));
@@ -102,15 +123,24 @@
       }
     } else {
       showStatus('alarm', t(SHORT[connection.state] || 'connectionError'));
-      showNotice('alarm', connection.message, { form: false, retry: true });
+      showNotice(
+        'alarm',
+        problemText({ code: connection.state, message: connection.message }),
+        { form: false, retry: true }
+      );
     }
   }
 
   function showPage() {
     const connection = view.connection;
     const connected = connection?.state === 'connected';
-    const busy = page && typeof page.busy === 'number' && Number.isFinite(page.busy) && page.busy > 0 ? page.busy : 0;
-    const ownedJobs = page && typeof page.ownedJobs === 'number' && Number.isFinite(page.ownedJobs) && page.ownedJobs > 0 ? page.ownedJobs : 0;
+    const busy = page && typeof page.busy === 'number' && Number.isFinite(page.busy) && page.busy > 0
+      ? page.busy
+      : 0;
+    const ownedJobs = page && typeof page.ownedJobs === 'number'
+      && Number.isFinite(page.ownedJobs) && page.ownedJobs > 0
+      ? page.ownedJobs
+      : 0;
     const active = Math.max(busy, ownedJobs);
     if (!connected) {
       const hasActive = Boolean(page) && active > 0;
@@ -169,9 +199,10 @@
   /** Ask the app to show a code in its window; the user types it here. */
   async function pair(seenRequest = healthRequest) {
     const token = ++pairToken;
+    // A refusal of the code typed for a request stays while that request does:
+    // 'asking' does not draw it, and the answer below decides whether it stays.
     view.pair = 'asking';
     view.stop = null;
-    view.formError = null;
     draw();
     try {
       const answer = await message('PAIR_START');
@@ -191,13 +222,15 @@
       }
       view.pair = 'form';
       view.stop = null;
-      view.formError = null;
+      if (pairRequest === null || view.formError?.request !== pairRequest) view.formError = null;
       draw();
     } catch (error) {
       if (token !== pairToken || seenRequest !== healthRequest || view.connection?.state !== 'unpaired') return;
       pairRequest = null;
       view.pair = 'stopped';
-      view.stop = error.code === 'pairing-conflict' ? { kind: 'conflict' } : { kind: 'error', code: error.code, message: error.message };
+      view.stop = error.code === 'pairing-conflict'
+        ? { kind: 'conflict' }
+        : { kind: 'error', code: error.code, message: error.message };
       view.formError = null;
       draw();
     }
@@ -224,7 +257,7 @@
       if (error.code === 'pair-format') {
         view.pair = 'form';
         view.stop = null;
-        view.formError = { code: error.code, message: error.message };
+        view.formError = { code: error.code, message: error.message, request };
         draw();
       } else if (error.code === 'pair-old-code') {
         $('pair-input').value = '';
@@ -248,14 +281,16 @@
               pairRequest = nextRequest;
             }
             view.pair = 'form';
-            view.formError = { code: error.code, message: error.message };
+            view.formError = { code: error.code, message: error.message, request: pairRequest };
             draw();
           }
         } catch (startError) {
           if (token !== pairToken || view.connection?.state !== 'unpaired') return;
           pairRequest = null;
           view.pair = 'stopped';
-          view.stop = startError.code === 'pairing-conflict' ? { kind: 'conflict' } : { kind: 'error', code: startError.code, message: startError.message };
+          view.stop = startError.code === 'pairing-conflict'
+            ? { kind: 'conflict' }
+            : { kind: 'error', code: startError.code, message: startError.message };
           view.formError = null;
           draw();
         }
@@ -265,7 +300,9 @@
         pairRequest = null;
         $('pair-input').value = '';
         view.pair = 'stopped';
-        view.stop = error.code === 'pairing-conflict' ? { kind: 'conflict' } : { kind: 'error', code: error.code, message: error.message };
+        view.stop = error.code === 'pairing-conflict'
+        ? { kind: 'conflict' }
+        : { kind: 'error', code: error.code, message: error.message };
         view.formError = null;
         draw();
       }
@@ -317,21 +354,35 @@
   $('retry').addEventListener('click', () => void refresh(true));
   $('pair-form').addEventListener('submit', event => void confirmPairing(event));
   $('pair-input').addEventListener('input', () => {
-    if (view.pair === 'stopped') { view.pair = 'idle'; view.stop = null; }
+    if (view.pair === 'stopped') {
+      view.pair = 'idle';
+      view.stop = null;
+    }
   });
   $('translate').addEventListener('click', () => void readPage('TRANSLATE_VISIBLE', view.connection?.translator));
   $('stop').addEventListener('click', () => void readPage('STOP_ALL'));
-  $('panel').addEventListener('click', async () => { if ((await readPage('OPEN_PANEL'))?.opened === true) window.close(); });
-  $('options').addEventListener('click', () => { api.runtime.openOptionsPage(); window.close(); });
+  $('panel').addEventListener('click', async () => {
+    if ((await readPage('OPEN_PANEL'))?.opened === true) window.close();
+  });
+  $('options').addEventListener('click', () => {
+    api.runtime.openOptionsPage();
+    window.close();
+  });
   // Bắt đầu stays one click away until a first page is translated.
-  $('welcome').addEventListener('click', () => { api.tabs.create({ url: api.runtime.getURL('welcome.html') }); window.close(); });
-  api.storage.local.get('translatedOnce').then(({ translatedOnce }) => { $('welcome').hidden = translatedOnce === true; });
+  $('welcome').addEventListener('click', () => {
+    api.tabs.create({ url: api.runtime.getURL('welcome.html') });
+    window.close();
+  });
+  api.storage.local.get('translatedOnce').then(({ translatedOnce }) => {
+    $('welcome').hidden = translatedOnce === true;
+  });
   // A source the target equals moves the target to the first other language.
   async function chooseLanguages() {
     const request = ++settingsRequest;
     const sourceLanguage = $('sourceLanguage').value;
     let targetLanguage = $('targetLanguage').value;
-    if (targetLanguage === sourceLanguage) targetLanguage = Object.keys(LANGUAGES).find(code => code !== sourceLanguage);
+    if (targetLanguage === sourceLanguage)
+      targetLanguage = Object.keys(LANGUAGES).find(code => code !== sourceLanguage);
     const at = Date.now();
     showSettingsError('');
     try {
@@ -370,7 +421,10 @@
     }
   });
 
-  loadSettings().then(settings => { render(settings); void refresh(); });
+  loadSettings().then(settings => {
+    render(settings);
+    void refresh();
+  });
   // While open, the page counts follow the translation regardless of app connection state.
   // Skip a poll tick while a previous page read is still in flight so a slow frame
   // never starves the popup; user actions call readPage() directly and send at once.

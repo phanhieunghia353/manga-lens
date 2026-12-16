@@ -83,14 +83,19 @@ def group_vertical_columns(candidates, bubbles=()):
         for child in ordered:
             if child is parent or id(child) in consumed:
                 continue
-            a = child['pixels']; cw, ch = a[2] - a[0], a[3] - a[1]
+            a = child['pixels']
+            cw, ch = a[2] - a[0], a[3] - a[1]
             # Whole-block and column boxes can disagree at a glyph edge.
             # Permit a small per-edge overhang, then expand the final bounds
             # and re-read all strips. Never use this slack for dropping a crop.
             margin = cw * .25
-            near_contained = (intersection(a, parent['pixels']) / max(1, area(a)) >= .90
-                              and a[0] >= x0-margin and a[1] >= y0-margin
-                              and a[2] <= x1+margin and a[3] <= y1+margin)
+            near_contained = (
+                intersection(a, parent['pixels']) / max(1, area(a)) >= .90
+                and a[0] >= x0 - margin
+                and a[1] >= y0 - margin
+                and a[2] <= x1 + margin
+                and a[3] <= y1 + margin
+            )
             if (0 < area(a) < area(parent['pixels']) * .45 and cw <= width * .35
                     and ch >= cw * 1.8 and .55 <= ch / height <= .95
                     and near_contained
@@ -108,7 +113,11 @@ def group_vertical_columns(candidates, bubbles=()):
             a, b = left['pixels'], right['pixels']
             gap = b[0] - a[2]
             vertical_overlap = max(0, min(a[3], b[3]) - max(a[1], b[1]))
-            if gap < 0 or gap > typical_width * .75 or vertical_overlap / min(a[3] - a[1], b[3] - b[1]) < .65:
+            if (
+                gap < 0
+                or gap > typical_width * .75
+                or vertical_overlap / min(a[3] - a[1], b[3] - b[1]) < .65
+            ):
                 aligned = False
             gaps.append(gap)
         assignments = {bubble_for(child) for child in children} - {None}
@@ -165,17 +174,27 @@ def normalized_region(region, index, width, height):
     import math
     x0, y0, x1, y1 = region['pixels']
     pad = max(2, min(x1 - x0, y1 - y0) * .025)
-    x0, y0, x1, y1 = max(0, x0-pad), max(0, y0-pad), min(width, x1+pad), min(height, y1+pad)
+    x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(width, x1 + pad), min(height, y1 + pad)
     nx, ny = math.floor(x0 / width * 1000), math.floor(y0 / height * 1000)
-    nw, nh = min(1000, math.ceil(x1 / width * 1000))-nx, min(1000, math.ceil(y1 / height * 1000))-ny
-    result = {'id': f'r{index+1}', 'box': [nx, ny, nw, nh], 'kind': region['kind'],
-              'direction': 'vertical' if region.get('ocr_parts') or y1-y0 > (x1-x0)*1.3 else 'horizontal',
-              'confidence': region['score'], 'background': '#ffffff', 'color': '#171717'}
+    nw, nh = min(1000, math.ceil(x1 / width * 1000)) - nx, min(1000, math.ceil(y1 / height * 1000)) - ny
+    result = {
+        'id': f'r{index + 1}',
+        'box': [nx, ny, nw, nh],
+        'kind': region['kind'],
+        'direction': 'vertical' if region.get('ocr_parts') or y1 - y0 > (x1 - x0) * 1.3 else 'horizontal',
+        'confidence': region['score'],
+        'background': '#ffffff',
+        'color': '#171717',
+    }
     if region.get('ocr_parts'):
-        cuts = [nx]+[max(nx+1, min(nx+nw-1, round(p[2]/width*1000))) for p in region['ocr_parts'][1:]]+[nx+nw]
+        cuts = (
+            [nx]
+            + [max(nx + 1, min(nx + nw - 1, round(p[2] / width * 1000))) for p in region['ocr_parts'][1:]]
+            + [nx + nw]
+        )
         cuts = sorted(set(cuts))
         if len(cuts) >= 3:
             result['layout'] = 'vertical-columns'
-            result['ocrParts'] = [[a, ny, b-a, nh] for a, b in reversed(list(zip(cuts, cuts[1:])))]
+            result['ocrParts'] = [[a, ny, b - a, nh] for a, b in reversed(list(zip(cuts, cuts[1:])))]
             recognition_boxes(result)
     return result

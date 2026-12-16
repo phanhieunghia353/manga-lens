@@ -28,10 +28,15 @@ public static class Capture {
 $A = [System.Windows.Automation.AutomationElement]
 $Tree = [System.Windows.Automation.TreeScope]
 
-# The app this QA run started (harness.mjs passes its PID): never another
-# Manga Lens window that happens to be open, such as the user's own.
+# The app this QA run started (harness.mjs passes its PID and start time):
+# never another Manga Lens window that happens to be open, such as the user's
+# own. A PID alone is not enough: once the QA app has ended, Windows can give
+# its number to another process, so the start time must match too.
 function Window {
     if (-not $env:MANGA_LENS_QA_PID) { throw 'no QA app: MANGA_LENS_QA_PID is not set (start it first)' }
+    if (-not $env:MANGA_LENS_QA_START) { throw 'no QA app: MANGA_LENS_QA_START is not set (start it first)' }
+    $process = Get-Process -Id ([int]$env:MANGA_LENS_QA_PID) -ErrorAction SilentlyContinue
+    if (-not $process -or "$($process.StartTime.ToFileTimeUtc())" -ne $env:MANGA_LENS_QA_START) { return $null }
     $A::RootElement.FindAll($Tree::Children, [System.Windows.Automation.Condition]::TrueCondition) |
         Where-Object { $_.Current.Name -eq 'Manga Lens' -and $_.Current.ClassName -eq 'Window Class' -and $_.Current.ProcessId -eq [int]$env:MANGA_LENS_QA_PID } |
         Select-Object -First 1
@@ -62,9 +67,14 @@ switch ($Action) {
         $process = Start-Process -FilePath $Arg -PassThru
         # Wait for this process's own window, not one of an earlier start.
         $env:MANGA_LENS_QA_PID = "$($process.Id)"
+        $env:MANGA_LENS_QA_START = "$($process.StartTime.ToFileTimeUtc())"
         for ($i = 0; $i -lt 60 -and -not (Window); $i++) { Start-Sleep -Milliseconds 500 }
-        if (-not (Window)) { throw "the started app (pid $($process.Id)) showed no window in 30 s" }
-        "started pid $($process.Id)"
+        if (-not (Window)) {
+            # Never leave it running: the run that started it is the only one that knows it.
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            throw "the started app (pid $($process.Id)) showed no window in 30 s"
+        }
+        "started pid $($process.Id) at $env:MANGA_LENS_QA_START"
     }
     'pick' {
         $window = Shown (Window)

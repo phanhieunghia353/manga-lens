@@ -123,7 +123,13 @@ async function setupPageHarness({
     paddingBottom: '0',
     borderRadius: '0',
     objectFit: 'fill',
-    objectPosition: '50% 50%'
+    objectPosition: '50% 50%',
+    backgroundColor: 'rgba(0, 0, 0, 0)',
+    perspective: 'none',
+    backdropFilter: 'none',
+    contain: 'none',
+    willChange: 'auto',
+    contentVisibility: 'visible'
   };
 
   const INLINE_COMPUTED_MAP = [
@@ -535,6 +541,8 @@ async function setupPageHarness({
     Intl,
     URL,
     structuredClone,
+    atob: globalThis.atob,
+    btoa: globalThis.btoa,
     location: { hostname: 'comic.example', href: 'https://comic.example/' },
     Node: { DOCUMENT_POSITION_FOLLOWING: 4 },
     HTMLImageElement: function HTMLImageElement() {},
@@ -662,6 +670,10 @@ async function setupPageHarness({
     setFetchHandler(fn) { fetchHandler = fn; },
     setPollHandler(fn) { pollHandler = fn; },
     setDecodeHandler(fn) { decodeHandler = fn; },
+    setElementsFromPoint(fn) {
+      if (fn) document.elementsFromPoint = fn;
+      else delete document.elementsFromPoint;
+    },
     setComputed, clearComputed, dispatchDocument, flush, sendPage, summary, items, fireSettingsChange, runLayout, drainRaf, rafCount: () => rafCallbacks.length, gate
   };
 }
@@ -1199,4 +1211,643 @@ test('styleHost() removes foreign inline filter/scale after all, restores usable
   await h.flush();
   assert.ok(h.rafCount() >= 1, 'host class mutation alone schedules layout on a still page');
   h.drainRaf();
+});
+
+// ---- Which ancestors clip a picture, and covered pictures ----
+
+test('Clip: non-clipping ancestors: display values that cannot clip leave image unclipped and queued', async () => {
+  const nonClippingDisplays = [
+    'inline',
+    'contents',
+    'none',
+    'table',
+    'inline-table',
+    'table-row',
+    'table-row-group',
+    'table-header-group',
+    'table-footer-group',
+    'table-column',
+    'table-column-group',
+    'ruby',
+    'ruby-text',
+    'math',
+    'inline list-item'
+  ];
+
+  for (const display of nonClippingDisplays) {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const ancestor = h.makeNode('div');
+    ancestor.getBoundingClientRect = () => (
+      display === 'contents' || display === 'none'
+        ? { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }
+        : { left: 0, top: 280, right: 400, bottom: 298, width: 400, height: 18 }
+    );
+    h.setComputed(ancestor, { display, overflowX: 'hidden', overflowY: 'hidden' });
+    ancestor.append(h.imgs[0]);
+    h.body.append(ancestor);
+
+    h.runLayout();
+    const item = h.items()[0];
+    assert.equal(item.style.clipPath, 'inset(0px 0px 0px 0px)', `display "${display}" must not clip`);
+    assert.equal(item.querySelector('.ml-toolbar').style.top, '8px', `display "${display}" toolbar top`);
+
+    const reply = h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } });
+    assert.equal(reply.queued, 1, `display "${display}" must still queue the image`);
+  }
+});
+
+test('Clip: clipping ancestors: display values that can clip clip to ancestor rect and skip when fully outside', async () => {
+  const clippingDisplays = [
+    'block',
+    'inline-block',
+    'flex',
+    'inline-flex',
+    'grid',
+    'inline-grid',
+    'flow-root',
+    'list-item',
+    'table-cell',
+    'table-caption',
+    '-webkit-box',
+    '-webkit-inline-box',
+    'flow-root list-item',
+    'block ruby',
+    'block math'
+  ];
+
+  for (const display of clippingDisplays) {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const ancestor = h.makeNode('div');
+    ancestor.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+    h.setComputed(ancestor, { display, overflowX: 'hidden', overflowY: 'hidden' });
+    ancestor.append(h.imgs[0]);
+    h.body.append(ancestor);
+
+    h.runLayout();
+    const item = h.items()[0];
+    assert.equal(item.style.clipPath, 'inset(0px 0px 150px 0px)', `display "${display}" must clip bottom 150px`);
+
+    const reply = h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } });
+    assert.equal(reply.queued, 1, `display "${display}" with visible area > 0 must queue`);
+  }
+
+  // Ancestor rect fully outside the image queues nothing.
+  const outside = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+  const outer = outside.makeNode('div');
+  outer.getBoundingClientRect = () => ({ left: 500, top: 0, right: 600, bottom: 100, width: 100, height: 100 });
+  outside.setComputed(outer, { display: 'block', overflowX: 'hidden', overflowY: 'hidden' });
+  outer.append(outside.imgs[0]);
+  outside.body.append(outer);
+  outside.runLayout();
+  assert.equal(outside.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 0);
+});
+
+test('Clip: per axis: overflowX hidden and overflowY visible clips only left and right', async () => {
+  const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+  const ancestor = h.makeNode('div');
+  ancestor.getBoundingClientRect = () => ({ left: 20, top: 30, right: 350, bottom: 150, width: 330, height: 120 });
+  h.setComputed(ancestor, { display: 'block', overflowX: 'hidden', overflowY: 'visible' });
+  ancestor.append(h.imgs[0]);
+  h.body.append(ancestor);
+
+  h.runLayout();
+  const item = h.items()[0];
+  assert.equal(item.style.clipPath, 'inset(0px 50px 0px 20px)');
+  assert.equal(item.querySelector('.ml-toolbar').style.top, '8px');
+  assert.equal(item.querySelector('.ml-toolbar').style.right, '58px');
+});
+
+test('Containing block, absolute: skips non-containing ancestors until containing block, then clips above it', async () => {
+  const setupAbs = async () => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    h.setComputed(h.imgs[0], { position: 'absolute' });
+    return h;
+  };
+
+  // Static block ancestor with overflow hidden and tiny rect -> not clipped.
+  {
+    const h = await setupAbs();
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+    h.setComputed(anc, { display: 'block', position: 'static', overflowX: 'hidden', overflowY: 'hidden' });
+    anc.append(h.imgs[0]);
+    h.body.append(anc);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(0px 0px 0px 0px)');
+  }
+
+  // Same ancestor with position relative -> clipped.
+  {
+    const h = await setupAbs();
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+    h.setComputed(anc, { display: 'block', position: 'relative', overflowX: 'hidden', overflowY: 'hidden' });
+    anc.append(h.imgs[0]);
+    h.body.append(anc);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(0px 0px 150px 0px)');
+  }
+
+  // Same ancestor with transform -> clipped.
+  {
+    const h = await setupAbs();
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+    h.setComputed(anc, {
+      display: 'block',
+      position: 'static',
+      transform: 'matrix(1, 0, 0, 1, 0, 0)',
+      overflowX: 'hidden',
+      overflowY: 'hidden'
+    });
+    anc.append(h.imgs[0]);
+    h.body.append(anc);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(0px 0px 150px 0px)');
+  }
+
+  // Relative block between image and static overflow ancestor -> clipped by overflow ancestor.
+  {
+    const h = await setupAbs();
+    const overflowAnc = h.makeNode('div');
+    overflowAnc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+    h.setComputed(overflowAnc, { display: 'block', position: 'static', overflowX: 'hidden', overflowY: 'hidden' });
+    const relBlock = h.makeNode('div');
+    relBlock.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300 });
+    h.setComputed(relBlock, { display: 'block', position: 'relative' });
+    relBlock.append(h.imgs[0]);
+    overflowAnc.append(relBlock);
+    h.body.append(overflowAnc);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(0px 0px 150px 0px)');
+  }
+
+  // display: contents; position: relative between image and static overflow ancestor -> does not count, not clipped.
+  {
+    const h = await setupAbs();
+    const overflowAnc = h.makeNode('div');
+    overflowAnc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+    h.setComputed(overflowAnc, { display: 'block', position: 'static', overflowX: 'hidden', overflowY: 'hidden' });
+    const contentsRel = h.makeNode('div');
+    contentsRel.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
+    h.setComputed(contentsRel, { display: 'contents', position: 'relative' });
+    contentsRel.append(h.imgs[0]);
+    overflowAnc.append(contentsRel);
+    h.body.append(overflowAnc);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(0px 0px 0px 0px)');
+  }
+
+  // After reaching the containing block, ancestors above it clip again while static ones below it are skipped.
+  {
+    const h = await setupAbs();
+    const outerOverflow = h.makeNode('div');
+    outerOverflow.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 200, width: 400, height: 200 });
+    h.setComputed(outerOverflow, { display: 'block', position: 'static', overflowX: 'hidden', overflowY: 'hidden' });
+    const cb = h.makeNode('div');
+    cb.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300 });
+    h.setComputed(cb, { display: 'block', position: 'relative' });
+    const innerOverflow = h.makeNode('div');
+    innerOverflow.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 50, width: 400, height: 50 });
+    h.setComputed(innerOverflow, { display: 'block', position: 'static', overflowX: 'hidden', overflowY: 'hidden' });
+    innerOverflow.append(h.imgs[0]);
+    cb.append(innerOverflow);
+    outerOverflow.append(cb);
+    h.body.append(outerOverflow);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(0px 0px 100px 0px)');
+  }
+});
+
+test('Containing block, fixed: skips ancestors unless one holds fixed descendants', async () => {
+  const setupFixed = async (ancPatch) => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    h.setComputed(h.imgs[0], { position: 'fixed' });
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+    h.setComputed(anc, { display: 'block', overflowX: 'hidden', overflowY: 'hidden', ...ancPatch });
+    anc.append(h.imgs[0]);
+    h.body.append(anc);
+    h.runLayout();
+    return h.items()[0].style.clipPath;
+  };
+
+  assert.equal(await setupFixed({ position: 'static' }), 'inset(0px 0px 0px 0px)', 'static ancestor');
+  assert.equal(await setupFixed({ position: 'relative' }), 'inset(0px 0px 0px 0px)', 'relative ancestor');
+
+  const holders = [
+    ['transform', { transform: 'matrix(1, 0, 0, 1, 0, 0)' }],
+    ['translate', { translate: '10px 0px' }],
+    ['rotate', { rotate: '5deg' }],
+    ['scale', { scale: '1.1' }],
+    ['perspective', { perspective: '500px' }],
+    ['filter', { filter: 'blur(1px)' }],
+    ['backdropFilter', { backdropFilter: 'blur(2px)' }],
+    ['contain paint', { contain: 'paint' }],
+    ['contain layout', { contain: 'layout' }],
+    ['contain strict', { contain: 'strict' }],
+    ['contain content', { contain: 'content' }],
+    ['willChange transform', { willChange: 'transform' }],
+    ['willChange perspective', { willChange: 'perspective' }],
+    ['willChange filter', { willChange: 'filter' }],
+    ['contentVisibility auto', { contentVisibility: 'auto' }]
+  ];
+
+  for (const [label, patch] of holders) {
+    assert.equal(await setupFixed(patch), 'inset(0px 0px 150px 0px)', `${label} must hold fixed and clip`);
+  }
+});
+
+test('Top layer: a modal, open popover or fullscreen box is clipped by itself only', async () => {
+  const setupDialog = async (matchesFn) => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 100, width: 400, height: 100 });
+    h.setComputed(anc, {
+      display: 'block',
+      transform: 'matrix(1, 0, 0, 1, 0, 0)',
+      overflowX: 'hidden',
+      overflowY: 'hidden'
+    });
+    const dialog = h.makeNode('dialog');
+    dialog.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 200, width: 400, height: 200 });
+    h.setComputed(dialog, { display: 'block', position: 'fixed', overflowX: 'hidden', overflowY: 'hidden' });
+    dialog.matches = matchesFn;
+    dialog.append(h.imgs[0]);
+    anc.append(dialog);
+    h.body.append(anc);
+    h.runLayout();
+    return h.items()[0].style.clipPath;
+  };
+
+  assert.equal(await setupDialog(selector => selector === ':modal'), 'inset(0px 0px 100px 0px)', ':modal');
+  assert.equal(await setupDialog(selector => selector === ':popover-open'), 'inset(0px 0px 100px 0px)', ':popover-open');
+  assert.equal(
+    await setupDialog(selector => {
+      if (selector === ':fullscreen') return true;
+      throw new Error(`unsupported selector: ${selector}`);
+    }),
+    'inset(0px 0px 100px 0px)',
+    ':fullscreen with throwing other selectors'
+  );
+  assert.equal(await setupDialog(() => false), 'inset(0px 0px 200px 0px)', 'control: matches false');
+
+  {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    h.imgs[0].matches = selector => selector === ':fullscreen';
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 100, width: 400, height: 100 });
+    h.setComputed(anc, { display: 'block', overflowX: 'hidden', overflowY: 'hidden' });
+    anc.append(h.imgs[0]);
+    h.body.append(anc);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(0px 0px 0px 0px)', 'image itself :fullscreen');
+  }
+
+  {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    h.setComputed(h.imgs[0], { position: 'fixed' });
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 100, width: 400, height: 100 });
+    h.setComputed(anc, {
+      display: 'block',
+      transform: 'matrix(1, 0, 0, 1, 0, 0)',
+      overflowX: 'hidden',
+      overflowY: 'hidden'
+    });
+    const dialog = h.makeNode('dialog');
+    dialog.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 200, width: 400, height: 200 });
+    h.setComputed(dialog, { display: 'block', position: 'fixed', overflowX: 'hidden', overflowY: 'hidden' });
+    dialog.matches = selector => selector === ':modal';
+    dialog.append(h.imgs[0]);
+    anc.append(dialog);
+    h.body.append(anc);
+    h.runLayout();
+    assert.equal(
+      h.items()[0].style.clipPath,
+      'inset(0px 0px 0px 0px)',
+      'fixed image in non-holding :modal dialog is not clipped by dialog or transformed ancestor'
+    );
+  }
+});
+
+test('Shadow root: shadow-root image in a clipping ancestor agrees between layout and TRANSLATE_VISIBLE', async () => {
+  const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+  const ancestor = h.makeNode('div');
+  ancestor.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+  h.setComputed(ancestor, { display: 'block', overflowX: 'hidden', overflowY: 'hidden' });
+  const shadowHost = h.makeNode('div');
+  shadowHost.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300 });
+  const sr = shadowHost.attachShadow();
+  sr.append(h.imgs[0]);
+  ancestor.append(shadowHost);
+  h.body.append(ancestor);
+
+  h.runLayout();
+  assert.equal(h.items()[0].style.clipPath, 'inset(0px 0px 150px 0px)');
+  assert.equal(h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 1);
+});
+
+test('Covered: covered image skips TRANSLATE_VISIBLE while uncovered queues and layout keeps item shown', async () => {
+  const h = await setupPageHarness({
+    initialImages: ['https://comic.example/1.png', 'https://comic.example/2.png']
+  });
+  const backdrop = h.makeNode('div');
+  h.body.append(backdrop);
+  h.setComputed(backdrop, { backgroundColor: 'rgba(0, 0, 0, 0.8)' });
+  h.setElementsFromPoint((_x, y) => (y < 300 ? [backdrop, h.imgs[0]] : [h.imgs[1]]));
+
+  h.runLayout();
+  assert.equal(h.items()[0].hidden, false);
+  assert.equal(h.items()[1].hidden, false);
+
+  const reply = h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } });
+  assert.equal(reply.queued, 1);
+  await h.flush();
+
+  const fetched = h.sentMessages.filter(m => m.type === 'FETCH_IMAGE').map(m => m.url);
+  assert.deepEqual(fetched, ['https://comic.example/2.png']);
+  h.runLayout();
+  assert.equal(h.items()[0].hidden, false);
+});
+
+test('Covered: alpha table: backgroundColor parsing determines whether an element covers', async () => {
+  const cases = [
+    ['rgb(0, 0, 0)', true],
+    ['rgba(0, 0, 0, 0.6)', true],
+    ['rgb(0 0 0 / 70%)', true],
+    ['color(srgb 0 0 0 / 0.9)', true],
+    ['oklch(0.2 0 0)', true],
+    ['hsl(0, 0%, 0%)', true],
+    ['transparent', false],
+    ['rgba(0, 0, 0, 0)', false],
+    ['rgba(0, 0, 0, 0.4)', false],
+    ['rgb(0 0 0 / 40%)', false],
+    ['garbage', false]
+  ];
+
+  for (const [color, shouldCover] of cases) {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const backdrop = h.makeNode('div');
+    h.body.append(backdrop);
+    h.setComputed(backdrop, { backgroundColor: color });
+    h.setElementsFromPoint(() => [backdrop, h.imgs[0]]);
+    const expected = shouldCover ? 0 : 1;
+    assert.equal(
+      h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued,
+      expected,
+      `backgroundColor "${color}" expected queued=${expected}`
+    );
+  }
+});
+
+test('Covered: effective opacity: opaque backdrop with opacity 0.3 on itself or its parent is not a cover', async () => {
+  // Opacity 0.3 on backdrop itself.
+  {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const backdrop = h.makeNode('div');
+    h.body.append(backdrop);
+    h.setComputed(backdrop, { backgroundColor: 'rgb(0, 0, 0)', opacity: '0.3' });
+    h.setElementsFromPoint(() => [backdrop, h.imgs[0]]);
+    assert.equal(h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 1);
+  }
+
+  // Opacity 0.3 on backdrop's parent.
+  {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const parent = h.makeNode('div');
+    const backdrop = h.makeNode('div');
+    parent.append(backdrop);
+    h.body.append(parent);
+    h.setComputed(parent, { opacity: '0.3' });
+    h.setComputed(backdrop, { backgroundColor: 'rgb(0, 0, 0)', opacity: '1' });
+    h.setElementsFromPoint(() => [backdrop, h.imgs[0]]);
+    assert.equal(h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 1);
+  }
+});
+
+test('Covered: element types: img, canvas, video and picture with opaque background never count as covers', async () => {
+  for (const tag of ['img', 'canvas', 'video', 'picture']) {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const cover = h.makeNode(tag);
+    h.body.append(cover);
+    h.setComputed(cover, { backgroundColor: 'rgb(0, 0, 0)' });
+    h.setElementsFromPoint(() => [cover, h.imgs[0]]);
+    assert.equal(
+      h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued,
+      1,
+      `<${tag}> must not count as a cover`
+    );
+  }
+});
+
+test('Covered: count: samples 9 points of visible box; 4 covered queues, 5 covered skips', async () => {
+  const expectedPoints = [
+    [200, 300], [400, 300], [600, 300],
+    [200, 500], [400, 500], [600, 500],
+    [200, 700], [400, 700], [600, 700]
+  ];
+  const pointKey = ([x, y]) => `${x},${y}`;
+  const expectedSet = new Set(expectedPoints.map(pointKey));
+  const fourCorners = [
+    [200, 300], [600, 300],
+    [200, 700], [600, 700]
+  ];
+  const fivePoints = [...fourCorners, [400, 500]];
+
+  const setupBox = async (coveredPoints) => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    h.imgs[0].getBoundingClientRect = () => (
+      { left: 100, top: 200, right: 700, bottom: 1100, width: 600, height: 900 }
+    );
+    const clipAnc = h.makeNode('div');
+    clipAnc.getBoundingClientRect = () => ({ left: 100, top: 200, right: 700, bottom: 800, width: 600, height: 600 });
+    h.setComputed(clipAnc, { display: 'block', overflowX: 'hidden', overflowY: 'hidden' });
+    clipAnc.append(h.imgs[0]);
+    h.body.append(clipAnc);
+
+    const backdrop = h.makeNode('div');
+    h.body.append(backdrop);
+    h.setComputed(backdrop, { backgroundColor: 'rgb(0, 0, 0)' });
+
+    const coveredSet = new Set(coveredPoints.map(pointKey));
+    const calls = [];
+    h.setElementsFromPoint((x, y) => {
+      calls.push([x, y]);
+      return coveredSet.has(pointKey([x, y])) ? [backdrop, h.imgs[0]] : [h.imgs[0]];
+    });
+
+    const reply = h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } });
+    return { queued: reply.queued, calls };
+  };
+
+  const assertCalls = (calls) => {
+    assert.ok(calls.length > 0 && calls.length % 9 === 0, `expected positive multiple of 9 calls, got ${calls.length}`);
+    for (const pt of calls) {
+      assert.ok(expectedSet.has(pointKey(pt)), `unexpected sample point ${pt}`);
+    }
+    assert.deepEqual(new Set(calls.map(pointKey)), expectedSet);
+  };
+
+  const four = await setupBox(fourCorners);
+  assert.equal(four.queued, 1, '4 covered points -> still queued');
+  assertCalls(four.calls);
+
+  const five = await setupBox(fivePoints);
+  assert.equal(five.queued, 0, '5 covered points -> not queued');
+  assertCalls(five.calls);
+});
+
+test('Covered: fail-open: missing API, missing target and host do not cover; opaque ancestor does', async () => {
+  // 1. elementsFromPoint absent -> queued.
+  {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    assert.equal(h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 1);
+  }
+
+  // 2. elementsFromPoint returns a list without the image -> queued.
+  {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const backdrop = h.makeNode('div');
+    h.body.append(backdrop);
+    h.setComputed(backdrop, { backgroundColor: 'rgb(0, 0, 0)' });
+    h.setElementsFromPoint(() => [backdrop]);
+    assert.equal(h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 1);
+  }
+
+  // 3. Overlay host before the image -> ignored.
+  {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    h.setComputed(h.host, { backgroundColor: 'rgb(0, 0, 0)' });
+    h.setElementsFromPoint(() => [h.host, h.imgs[0]]);
+    assert.equal(h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 1);
+  }
+
+  // 4. Opaque ancestor of the image before it in the list -> covers.
+  {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const anc = h.makeNode('div');
+    anc.append(h.imgs[0]);
+    h.body.append(anc);
+    h.setComputed(anc, { backgroundColor: 'rgb(0, 0, 0)' });
+    h.setElementsFromPoint(() => [anc, h.imgs[0]]);
+    assert.equal(h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 0);
+  }
+});
+
+test('Covered: shadow target: outermost shadow host acts as target in elementsFromPoint', async () => {
+  const setupShadow = async (listFn) => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const shadowHost = h.makeNode('div');
+    h.body.append(shadowHost);
+    const sr = shadowHost.attachShadow();
+    sr.append(h.imgs[0]);
+    const backdrop = h.makeNode('div');
+    h.body.append(backdrop);
+    h.setComputed(backdrop, { backgroundColor: 'rgb(0, 0, 0)' });
+    h.setElementsFromPoint(() => listFn(backdrop, shadowHost));
+    return h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued;
+  };
+
+  assert.equal(await setupShadow((backdrop, host) => [backdrop, host]), 0, '[opaque backdrop, host] -> covered');
+  assert.equal(await setupShadow((backdrop, host) => [host, backdrop]), 1, '[host, opaque backdrop] -> not covered');
+});
+
+test('Clip rule structure: overflowX and overflowY each appear once in extension/content.js', async () => {
+  const src = await rawSource('content.js');
+  assert.equal(src.match(/\boverflowX\b/g)?.length ?? 0, 1);
+  assert.equal(src.match(/\boverflowY\b/g)?.length ?? 0, 1);
+});
+
+// ---- The label of an image sent to the app comes from its bytes ----
+
+const pngPayload = () => Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.alloc(16, 0x01)
+]).toString('base64');
+
+const jpegPayload = () => Buffer.concat([
+  Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  Buffer.alloc(20, 0x02)
+]).toString('base64');
+
+const webpPayload = () => Buffer.concat([
+  Buffer.from('RIFF', 'ascii'),
+  Buffer.from([0x18, 0x00, 0x00, 0x00]),
+  Buffer.from('WEBPVP8 ', 'ascii'),
+  Buffer.alloc(8, 0x03)
+]).toString('base64');
+
+async function submitWithFetch(dataUrl) {
+  const h = await setupPageHarness();
+  h.setFetchHandler(async () => dataUrl);
+  const reply = h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } });
+  assert.equal(reply.queued, 1);
+  await h.flush();
+  const job = h.sentMessages.find(m => m.type === 'CREATE_JOB');
+  assert.ok(job, 'expected CREATE_JOB to be sent');
+  return job.image;
+}
+
+test('Image label: WebP bytes labelled image/jpeg are sent as image/webp with identical payload', async () => {
+  const b64 = webpPayload();
+  assert.equal(
+    await submitWithFetch(`data:image/jpeg;base64,${b64}`),
+    `data:image/webp;base64,${b64}`
+  );
+});
+
+test('Image label: PNG bytes labelled image/webp are sent as image/png with identical payload', async () => {
+  const b64 = pngPayload();
+  assert.equal(
+    await submitWithFetch(`data:image/webp;base64,${b64}`),
+    `data:image/png;base64,${b64}`
+  );
+});
+
+test('Image label: JPEG bytes labelled image/png are sent as image/jpeg with identical payload', async () => {
+  const b64 = jpegPayload();
+  assert.equal(
+    await submitWithFetch(`data:image/png;base64,${b64}`),
+    `data:image/jpeg;base64,${b64}`
+  );
+});
+
+test('Image label: PNG bytes labelled image/gif are sent as image/png without re-encoding', async () => {
+  const b64 = pngPayload();
+  assert.equal(
+    await submitWithFetch(`data:image/gif;base64,${b64}`),
+    `data:image/png;base64,${b64}`
+  );
+});
+
+test('Image label: correctly labelled PNG, JPEG and WebP images are sent unchanged', async () => {
+  for (const [mime, b64] of [
+    ['image/png', pngPayload()],
+    ['image/jpeg', jpegPayload()],
+    ['image/webp', webpPayload()]
+  ]) {
+    const url = `data:${mime};base64,${b64}`;
+    assert.equal(await submitWithFetch(url), url, `expected ${mime} to stay unchanged`);
+  }
+});
+
+test('Image label: unknown bytes labelled image/png are sent unchanged', async () => {
+  const b64 = Buffer.from('not an image at all, just text....', 'ascii').toString('base64');
+  const url = `data:image/png;base64,${b64}`;
+  assert.equal(await submitWithFetch(url), url);
+});
+
+test('Image label: data: source on the page is relabelled from its bytes without FETCH_IMAGE', async () => {
+  const b64 = webpPayload();
+  const h = await setupPageHarness();
+  h.imgs[0].src = `data:image/jpeg;base64,${b64}`;
+  h.imgs[0].currentSrc = h.imgs[0].src;
+  const reply = h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } });
+  assert.equal(reply.queued, 1);
+  await h.flush();
+  assert.equal(h.sentMessages.filter(m => m.type === 'FETCH_IMAGE').length, 0);
+  const job = h.sentMessages.find(m => m.type === 'CREATE_JOB');
+  assert.ok(job, 'expected CREATE_JOB to be sent');
+  assert.equal(job.image, `data:image/webp;base64,${b64}`);
 });

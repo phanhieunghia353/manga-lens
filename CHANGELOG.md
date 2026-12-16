@@ -2,8 +2,11 @@
 
 Changes that matter to people who use Manga Lens. Versions follow `major.minor.patch`: a patch fixes, a minor adds.
 
-## Unreleased
+## 0.25.28 (December 2026)
 
+- **The Translate button shows on more comic sites:** pictures inside a link, in a box with `display: contents`, placed with `position: absolute` or `fixed`, or shown in a dialog or in full screen are no longer taken as hidden. Galleries that wrap each page in a link (and swap it for the full-size picture on a click) work again.
+- **Translate visible images** leaves the pictures under a lightbox's dark backdrop.
+- Pictures that a server sends in another format than it names (WebP sent as JPEG) now translate instead of failing.
 - Contributions are licensed under the GNU AGPL-3.0-or-later, like the rest of the code; the contributor license agreement is withdrawn.
 
 ## 0.25.27 (December 2026): first public release

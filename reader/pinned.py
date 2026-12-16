@@ -294,7 +294,10 @@ def check_imports(folder: Path, names) -> None:
         if mod_file is None and mod_path is None:
             raise ValueError(f'Loaded module has no file or package path inside pinned folder: {mod_name}')
         if mod_file is not None:
-            if not isinstance(mod_file, (str, os.PathLike)) or not Path(mod_file).resolve().is_relative_to(resolved_folder):
+            if (
+                not isinstance(mod_file, (str, os.PathLike))
+                or not Path(mod_file).resolve().is_relative_to(resolved_folder)
+            ):
                 raise ValueError(f'Loaded module is outside pinned folder: {mod_name}')
         if mod_path is not None:
             try:
@@ -304,5 +307,8 @@ def check_imports(folder: Path, names) -> None:
             if not entries and mod_file is None:
                 raise ValueError(f'Loaded package has empty __path__: {mod_name}')
             for entry in entries:
-                if not isinstance(entry, (str, os.PathLike)) or not Path(entry).resolve().is_relative_to(resolved_folder):
+                if (
+                    not isinstance(entry, (str, os.PathLike))
+                    or not Path(entry).resolve().is_relative_to(resolved_folder)
+                ):
                     raise ValueError(f'Loaded package path is outside pinned folder: {mod_name}')

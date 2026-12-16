@@ -17,11 +17,28 @@ set_client_factory(lambda: httpx.Client(verify=ssl.create_default_context(), fol
 
 models = {}
 for key, repo, revision, patterns in (
-    ('detector', 'ogkalu/comic-text-and-bubble-detector', '16e8a622f91fabc6b5b65c96d32d1183f8843546', ['*.json', '*.safetensors']),
-    ('ocr', 'kha-white/manga-ocr-base', 'aa6573bd10b0d446cbf622e29c3e084914df9741', ['*.json', '*.txt', 'pytorch_model.bin']),
+    (
+        'detector',
+        'ogkalu/comic-text-and-bubble-detector',
+        '16e8a622f91fabc6b5b65c96d32d1183f8843546',
+        ['*.json', '*.safetensors'],
+    ),
+    (
+        'ocr',
+        'kha-white/manga-ocr-base',
+        'aa6573bd10b0d446cbf622e29c3e084914df9741',
+        ['*.json', '*.txt', 'pytorch_model.bin'],
+    ),
 ):
     print(f'Downloading {key}: {repo} @ {revision}', flush=True)
-    local = snapshot_download(repo_id=repo, revision=revision, allow_patterns=patterns, cache_dir=str(CACHE), token=False, max_workers=2)
+    local = snapshot_download(
+        repo_id=repo,
+        revision=revision,
+        allow_patterns=patterns,
+        cache_dir=str(CACHE),
+        token=False,
+        max_workers=2,
+    )
     models[key] = {'repo': repo, 'revision': revision, 'path': str(local)}
     output = ROOT / '.runtime' / 'reader' / 'models.json'
     output.parent.mkdir(parents=True, exist_ok=True)

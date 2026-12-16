@@ -16,6 +16,17 @@ await harness('languages', async h => {
     target: document.getElementById('targetLanguage').value, enabledSources: [...document.getElementById('sourceLanguage').options].filter(o => !o.disabled).map(o => o.value),
     targets: [...document.getElementById('targetLanguage').options].map(o => o.value) })`);
   const sync = async () => { await h.evaluate(popup, "MangaLens.message('STATUS')"); await sleep(1200); return look(); };
+  // A change made in the app reaches the extension once the app has written its
+  // preferences, which a slow disk delays: look again until `ok` holds or
+  // `seconds` of clock time have passed (a look in flight finishes; the harness
+  // bounds each one). Returns the last look, which the check then judges.
+  const until = async (probe, ok, seconds = 15) => {
+    const deadline = Date.now() + seconds * 1000;
+    let seen = await probe();
+    while (!(await ok(seen)) && Date.now() < deadline) { await sleep(300); seen = await probe(); }
+    return seen;
+  };
+  const syncUntil = ok => until(sync, ok);
   const darkness = color => { const [r, g, b] = color.match(/\d+/g).map(Number); return (r + g + b) / 3; };
   const overlay = root => { const node = all(root).find(item => item.nodeName === 'DIV' && (attribute(item, 'class') || '') === 'ml ml-overlay'); return node ? `${attribute(node, 'data-theme') || 'auto'}/${attribute(node, 'lang')}` : 'none'; };
   const setTarget = async code => h.setValue(popup, all(await h.tree(popup)).find(node => attribute(node, 'id') === 'targetLanguage'), code, 'change');
@@ -58,33 +69,40 @@ await harness('languages', async h => {
   await sleep(800);
   console.log(h.app('press', 'Dark'));
   await sleep(800);
-  stored = await h.prefs();
-  check('the app keeps English and Dark, and its window reads English', stored?.interface === 'en' && stored?.theme === 'dark' && /Interface language/.test(h.appTexts()), JSON.stringify(stored));
+  const englishDarkKept = app => app.prefs?.interface === 'en' && app.prefs?.theme === 'dark' && /Interface language/.test(app.texts);
+  const app = await until(async () => ({ prefs: await h.prefs(), texts: h.appTexts() }), englishDarkKept);
+  stored = app.prefs;
+  check('the app keeps English and Dark, and its window reads English', englishDarkKept(app), JSON.stringify(stored));
   h.appShot('languages-01-app-en-dark');
-  seen = await sync();
-  check('the popup follows: English, dark', seen.lang === 'en' && seen.theme === 'dark' && seen.status === 'Connected' && darkness(seen.background) < 80, JSON.stringify(seen));
+  const englishDark = s => s.lang === 'en' && s.theme === 'dark' && s.status === 'Connected' && darkness(s.background) < 80;
+  seen = await syncUntil(englishDark);
+  check('the popup follows: English, dark', englishDark(seen), JSON.stringify(seen));
   await h.shot(popup, 'languages-02-popup-en-dark');
-  let root = await h.tree(page);
-  check('the page overlay follows: English, dark', overlay(root) === 'dark/en' && h.byLabel(root, 'BUTTON', 'Translate this image').length >= 1, overlay(root));
+  const pageEnglishDark = tree => overlay(tree) === 'dark/en' && h.byLabel(tree, 'BUTTON', 'Translate this image').length >= 1;
+  const root = await until(() => h.tree(page), pageEnglishDark);
+  check('the page overlay follows: English, dark', pageEnglishDark(root), overlay(root));
   const options = await h.openTab(`chrome-extension://${h.ID}/options.html`, 800, 1000);
   await sleep(1500);
   const optionsLook = await h.evaluate(options, "({ title: document.querySelector('h1').textContent, theme: document.documentElement.dataset.theme })");
   check('options are in English, dark', optionsLook.title === 'Manga Lens options' && optionsLook.theme === 'dark', JSON.stringify(optionsLook));
   console.log(h.app('press', 'Light'));
   await sleep(800);
-  seen = await sync();
-  check('Light reaches the popup and the page', seen.theme === 'light' && darkness(seen.background) > 180 && overlay(await h.tree(page)) === 'light/en', JSON.stringify(seen));
+  const light = async s => s.theme === 'light' && darkness(s.background) > 180 && overlay(await h.tree(page)) === 'light/en';
+  seen = await syncUntil(light);
+  check('Light reaches the popup and the page', await light(seen), JSON.stringify(seen));
   console.log(h.app('press', 'Automatic'));
   await sleep(800);
-  seen = await sync();
-  check('Automatic: the popup follows the system again', (await h.prefs())?.theme === 'auto' && seen.theme === 'auto');
+  const automatic = async s => (await h.prefs())?.theme === 'auto' && s.theme === 'auto';
+  seen = await syncUntil(automatic);
+  check('Automatic: the popup follows the system again', await automatic(seen), JSON.stringify(seen));
 
   // 4. A target chosen in the app window shows in the popup.
   console.log(h.app('choose', 'Language of the translation', 'Korean*'));
   await sleep(1000);
+  const korean = async s => (await h.prefs())?.target === 'ko' && s.target === 'ko';
+  seen = await syncUntil(korean);
   stored = await h.prefs();
-  seen = await sync();
-  check('a target chosen in the app shows in the popup', stored?.target === 'ko' && seen.target === 'ko', `app ${stored?.target} popup ${seen.target}`);
+  check('a target chosen in the app shows in the popup', await korean(seen), `app ${stored?.target} popup ${seen.target}`);
 
   // 5. The app closed: the popup keeps a change and sends it when the app is back.
   console.log(h.app('close'));
@@ -106,7 +124,7 @@ await harness('languages', async h => {
   console.log(h.app('press', 'Language & theme'));
   console.log(h.app('press', 'Ti*ng Vi*t'));
   await sleep(800);
-  seen = await sync();
-  root = await h.tree(page);
-  check('Tiếng Việt reaches the popup and the page', seen.lang === 'vi' && h.byLabel(root, 'BUTTON', 'Dịch ảnh này').length >= 1);
+  const vietnamese = async s => s.lang === 'vi' && h.byLabel(await h.tree(page), 'BUTTON', 'Dịch ảnh này').length >= 1;
+  seen = await syncUntil(vietnamese);
+  check('Tiếng Việt reaches the popup and the page', await vietnamese(seen), JSON.stringify(seen));
 });

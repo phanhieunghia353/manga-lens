@@ -21,34 +21,40 @@ def restoration_regions(data):
     """The regions to erase and the regions to keep of a /restore request.
     Regions to erase need text line polygons; a region to keep (text OCR could
     not read) may have only its box."""
-    regions,keep=data.get('regions'),data.get('keepRegions',[])
-    if not isinstance(regions,list) or not isinstance(keep,list) or len(regions)+len(keep)>300:raise ValueError('Invalid restoration regions.')
-    lines=0
+    regions, keep = data.get('regions'), data.get('keepRegions', [])
+    if not isinstance(regions, list) or not isinstance(keep, list) or len(regions) + len(keep) > 300:
+        raise ValueError('Invalid restoration regions.')
+    lines = 0
     for region in regions:
-        if not isinstance(region,dict) or not validate_text_lines(region):raise ValueError('Restoration requires text line polygons.')
-        lines+=len(region['textLines'])
+        if not isinstance(region, dict) or not validate_text_lines(region):
+            raise ValueError('Restoration requires text line polygons.')
+        lines += len(region['textLines'])
     for region in keep:
-        if not isinstance(region,dict):raise ValueError('Invalid regions to keep.')
-        kept=validate_text_lines(region)
-        if kept is None:recognition_boxes({'box':region.get('box')})
-        else:lines+=len(kept)
+        if not isinstance(region, dict):
+            raise ValueError('Invalid regions to keep.')
+        kept = validate_text_lines(region)
+        if kept is None:
+            recognition_boxes({'box': region.get('box')})
+        else:
+            lines += len(kept)
     # As the engine: at most 300 regions and 2000 text lines on a page.
-    if lines>2000:raise ValueError('Too many text lines to restore.')
-    return regions,keep
+    if lines > 2000:
+        raise ValueError('Too many text lines to restore.')
+    return regions, keep
 
 
 def line_window(polygon, width, height):
     """A line's pixel corners, its brush (scaled with the detected font, so tiny
     text does not erase nearby drawing with a page-wide radius) and the part of
     the page its widened mask can reach."""
-    points = np.asarray([[round(p[0]*width/1000), round(p[1]*height/1000)] for p in polygon], np.int32)
-    thickness=min(np.linalg.norm(points[1]-points[0]),np.linalg.norm(points[3]-points[0]))
-    radius=max(1,min(8,round(float(thickness)*.20)))
-    margin=radius*2+2
-    x0,y0=max(0,int(points[:,0].min())-margin),max(0,int(points[:,1].min())-margin)
-    x1,y1=min(width,int(points[:,0].max())+margin+1),min(height,int(points[:,1].max())+margin+1)
-    kernel=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(radius*2+1,radius*2+1))
-    return points,kernel,(x0,y0,x1,y1)
+    points = np.asarray([[round(p[0] * width / 1000), round(p[1] * height / 1000)] for p in polygon], np.int32)
+    thickness = min(np.linalg.norm(points[1] - points[0]), np.linalg.norm(points[3] - points[0]))
+    radius = max(1, min(8, round(float(thickness) * .20)))
+    margin = radius * 2 + 2
+    x0, y0 = max(0, int(points[:, 0].min()) - margin), max(0, int(points[:, 1].min()) - margin)
+    x1, y1 = min(width, int(points[:, 0].max()) + margin + 1), min(height, int(points[:, 1].max()) + margin + 1)
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (radius * 2 + 1, radius * 2 + 1))
+    return points, kernel, (x0, y0, x1, y1)
 
 
 def kept_area(size, keep):
@@ -58,16 +64,21 @@ def kept_area(size, keep):
     width, height = size
     kept = np.zeros((height, width), bool)
     for region in keep:
-        lines=region.get('textLines');whole=not lines
+        lines = region.get('textLines')
+        whole = not lines
         for line in lines or []:
-            points,kernel,(x0,y0,x1,y1)=line_window(line['polygon'],width,height)
-            shape=np.zeros((max(0,y1-y0),max(0,x1-x0)),np.uint8)
-            cv2.fillPoly(shape,[points-[x0,y0]],255)
-            if not shape.any():whole=True
-            kept[y0:y1,x0:x1]|=cv2.dilate(shape,kernel)>0
+            points, kernel, (x0, y0, x1, y1) = line_window(line['polygon'], width, height)
+            shape = np.zeros((max(0, y1 - y0), max(0, x1 - x0)), np.uint8)
+            cv2.fillPoly(shape, [points - [x0, y0]], 255)
+            if not shape.any():
+                whole = True
+            kept[y0:y1, x0:x1] |= cv2.dilate(shape, kernel) > 0
         if whole:
-            x,y,w,h=region['box']
-            kept[math.floor(y*height/1000):math.ceil((y+h)*height/1000),math.floor(x*width/1000):math.ceil((x+w)*width/1000)]=True
+            x, y, w, h = region['box']
+            kept[
+                math.floor(y * height / 1000):math.ceil((y + h) * height / 1000),
+                math.floor(x * width / 1000):math.ceil((x + w) * width / 1000),
+            ] = True
     return kept
 
 
@@ -81,13 +92,13 @@ def removal_mask(size, probability, regions, keep=()):
     result = np.zeros((height, width), np.uint8)
     for region in regions:
         for line in region.get('textLines', []):
-            points,kernel,(x0,y0,x1,y1)=line_window(line['polygon'],width,height)
-            allowed=np.zeros((y1-y0,x1-x0),np.uint8)
-            cv2.fillPoly(allowed,[points-[x0,y0]],255)
-            allowed=cv2.dilate(allowed,kernel)
-            ink=((probability[y0:y1,x0:x1]>=48)&(allowed>0)&~kept[y0:y1,x0:x1]).astype(np.uint8)*255
-            result[y0:y1,x0:x1]|=cv2.dilate(ink,kernel)
-    result[kept]=0
+            points, kernel, (x0, y0, x1, y1) = line_window(line['polygon'], width, height)
+            allowed = np.zeros((y1 - y0, x1 - x0), np.uint8)
+            cv2.fillPoly(allowed, [points - [x0, y0]], 255)
+            allowed = cv2.dilate(allowed, kernel)
+            ink = ((probability[y0:y1, x0:x1] >= 48) & (allowed > 0) & ~kept[y0:y1, x0:x1]).astype(np.uint8) * 255
+            result[y0:y1, x0:x1] |= cv2.dilate(ink, kernel)
+    result[kept] = 0
     return result
 
 
@@ -116,7 +127,12 @@ class Restorer:
             # Text OCR could not read covers every line to erase: nothing is
             # erased, and the engine warns that no patch came back.
             if keep and removal_mask(image.size, probability, regions).any():
-                return {'method':self.revision,'patches':[],'maskedPixels':0,'imagePixels':image.width*image.height}
+                return {
+                    'method': self.revision,
+                    'patches': [],
+                    'maskedPixels': 0,
+                    'imagePixels': image.width * image.height,
+                }
             raise ValueError('No text pixels available for restoration.')
         # Connected glyph groups are processed with context at native resolution
         # up to 768px; only the masked pixels are composited back.
@@ -133,28 +149,48 @@ class Restorer:
             for index in wanted:
                 x, y, w, h, area = stats[index]
                 margin = 64
-                x0, y0 = max(0, x-margin), max(0, y-margin)
-                x1, y1 = min(image.width, x+w+margin), min(image.height, y+h+margin)
+                x0, y0 = max(0, x - margin), max(0, y - margin)
+                x1, y1 = min(image.width, x + w + margin), min(image.height, y + h + margin)
                 crop = rgb[y0:y1, x0:x1]
                 glyphs = ((labels[y0:y1, x0:x1] == index) & (mask[y0:y1, x0:x1] > 0)).astype(np.uint8)
-                ratio = min(1., 768/max(crop.shape[:2]))
-                target = (max(8, round(crop.shape[1]*ratio)), max(8, round(crop.shape[0]*ratio)))
+                ratio = min(1., 768 / max(crop.shape[:2]))
+                target = (max(8, round(crop.shape[1] * ratio)), max(8, round(crop.shape[0] * ratio)))
                 pixels = cv2.resize(crop, target)
-                selected = cv2.resize((mask[y0:y1,x0:x1]>0).astype(np.uint8), target, interpolation=cv2.INTER_NEAREST)
+                selected = cv2.resize(
+                    (mask[y0:y1, x0:x1] > 0).astype(np.uint8),
+                    target,
+                    interpolation=cv2.INTER_NEAREST,
+                )
                 ph, pw = (-pixels.shape[0]) % 8, (-pixels.shape[1]) % 8
-                pixels = np.pad(pixels, ((0,ph),(0,pw),(0,0)), mode='reflect')
-                selected = np.pad(selected, ((0,ph),(0,pw)), mode='constant')
-                a = self.torch.from_numpy(pixels.transpose(2,0,1).copy()).float().unsqueeze(0)/255
-                b = self.torch.from_numpy(selected.copy()).float()[None,None]
-                prediction = self.model(a,b)[0].permute(1,2,0).numpy()[:target[1],:target[0]]
-                prediction = cv2.resize(np.clip(prediction*255,0,255).astype(np.uint8),(crop.shape[1],crop.shape[0]))
-                rgba = np.dstack([prediction, glyphs*255])
-                rgba[glyphs==0,:3]=0  # Do not retain hidden background pixels.
+                pixels = np.pad(pixels, ((0, ph), (0, pw), (0, 0)), mode='reflect')
+                selected = np.pad(selected, ((0, ph), (0, pw)), mode='constant')
+                a = self.torch.from_numpy(pixels.transpose(2, 0, 1).copy()).float().unsqueeze(0) / 255
+                b = self.torch.from_numpy(selected.copy()).float()[None, None]
+                prediction = self.model(a, b)[0].permute(1, 2, 0).numpy()[:target[1], :target[0]]
+                prediction = cv2.resize(
+                    np.clip(prediction * 255, 0, 255).astype(np.uint8),
+                    (crop.shape[1], crop.shape[0]),
+                )
+                rgba = np.dstack([prediction, glyphs * 255])
+                rgba[glyphs == 0, :3] = 0  # Do not retain hidden background pixels.
                 # Trim transparent context so cache/result size follows the mask.
                 py, px = np.nonzero(glyphs)
-                bx, by, br, bb = int(px.min()), int(py.min()), int(px.max()+1), int(py.max()+1)
-                rgba = rgba[by:bb,bx:br]
-                buffer = io.BytesIO(); Image.fromarray(rgba).save(buffer, format='PNG')
-                patches.append({'box':[(x0+bx)/image.width*1000,(y0+by)/image.height*1000,(br-bx)/image.width*1000,(bb-by)/image.height*1000],
-                                'image':'data:image/png;base64,'+base64.b64encode(buffer.getvalue()).decode('ascii')})
-        return {'method':self.revision,'patches':patches,'maskedPixels':int((mask>0).sum()),'imagePixels':image.width*image.height}
+                bx, by, br, bb = int(px.min()), int(py.min()), int(px.max() + 1), int(py.max() + 1)
+                rgba = rgba[by:bb, bx:br]
+                buffer = io.BytesIO()
+                Image.fromarray(rgba).save(buffer, format='PNG')
+                patches.append({
+                    'box': [
+                        (x0 + bx) / image.width * 1000,
+                        (y0 + by) / image.height * 1000,
+                        (br - bx) / image.width * 1000,
+                        (bb - by) / image.height * 1000,
+                    ],
+                    'image': 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii'),
+                })
+        return {
+            'method': self.revision,
+            'patches': patches,
+            'maskedPixels': int((mask > 0).sum()),
+            'imagePixels': image.width * image.height,
+        }

@@ -145,7 +145,7 @@ class QaIdentityTests(unittest.TestCase):
             block = code[start:start + 400]
             self.assertIn('Window', block, f'{action} acts only on the window Window returns')
         start = code[code.index("'start' {"):code.index("'pick' {")]
-        self.assertRegex(start, r'if \(-not \(Window\)\)\s*\{\s*throw', 'start throws when its own window did not appear')
+        self.assertRegex(start, r'if \(-not \(Window\)\)\s*\{[\s\S]*?\bthrow\b', 'start throws when its own window did not appear')
         wait = code[code.index("'wait' {"):code.index("'shot' {")]
         loop = wait[wait.index('for ('):]
         self.assertIn('Shown', loop, 'wait checks the window on every poll')

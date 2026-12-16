@@ -57,7 +57,7 @@ def main():
         request=urllib.request.Request(url,method=method,data=payload,headers=headers)
         with opener.open(request,timeout=180) as response:
             result=response.read();return json.loads(result) if result else None
-    assert api('/user')['login']==owner;api(route)
+    assert api('/user')['login']==owner;repository=api(route)
     tag=api(route+'/git/ref/tags/'+urllib.parse.quote(args.tag,safe=''))
     ref=tag['object'];tag_commit=api(route+'/git/tags/'+ref['sha'])['object']['sha'] if ref['type']=='tag' else ref['sha'];assert tag_commit==commit
     try:release=api(route+'/releases/tags/'+urllib.parse.quote(args.tag,safe=''))
@@ -88,7 +88,7 @@ def main():
         if final.get(name,{}).get('digest')!='sha256:'+digest:raise RuntimeError(f'{name} on the draft is not the verified file.')
     if args.publish:release=api(route+f'/releases/{release["id"]}','PATCH',{'draft':False,'prerelease':True,'make_latest':'false'})
     assert release['prerelease'] is True and release['draft'] is (not args.publish)
-    print(json.dumps({'release':release['html_url'],'private':True,'prerelease':True,'published':not release['draft'],'commit':commit}),flush=True)
+    print(json.dumps({'release':release['html_url'],'private':repository['private'],'prerelease':True,'published':not release['draft'],'commit':commit}),flush=True)
     private.cleanup()
 
 if __name__=='__main__':main()

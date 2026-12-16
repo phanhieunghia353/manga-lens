@@ -126,16 +126,26 @@ class CTDAdapter:
         self.lock = threading.Lock()
 
     def health(self):
-        return {'service': 'manga-lens-ctd', 'contractVersion': '1', 'ready': True, 'experimental': True,
-                'backend': 'opencv-dnn-cpu', 'execution': {'backend': 'opencv-dnn', 'device': 'cpu'}, 'languages': ['ja'], 'layoutRevision': LAYOUT_REVISION,
-                'revision': self.manifest['revision'], 'modelSha256': self.manifest['modelSha256']}
+        return {
+            'service': 'manga-lens-ctd',
+            'contractVersion': '1',
+            'ready': True,
+            'experimental': True,
+            'backend': 'opencv-dnn-cpu',
+            'execution': {'backend': 'opencv-dnn', 'device': 'cpu'},
+            'languages': ['ja'],
+            'layoutRevision': LAYOUT_REVISION,
+            'revision': self.manifest['revision'],
+            'modelSha256': self.manifest['modelSha256'],
+        }
 
     def detect(self, image, include_mask=False):
         cv, np = self.cv, self.np
-        rgb = np.asarray(image.convert('RGB')); height, width = rgb.shape[:2]
-        prepared, _, (dw, dh) = self.letterbox(rgb, new_shape=(1024,1024), auto=False, stride=64)
+        rgb = np.asarray(image.convert('RGB'))
+        height, width = rgb.shape[:2]
+        prepared, _, (dw, dh) = self.letterbox(rgb, new_shape=(1024, 1024), auto=False, stride=64)
         with self.lock:
-            self.net.setInput(cv.dnn.blobFromImage(prepared, 1/255., (1024,1024)))
+            self.net.setInput(cv.dnn.blobFromImage(prepared, 1 / 255., (1024, 1024)))
             outputs = dict(zip(self.names, self.net.forward(self.names)))
             raw, mask, maps = outputs['blk'], outputs['seg'], outputs['det']
             if mask.shape[1] == 2:
@@ -145,21 +155,27 @@ class CTDAdapter:
             pred = raw[0]
             if not np.isfinite(pred).all():
                 raise ValueError('CTD returned non-finite text blocks.')
-            classes = pred[:,5:].argmax(1)
-            scores = pred[:,4] * pred[:,5:].max(1)
-            xywh = pred[:,:4].copy(); xywh[:,:2] -= xywh[:,2:]/2
+            classes = pred[:, 5:].argmax(1)
+            scores = pred[:, 4] * pred[:, 5:].max(1)
+            xywh = pred[:, :4].copy()
+            xywh[:, :2] -= xywh[:, 2:] / 2
             selected = []
-            for cls in range(pred.shape[1]-5):
+            for cls in range(pred.shape[1] - 5):
                 eligible = np.flatnonzero((scores > .4) & (classes == cls))
                 if len(eligible):
-                    kept = np.asarray(cv.dnn.NMSBoxes(xywh[eligible].tolist(), scores[eligible].tolist(), .4, .35)).reshape(-1)
+                    kept = np.asarray(
+                        cv.dnn.NMSBoxes(xywh[eligible].tolist(), scores[eligible].tolist(), .4, .35)
+                    ).reshape(-1)
                     selected.extend(eligible[kept].tolist())
             selected = np.asarray(selected, dtype=int)
-            boxes = xywh[selected].copy(); boxes[:,2:] += boxes[:,:2]
-            boxes[:,[0,2]] *= width/(1024-dw); boxes[:,[1,3]] *= height/(1024-dh)
-            boxes[:,[0,2]] = np.clip(boxes[:,[0,2]],0,width); boxes[:,[1,3]] = np.clip(boxes[:,[1,3]],0,height)
-            mask = (mask.squeeze()*255).astype(np.uint8)
-            mask = cv.resize(mask[:1024-dh,:1024-dw], (width,height))
+            boxes = xywh[selected].copy()
+            boxes[:, 2:] += boxes[:, :2]
+            boxes[:, [0, 2]] *= width / (1024 - dw)
+            boxes[:, [1, 3]] *= height / (1024 - dh)
+            boxes[:, [0, 2]] = np.clip(boxes[:, [0, 2]], 0, width)
+            boxes[:, [1, 3]] = np.clip(boxes[:, [1, 3]], 0, height)
+            mask = (mask.squeeze() * 255).astype(np.uint8)
+            mask = cv.resize(mask[:1024 - dh, :1024 - dw], (width, height))
             polygons, confidence = self.extract_lines(1024, maps)
             # Every line, kept or not by its confidence, is checked first: filtering must not
             # hide a malformed answer.
@@ -168,22 +184,46 @@ class CTDAdapter:
                     or not (np.isfinite(lines).all() and np.isfinite(line_scores).all())):
                 raise ValueError('CTD line must be a finite quadrilateral.')
             polygons = lines[line_scores > .6]
-            polygons[:,:,0] *= width/(1024-dw); polygons[:,:,1] *= height/(1024-dh)
+            polygons[:, :, 0] *= width / (1024 - dw)
+            polygons[:, :, 1] *= height / (1024 - dh)
             # Grouping measures each line (a line of no width divides by zero there), so a
             # line with no usable shape is dropped before it: measured on the page before
             # the cast to whole pixels (which can turn under 1 px² into 1 px²), then again
             # after it, and once more after grouping below.
-            usable = lambda rows: rows[[usable_line(p, width, height) is not None for p in rows.tolist()]].reshape(-1, 4, 2)
+            usable = lambda rows: rows[
+                [usable_line(p, width, height) is not None for p in rows.tolist()]
+            ].reshape(-1, 4, 2)
             polygons = usable(usable(polygons).astype(np.int32))
-            blocks = self.group_output((boxes.astype(np.int32),classes[selected],scores[selected]), polygons,width,height,mask)
+            blocks = self.group_output(
+                (boxes.astype(np.int32), classes[selected], scores[selected]),
+                polygons, width, height, mask,
+            )
             # A line with no usable shape is dropped before its ink is read: it must not
             # give its ink to the lines beside it.
-            styled = style_blocks([{'xyxy': list(map(int,b.xyxy)), 'vertical': bool(b.vertical),
-                                    'lines': [line for line in b.lines_array().tolist() if usable_line(line, width, height) is not None]}
-                                   for b in blocks], rgb, mask)
-            result = build_layout(styled,width,height)
-        result['segmentation'] = {'available': True, 'width': width, 'height': height,
-                                  'foregroundPixels': int((mask >= 128).sum()), 'sha256': hashlib.sha256(mask.tobytes()).hexdigest()}
+            styled = style_blocks(
+                [
+                    {
+                        'xyxy': list(map(int, b.xyxy)),
+                        'vertical': bool(b.vertical),
+                        'lines': [
+                            line
+                            for line in b.lines_array().tolist()
+                            if usable_line(line, width, height) is not None
+                        ],
+                    }
+                    for b in blocks
+                ],
+                rgb,
+                mask,
+            )
+            result = build_layout(styled, width, height)
+        result['segmentation'] = {
+            'available': True,
+            'width': width,
+            'height': height,
+            'foregroundPixels': int((mask >= 128).sum()),
+            'sha256': hashlib.sha256(mask.tobytes()).hexdigest(),
+        }
         if include_mask:
             ok, encoded = cv.imencode('.png', mask)
             if not ok:
@@ -193,5 +233,10 @@ class CTDAdapter:
                 result['segmentation']['maskTooLarge'] = True
             else:
                 result['segmentation']['pngBase64'] = base64.b64encode(png_bytes).decode('ascii')
-        result['detector'] = {'id': 'ctd-onnx', 'revision': self.manifest['revision'], 'layoutRevision': LAYOUT_REVISION, 'experimental': True}
+        result['detector'] = {
+            'id': 'ctd-onnx',
+            'revision': self.manifest['revision'],
+            'layoutRevision': LAYOUT_REVISION,
+            'experimental': True,
+        }
         return result

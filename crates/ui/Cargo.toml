@@ -1,6 +1,6 @@
 [package]
 name = "manga-lens-ui"
-version = "0.25.27"
+version = "0.25.28"
 description = "Manga Lens desktop UI: Rust code generated from ui/*.slint"
 edition.workspace = true
 rust-version.workspace = true

@@ -23,9 +23,9 @@ fn client() -> WorkerClient {
     WorkerClient::new(Secret::new(), Secret::new()).unwrap()
 }
 
-fn free_port() -> u16 {
-    TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap().local_addr().unwrap().port()
-}
+#[path = "support/ports.rs"]
+mod ports;
+use ports::{free_port, held_port};
 
 async fn open(port: u16) -> bool {
     manga_lens_core::workers::port_open(port).await
@@ -249,7 +249,7 @@ async fn stopping_and_dropping_end_the_whole_process_tree() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_port_held_by_another_program_is_never_taken_over() {
-    let squatter = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap();
+    let squatter = held_port();
     let fakes = Arc::new(Fakes::new());
     let client = client();
     let spec = Spec { port: squatter.local_addr().unwrap().port(), ..fakes.spec(WorkerId::Ocr, &fakes.settings(Detector::Ctd), &client) };
@@ -294,7 +294,7 @@ async fn a_port_served_by_another_process_is_refused_even_without_a_proof_check(
 #[cfg(windows)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn health_sends_nothing_to_a_port_it_cannot_vouch_for() {
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap();
+    let listener = held_port();
     listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port();
     let client = client();

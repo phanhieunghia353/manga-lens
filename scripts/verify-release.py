@@ -16,6 +16,7 @@ if not __debug__:
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import struct
 import unicodedata
@@ -23,6 +24,13 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 PREFIX = 'Manga-Lens-Local/'
+# The device names the source export refuses, so both checks agree.
+_source_spec = importlib.util.spec_from_file_location('release_source', Path(__file__).with_name('release-source.py'))
+_source = importlib.util.module_from_spec(_source_spec)
+_source_spec.loader.exec_module(_source)
+RESERVED = _source.RESERVED
+# Characters Windows refuses in a file name.
+FORBIDDEN = frozenset('<>:"|?*') | frozenset(map(chr, range(32)))
 REQUIRED = ['MangaLens.exe', 'Uninstall.exe', 'START-HERE.html', 'FILES-SHA256SUMS.txt', 'portable-manifest.json',
             'runtimes/python/python.exe', 'runtimes/python/LICENSE.txt',
             'app/payload.json', 'app/THIRD_PARTY.md', 'app/THIRD_PARTY-RUST.md', 'app/CHANGELOG.md',
@@ -115,17 +123,32 @@ def raw_names(archive):
 
 def check_member_names(names, what):
     """Every member of a shipped ZIP is a plain relative file path
-    (write-zip.py writes files only), and no two are the same name on Windows.
-    Refuses directory entries, backslashes, empty, '.' or '..' components, and
-    names equal after NFC normalisation and Unicode case folding."""
+    (write-zip.py writes files only) that Windows writes as stored, and no two
+    are the same name on Windows. Refuses directory entries, backslashes,
+    empty, '.' or '..' components, a device name in any component (also before
+    an extension or spaces: 'NUL .txt'), a component ending in a dot or a space
+    (Windows drops it, so 'a.js.' would land on 'a.js'), characters Windows
+    refuses, names equal after NFC normalisation and Unicode case folding, and
+    a file that is also a folder of another member."""
     seen = {}
+    folders = set()
     for name in names:
-        if '\\' in name or any(part in ('', '.', '..') for part in name.split('/')):
+        parts = name.split('/')
+        if '\\' in name or any(part in ('', '.', '..') for part in parts):
             raise ValueError(f'{what}: bad member name {name!r}')
+        for part in parts:
+            if (part.split('.', 1)[0].rstrip(' ').upper() in RESERVED or part.endswith(('.', ' '))
+                    or not FORBIDDEN.isdisjoint(part)):
+                raise ValueError(f'{what}: {name!r} is not a name Windows writes as stored')
         key = unicodedata.normalize('NFC', name).casefold()
         if key in seen:
             raise ValueError(f'{what}: {name!r} and {seen[key]!r} are one name on Windows')
         seen[key] = name
+        folded = key.split('/')
+        folders.update('/'.join(folded[:end]) for end in range(1, len(folded)))
+    both = sorted(folders.intersection(seen))
+    if both:
+        raise ValueError(f'{what}: {seen[both[0]]!r} is a file and also a folder of another member')
 
 
 def check_extension_copy(portable, extension, browser):

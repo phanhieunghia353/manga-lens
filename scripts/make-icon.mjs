@@ -1,7 +1,7 @@
 // Packs square PNG images into one Windows .ico, smallest first:
 //   node scripts/make-icon.mjs <target.ico> <png> [<png> ...]
 // Windows picks the entry closest to the size it needs, so each size stays sharp.
-import { readFile, writeFile, rename, rm } from 'node:fs/promises';
+import { open, readFile, rename, rm } from 'node:fs/promises';
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -35,11 +35,20 @@ images.forEach(({ png, size }, index) => {
   offset += png.length;
 });
 
-// Write beside the target and rename, so a failed write never leaves a partial icon.
+// Write beside the target and rename, so a failed write never leaves a partial
+// icon. The temporary file is created new ('wx'): one already there is not
+// this run's, so the run stops and leaves it as it is.
 const temporary = `${target}.partial`;
+const file = await open(temporary, 'wx');
+let renamed = false;
 try {
-  await writeFile(temporary, Buffer.concat([header, ...images.map(image => image.png)]));
+  try {
+    await file.writeFile(Buffer.concat([header, ...images.map(image => image.png)]));
+  } finally {
+    await file.close();
+  }
   await rename(temporary, target);
+  renamed = true;
 } finally {
-  await rm(temporary, { force: true });
+  if (!renamed) await rm(temporary, { force: true });
 }

@@ -3,7 +3,21 @@
 if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js', 'common.js');
 (() => {
   'use strict';
-  const { api, LANGUAGES, READABLE, FONTS, DEFAULTS, t, setLanguage, settings, loadSettings, isPrivateHost, isRasterImage, readLimited, validateTranslator } = MangaLens;
+  const {
+    api,
+    LANGUAGES,
+    READABLE,
+    FONTS,
+    DEFAULTS,
+    t,
+    setLanguage,
+    settings,
+    loadSettings,
+    isPrivateHost,
+    isRasterImage,
+    readLimited,
+    validateTranslator
+  } = MangaLens;
   const CLIENT = 'extension-v5';
   /** The language this extension reads its texts in, sent with every request
       to the app (`X-Manga-Language`): the app answers its texts in it. Read
@@ -36,7 +50,13 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   const hex16 = value => typeof value === 'string' && /^[a-f0-9]{16}$/.test(value);
   const sha256 = async data => toHex(await crypto.subtle.digest('SHA-256', typeof data === 'string' ? encoder.encode(data) : data));
   async function sign(key, message) {
-    const material = await crypto.subtle.importKey('raw', encoder.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const material = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(key),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
     return toHex(await crypto.subtle.sign('HMAC', material, encoder.encode(message)));
   }
   /** Compares two proofs without stopping at the first difference. */
@@ -47,20 +67,34 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     return diff === 0;
   }
   const idOf = client => sign(client, 'manga-lens v4 id');
-  const helloProof = async (client, nonce, session, port) => sign(await sign(client, 'manga-lens v4 app'), `hello\n${nonce}\n${session}\n${port}`);
-  const requestTag = async (client, method, path, session) => sign(await sign(client, 'manga-lens v4 request'), `${method}\n${path}\n${session}`);
+  const helloProof = async (client, nonce, session, port) =>
+    sign(await sign(client, 'manga-lens v4 app'), `hello\n${nonce}\n${session}\n${port}`);
+  const requestTag = async (client, method, path, session) =>
+    sign(await sign(client, 'manga-lens v4 request'), `${method}\n${path}\n${session}`);
   // ---- Protocol v5: AES-256-GCM, one key per direction and app session ----
   // Packet: 12-byte random nonce, then ciphertext and its 16-byte tag. The
   // associated data binds a request to its method, path and session, and an
   // answer to the request's tag and its HTTP status.
   const fromHex = hex => new Uint8Array(hex.match(/../g).map(byte => parseInt(byte, 16)));
   const sealKey = async (client, label, session) =>
-    crypto.subtle.importKey('raw', fromHex(await sign(client, `${label}\n${session}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    crypto.subtle.importKey(
+      'raw',
+      fromHex(await sign(client, `${label}\n${session}`)),
+      'AES-GCM',
+      false,
+      ['encrypt', 'decrypt']
+    );
   const requestKey = (client, session) => sealKey(client, 'manga-lens v5 seal request', session);
   const replyKey = (client, session) => sealKey(client, 'manga-lens v5 seal reply', session);
   /** `nonce` is given only by the shared test vectors: it must never repeat. */
   async function sealPacket(key, aad, plain, nonce = crypto.getRandomValues(new Uint8Array(12))) {
-    const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: encoder.encode(aad) }, key, plain));
+    const body = new Uint8Array(
+      await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: nonce, additionalData: encoder.encode(aad) },
+        key,
+        plain
+      )
+    );
     const packet = new Uint8Array(12 + body.length);
     packet.set(nonce);
     packet.set(body, 12);
@@ -70,10 +104,17 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   async function openPacket(key, aad, packet) {
     const bytes = new Uint8Array(packet);
     if (bytes.length < 28) throw new Error('short packet');
-    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12), additionalData: encoder.encode(aad) }, key, bytes.subarray(12)));
+    return new Uint8Array(
+      await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: bytes.subarray(0, 12), additionalData: encoder.encode(aad) },
+        key,
+        bytes.subarray(12)
+      )
+    );
   }
   const pairKey = (client, code) => sign(client, `manga-lens v4 pair\n${code}`);
-  const pairClientProof = async (client, code, nonce, session) => sign(await pairKey(client, code), `client\n${nonce}\n${session}`);
+  const pairClientProof = async (client, code, nonce, session) =>
+    sign(await pairKey(client, code), `client\n${nonce}\n${session}`);
   const pairAppProof = async (client, code, nonce, session) => sign(await pairKey(client, code), `app\n${nonce}\n${session}`);
 
   /** The paired secret's client key and name, or null before the first pairing. */
@@ -85,7 +126,11 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   }
 
   class AppError extends Error {
-    constructor(message, code, status = null) { super(message); this.code = code; this.status = status; }
+    constructor(message, code, status = null) {
+      super(message);
+      this.code = code;
+      this.status = status;
+    }
   }
   const noApp = () => new AppError(t('appNotFoundOpenManga'), 'no-app');
   // The app is not there to take a language change; the change waits for it.
@@ -100,7 +145,11 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     const tag = await requestTag(app.me.client, method, route, app.sessionId);
     const language = await languageHeader();
     const packet = body === undefined ? undefined
-      : await sealPacket(await requestKey(app.me.client, app.sessionId), `${method}\n${route}\n${app.sessionId}`, encoder.encode(JSON.stringify(body)));
+      : await sealPacket(
+        await requestKey(app.me.client, app.sessionId),
+        `${method}\n${route}\n${app.sessionId}`,
+        encoder.encode(JSON.stringify(body))
+      );
     if (beforeSend) {
       const finalCheck = await beforeSend();
       if (typeof finalCheck === 'function') finalCheck();
@@ -109,7 +158,13 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     try {
       response = await fetch(app.base + route, {
         method,
-        headers: { 'X-Manga-Client': CLIENT, ...language, 'X-Manga-Id': app.me.id, 'X-Manga-Auth': tag, ...(packet ? { 'Content-Type': 'application/octet-stream' } : {}) },
+        headers: {
+          'X-Manga-Client': CLIENT,
+          ...language,
+          'X-Manga-Id': app.me.id,
+          'X-Manga-Auth': tag,
+          ...(packet ? { 'Content-Type': 'application/octet-stream' } : {})
+        },
         body: packet,
         signal: AbortSignal.timeout(route === '/v5/jobs' ? 60000 : 10000),
         cache: 'no-store', credentials: 'omit', redirect: 'error'
@@ -118,10 +173,23 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     } catch { throw noApp(); }
     // Does not open: the app restarted (a new session) or something else answers here.
     let plain;
-    try { plain = await openPacket(await replyKey(app.me.client, app.sessionId), `reply\n${tag}\n${response.status}`, bytes); } catch { throw unverified(); }
+    try {
+      plain = await openPacket(
+        await replyKey(app.me.client, app.sessionId),
+        `reply\n${tag}\n${response.status}`,
+        bytes
+      );
+    } catch {
+      throw unverified();
+    }
     let data = null;
     try { data = JSON.parse(new TextDecoder().decode(plain)); } catch { /* checked below */ }
-    if (!response.ok) throw new AppError(data?.error || t('appAnsweredHttpError', { status: response.status }), data?.code || 'http', response.status);
+    if (!response.ok)
+      throw new AppError(
+        data?.error || t('appAnsweredHttpError', { status: response.status }),
+        data?.code || 'http',
+        response.status
+      );
     if (!data) throw new AppError(t('appReturnedInvalidData'), 'invalid');
     return data;
   }
@@ -131,16 +199,33 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     const language = await languageHeader();
     let response;
     try {
-      response = await fetch(base + route, { method, headers: { 'X-Manga-Client': CLIENT, ...language, ...headers }, signal: AbortSignal.timeout(10000), cache: 'no-store', credentials: 'omit', redirect: 'error' });
+      response = await fetch(base + route, {
+        method,
+        headers: { 'X-Manga-Client': CLIENT, ...language, ...headers },
+        signal: AbortSignal.timeout(10000),
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error'
+      });
     } catch { throw noApp(); }
     const data = await response.json().catch(() => null);
-    if (!response.ok) throw new AppError(data?.error || t('appAnsweredHttpError', { status: response.status }), data?.code || 'http', response.status);
+    if (!response.ok)
+      throw new AppError(
+        data?.error || t('appAnsweredHttpError', { status: response.status }),
+        data?.code || 'http',
+        response.status
+      );
     if (!data) throw new AppError(t('appReturnedInvalidData'), 'invalid');
     return data;
   }
 
   const hex32 = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
-  const isHealth = h => h?.service === 'manga-lens' && h.apiVersion === 5 && hex32(h.installationId) && hex32(h.sessionId) && typeof h.ready === 'boolean';
+  const isHealth = h =>
+    h?.service === 'manga-lens'
+    && h.apiVersion === 5
+    && hex32(h.installationId)
+    && hex32(h.sessionId)
+    && typeof h.ready === 'boolean';
   const PAIR_ERRORS = Object.freeze(['client-version']);
 
   /** One port, with a fresh nonce and no secret: an app that proves it knows
@@ -150,13 +235,27 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     try {
       const language = await languageHeader();
       const response = await fetch(base + '/v5/hello', {
-        headers: { 'X-Manga-Client': CLIENT, ...language, 'X-Manga-Nonce': nonce, ...(me ? { 'X-Manga-Id': me.id } : {}) },
+        headers: {
+          'X-Manga-Client': CLIENT,
+          ...language,
+          'X-Manga-Nonce': nonce,
+          ...(me ? { 'X-Manga-Id': me.id } : {})
+        },
         signal: AbortSignal.timeout(1500), cache: 'no-store', credentials: 'omit', redirect: 'error'
       });
       const data = await response.json().catch(() => null);
-      if (response.ok && data?.service === 'manga-lens' && data.apiVersion === 5 && typeof data.sessionId === 'string' && data.sessionId.length <= 64 && data.port === port) {
+      if (
+        response.ok
+        && data?.service === 'manga-lens'
+        && data.apiVersion === 5
+        && typeof data.sessionId === 'string'
+        && data.sessionId.length <= 64
+        && data.port === port
+      ) {
         // The port is in the proof: an app on another port cannot answer for this one.
-        const verified = Boolean(me) && data.paired === true && same(data.proof, await helloProof(me.client, nonce, data.sessionId, port));
+        const verified = Boolean(me)
+          && data.paired === true
+          && same(data.proof, await helloProof(me.client, nonce, data.sessionId, port));
         return { base, port, sessionId: data.sessionId, verified };
       }
       if (response.status === 403 && PAIR_ERRORS.includes(data?.code)) return { base, port, code: data.code };
@@ -217,10 +316,20 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   // The app owns the preferences (crates/core/src/preferences.rs). The
   // extension keeps the last copy, so pages draw in the right language and
   // colors while the app is closed.
-  const fromApp = shared => ({ sourceLanguage: shared.source, targetLanguage: shared.target, interface: shared.interface, theme: shared.theme, languagesPending: false, interfacePending: false });
+  const fromApp = shared => ({
+    sourceLanguage: shared.source,
+    targetLanguage: shared.target,
+    interface: shared.interface,
+    theme: shared.theme,
+    languagesPending: false,
+    interfacePending: false
+  });
   const isShared = value => Boolean(value && typeof value === 'object'
-    && READABLE.includes(value.source) && Object.hasOwn(LANGUAGES, value.target) && value.target !== value.source
-    && ['vi', 'en'].includes(value.interface) && ['auto', 'light', 'dark'].includes(value.theme)
+    && READABLE.includes(value.source)
+    && Object.hasOwn(LANGUAGES, value.target)
+    && value.target !== value.source
+    && ['vi', 'en'].includes(value.interface)
+    && ['auto', 'light', 'dark'].includes(value.theme)
     && Number.isSafeInteger(value.revision) && value.revision >= 0);
 
   // Watermark of the latest adopted app preferences in this worker's lifetime:
@@ -441,7 +550,11 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       sent; it stays pending when the app cannot take it now. */
   async function setLanguages(message) {
     const { sourceLanguage, targetLanguage } = message;
-    if (!READABLE.includes(sourceLanguage) || !Object.hasOwn(LANGUAGES, targetLanguage) || targetLanguage === sourceLanguage) {
+    if (
+      !READABLE.includes(sourceLanguage)
+      || !Object.hasOwn(LANGUAGES, targetLanguage)
+      || targetLanguage === sourceLanguage
+    ) {
       throw new AppError(t('invalidAction'), 'action');
     }
     const at = validateIntentAt(message.at);
@@ -546,7 +659,13 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   }
   async function candidate(fresh, session, base) {
     const { pairing } = await api.storage.local.get(PAIRING);
-    if (!fresh && hex64(pairing?.secret) && pairing.session === session && pairing.base === base && pairing.confirming === false) return pairing.secret;
+    if (
+      !fresh
+      && hex64(pairing?.secret)
+      && pairing.session === session
+      && pairing.base === base
+      && pairing.confirming === false
+    ) return pairing.secret;
     const secret = randomHex();
     await api.storage.local.set({ [PAIRING]: { secret, session, base, confirming: false } });
     return secret;
@@ -555,7 +674,8 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   // Pairing answers in this page's language: a browser not paired yet has not
   // taken the app's language, and the app writes its own messages in it.
   const { PAIR_TEXT } = MangaLens;
-  const pairError = error => Object.hasOwn(PAIR_TEXT, error.code) ? new AppError(t(PAIR_TEXT[error.code]), error.code) : error;
+  const pairError = error =>
+    Object.hasOwn(PAIR_TEXT, error.code) ? new AppError(t(PAIR_TEXT[error.code]), error.code) : error;
 
   // Pairing steps run one after another, from every page of this browser (the
   // popup and the welcome page share this worker). Each step looks for the app
@@ -592,7 +712,8 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
 
   async function askApp(app, fresh) {
     const key = await sha256(await candidate(fresh, app.sessionId, app.base));
-    return open(app.base, '/v5/pair/start', 'POST', { 'X-Manga-Key': key }).catch(error => { throw pairError(error); });
+    return open(app.base, '/v5/pair/start', 'POST', { 'X-Manga-Key': key })
+      .catch(error => { throw pairError(error); });
   }
 
   // The code the app shows: 12 letters with no 0, 1, I or O (pairing.rs
@@ -611,12 +732,20 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     if (app.code !== 'not-paired') return { status: 'paired' };
     const { pairing } = await api.storage.local.get(PAIRING);
     const request = message?.request;
-    if (!hex16(request) || !hex64(pairing?.secret) || pairing.confirming !== false || pairing.session !== app.sessionId || pairing.base !== app.base) {
+    if (
+      !hex16(request)
+      || !hex64(pairing?.secret)
+      || pairing.confirming !== false
+      || pairing.session !== app.sessionId
+      || pairing.base !== app.base
+    ) {
       throw new AppError(t(PAIR_TEXT['pair-stale']), 'pair-stale');
     }
     // Persist confirming: true before sending so an unknown outcome never lets
     // any tab offer a key the app may have paired.
-    await api.storage.local.set({ [PAIRING]: { secret: pairing.secret, session: pairing.session, base: pairing.base, confirming: true } });
+    await api.storage.local.set({
+      [PAIRING]: { secret: pairing.secret, session: pairing.session, base: pairing.base, confirming: true }
+    });
     const key = await sha256(pairing.secret), nonce = randomHex();
     let answer;
     try {
@@ -629,7 +758,9 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     } catch (error) {
       if (error.code === 'pair-old-code' && error.status === 409) {
         // The app checked no code and paired nothing; keep the candidate.
-        await api.storage.local.set({ [PAIRING]: { secret: pairing.secret, session: pairing.session, base: pairing.base, confirming: false } });
+        await api.storage.local.set({
+          [PAIRING]: { secret: pairing.secret, session: pairing.session, base: pairing.base, confirming: false }
+        });
       } else if (['pair-code', 'pair-stale'].includes(error.code)) {
         // A wrong or stale code ends this request; the next one starts afresh.
         await api.storage.local.remove(PAIRING);
@@ -659,7 +790,10 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   ]);
   const guarded = (async () => {
     try {
-      await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: GUARD.map(rule => rule.id), addRules: GUARD });
+      await api.declarativeNetRequest.updateSessionRules({
+        removeRuleIds: GUARD.map(rule => rule.id),
+        addRules: GUARD
+      });
       return true;
     } catch { return false; }
   })();
@@ -673,7 +807,10 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     if (!(await guarded)) throw new AppError(t('extensionCouldNotTurnIts'), 'image-guard');
     const allowed = address => !isPrivateHost(new URL(address).hostname);
     if (!allowed(target.href)) throw new AppError(t('pagePointsImageLocalNetwork'), 'image');
-    const response = await fetch(target.href, { credentials: 'include', signal: AbortSignal.timeout(20000), cache: 'default' });
+    const response = await fetch(
+      target.href,
+      { credentials: 'include', signal: AbortSignal.timeout(20000), cache: 'default' }
+    );
     // fetch follows only http(s) redirects; the final address is checked as well.
     if (!['http:', 'https:'].includes(new URL(response.url).protocol) || !allowed(response.url)) {
       await response.body?.cancel();
@@ -681,12 +818,18 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     }
     if (!response.ok) throw new AppError(t('couldNotLoadImageHttp', { status: response.status }), 'image');
     const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    if (!isRasterImage(mime)) { await response.body?.cancel(); throw new AppError(t('addressDoesNotReturnImage'), 'image'); }
+    if (!isRasterImage(mime)) {
+      await response.body?.cancel();
+      throw new AppError(t('addressDoesNotReturnImage'), 'image');
+    }
     const chunks = await readLimited(response, () => new AppError(t('imageLargerThan20Mb'), 'image'));
     const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
     const bytes = new Uint8Array(size);
     let offset = 0;
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
     let binary = '';
     for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
     return { image: `data:${mime};base64,${btoa(binary)}` };
@@ -715,7 +858,8 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   const stopRequestKey = tabId => `${STOP_REQUEST_PREFIX}${tabId}`;
   // A request not yet turned into a pending stop mark (see advanceStopGen).
   const isOpenStopRequest = record => Boolean(record) && !validStopGen(record.consumedGen);
-  const cancelKey = (tabId, frameId, page, submission) => `${CANCEL_PREFIX}${tabId}:${frameId}:${page}:${submission}`;
+  const cancelKey = (tabId, frameId, page, submission) =>
+    `${CANCEL_PREFIX}${tabId}:${frameId}:${page}:${submission}`;
   const cancelJobKey = id => `${CANCEL_JOB_PREFIX}${id}`;
   const frameKey = (tabId, frameId) => `${FRAME_PREFIX}${tabId}:${frameId}`;
   // Synchronous in-memory mirrors for the final check immediately before fetch():
@@ -737,7 +881,8 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   const cancelledSubmissions = new Map();
   const leftTag = (tabId, frameId, page) => `${tabId}:${frameId}:${page}`;
   const submissionTag = (tabId, frameId, page, submission) => `${tabId}:${frameId}:${page}:${submission}`;
-  const stopBarrierTripped = (tabId, receipt) => closedTabs.has(tabId) || (receipt !== undefined && (stopReceipts.get(tabId) || 0) > receipt);
+  const stopBarrierTripped = (tabId, receipt) =>
+    closedTabs.has(tabId) || (receipt !== undefined && (stopReceipts.get(tabId) || 0) > receipt);
   function addPendingStop(tabId) {
     const token = Symbol('stop');
     let set = pendingStops.get(tabId);
@@ -807,7 +952,8 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   }
   function clearCancelledSubmissionsForPage(tabId, frameId, page) {
     for (const [key, entry] of cancelledSubmissions) {
-      if (entry.tabId === tabId && entry.frameId === frameId && entry.page === page) cancelledSubmissions.delete(key);
+      if (entry.tabId === tabId && entry.frameId === frameId && entry.page === page)
+        cancelledSubmissions.delete(key);
     }
   }
   function noteStopGenInMemory(tabId, gen) {
@@ -833,10 +979,14 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     error.stopGen = gen;
     return error;
   };
-  const markActive = (mark, now = Date.now()) => Boolean(mark && typeof mark.at === 'number' && Number.isFinite(mark.at) && now - mark.at < MARK_TTL);
+  const markActive = (mark, now = Date.now()) =>
+    Boolean(mark && typeof mark.at === 'number' && Number.isFinite(mark.at) && now - mark.at < MARK_TTL);
   const noPage = () => new AppError(t('pageCannotTranslatedOpenComic'), 'no-page');
   class FrameError extends Error {
-    constructor(code) { super(code); this.code = code; }
+    constructor(code) {
+      super(code);
+      this.code = code;
+    }
   }
 
   async function readAllOwners() {
@@ -850,7 +1000,12 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     const all = await readAllOwners();
     const expired = [];
     for (const [key, value] of Object.entries(all)) {
-      if (!key.startsWith(LEFT_PREFIX) && !key.startsWith(CLOSED_PREFIX) && !key.startsWith(CANCEL_PREFIX) && !key.startsWith(CANCEL_JOB_PREFIX)) continue;
+      if (
+        !key.startsWith(LEFT_PREFIX)
+        && !key.startsWith(CLOSED_PREFIX)
+        && !key.startsWith(CANCEL_PREFIX)
+        && !key.startsWith(CANCEL_JOB_PREFIX)
+      ) continue;
       if (!markActive(value, now)) expired.push(key);
     }
     if (expired.length) await Promise.allSettled(expired.map(key => owners.remove(key)));
@@ -904,7 +1059,8 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     onCommitted?.(next);
     try {
       const cKey = closedKey(tabId);
-      if (closedTabs.has(tabId) || markActive((await owners.get(cKey))[cKey])) await owners.remove(key).catch(() => {});
+      if (closedTabs.has(tabId) || markActive((await owners.get(cKey))[cKey]))
+        await owners.remove(key).catch(() => {});
     } catch { /* ignore cleanup error after committing gen */ }
     return next;
   }
@@ -1029,7 +1185,12 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       const jKey = cancelJobKey(id);
       if (markActive((await owners.get(jKey))[jKey])) return true;
     }
-    if (!validTabId(owner?.tabId) || !Number.isInteger(owner?.frameId) || !hex32(owner?.page) || !hex32(owner?.submission)) {
+    if (
+      !validTabId(owner?.tabId)
+      || !Number.isInteger(owner?.frameId)
+      || !hex32(owner?.page)
+      || !hex32(owner?.submission)
+    ) {
       return false;
     }
     const key = cancelKey(owner.tabId, owner.frameId, owner.page, owner.submission);
@@ -1045,7 +1206,10 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       }, stopRequestId).catch(() => null);
       const hadOwnedJobs = await countOwnedJobs(tabId).catch(() => 0);
       await broadcastStop(tabId, stopGen);
-      await cancelMatchingJobs(owner => owner?.tabId === tabId && (stopGen === null || !validStopGen(owner.stopGen) || owner.stopGen < stopGen)).catch(() => {});
+      await cancelMatchingJobs(
+        owner => owner?.tabId === tabId
+          && (stopGen === null || !validStopGen(owner.stopGen) || owner.stopGen < stopGen)
+      ).catch(() => {});
       if (stopGen !== null) {
         await clearPendingStop(tabId, stopGen).catch(() => {});
         await clearStopRequest(tabId, stopRequestId);
@@ -1185,7 +1349,10 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     let ask;
     try {
       ask = Promise.resolve(api.tabs.sendMessage(tabId, { type: 'PAGE', action: 'WHO' }, { frameId }))
-        .then(reply => (hex32(reply?.page) ? { status: 'reply', page: reply.page } : { status: 'error' }), () => ({ status: 'error' }));
+        .then(
+          reply => (hex32(reply?.page) ? { status: 'reply', page: reply.page } : { status: 'error' }),
+          () => ({ status: 'error' })
+        );
     } catch {
       return { status: 'error' };
     }
@@ -1222,7 +1389,12 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     const outcome = await frameTurnFor(tabId)(async () => {
       const [fRes, cRes, lRes] = await Promise.all([owners.get(fKey), owners.get(cKey), owners.get(lKey)]);
       const now = Date.now();
-      if (closedTabs.has(tabId) || leftPages.has(leftTag(tabId, frameId, page)) || markActive(cRes[cKey], now) || markActive(lRes[lKey], now)) {
+      if (
+        closedTabs.has(tabId)
+        || leftPages.has(leftTag(tabId, frameId, page))
+        || markActive(cRes[cKey], now)
+        || markActive(lRes[lKey], now)
+      ) {
         // Sender's page or tab already left: keep current registration untouched,
         // write no marks for other pages, skip WHO, and cancel only sender's jobs.
         return { cancelPage: page, rejected: true };
@@ -1262,7 +1434,9 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       return { cancelPage: replaced ? prevPage : null, rejected: false };
     });
     if (outcome.cancelPage) {
-      await cancelMatchingJobs(owner => owner?.tabId === tabId && owner?.frameId === frameId && owner?.page === outcome.cancelPage);
+      await cancelMatchingJobs(
+        owner => owner?.tabId === tabId && owner?.frameId === frameId && owner?.page === outcome.cancelPage
+      );
     }
     if (outcome.rejected) {
       throw new AppError(t('noTaskPageWasFound'), 'page-left');
@@ -1285,7 +1459,10 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     const now = Date.now();
     // Record synchronously before any await so an in-flight createJob's final check before fetch() sees it immediately.
     pruneCancelledSubmissions(now);
-    cancelledSubmissions.set(submissionTag(tabId, frameId, page, submission), { tabId, frameId, page, documentId, at: now });
+    cancelledSubmissions.set(
+      submissionTag(tabId, frameId, page, submission),
+      { tabId, frameId, page, documentId, at: now }
+    );
     let markError = null;
     try {
       await recordMark(cancelKey(tabId, frameId, page, submission), now);
@@ -1416,7 +1593,19 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       await checkPrePost();
       let job;
       try {
-        job = await call(app, '/v5/jobs', 'POST', { image: message.image, sourceLanguage, targetLanguage, bypassCache: message.bypassCache === true, translator }, { beforeSend: checkPrePost });
+        job = await call(
+          app,
+          '/v5/jobs',
+          'POST',
+          {
+            image: message.image,
+            sourceLanguage,
+            targetLanguage,
+            bypassCache: message.bypassCache === true,
+            translator
+          },
+          { beforeSend: checkPrePost }
+        );
       } catch (error) {
         if (error.code === 'translator-changed') {
           error.translator = await discover().then(next => next.health.translator, () => null);
@@ -1471,7 +1660,11 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       if (!me) throw unverified();
       // Tagged for the session that took the job: after a restart the app
       // refuses it without a proof, and so does anything else on that port.
-      job = await call({ base: owner.base, sessionId: owner.sessionId, me }, `/v5/jobs/${message.id}`, cancel ? 'DELETE' : 'GET');
+      job = await call(
+        { base: owner.base, sessionId: owner.sessionId, me },
+        `/v5/jobs/${message.id}`,
+        cancel ? 'DELETE' : 'GET'
+      );
     } catch (error) {
       if (error.code !== 'unverified') throw error;
       await owners.remove(key);
@@ -1622,7 +1815,10 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   }
 
   async function pageCommand(message, stopReceipt, stopToken = null, stopRequestId = undefined) {
-    if (!['SUMMARY', 'OPEN_PANEL', 'TRANSLATE_VISIBLE', 'STOP_ALL'].includes(message.action) || !validTabId(message.tabId)) {
+    if (
+      !['SUMMARY', 'OPEN_PANEL', 'TRANSLATE_VISIBLE', 'STOP_ALL'].includes(message.action)
+      || !validTabId(message.tabId)
+    ) {
       throw new AppError(t('invalidAction'), 'action');
     }
     const tabId = message.tabId;
@@ -1630,17 +1826,29 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       const { hadOwnedJobs } = await runStopAll(tabId, { stopToken, stopRequestId });
       const frames = await framesOf(tabId);
       const settled = await Promise.allSettled(
-        frames.map(frame => sendToFrame(tabId, frame, { type: 'PAGE', action: 'SUMMARY' }).then(reply => ({ frameId: frame.frameId, reply })))
+        frames.map(frame =>
+          sendToFrame(tabId, frame, { type: 'PAGE', action: 'SUMMARY' })
+            .then(reply => ({ frameId: frame.frameId, reply }))
+        )
       );
-      return summarizeTab(tabId, settled.filter(item => item.status === 'fulfilled').map(item => item.value), hadOwnedJobs);
+      return summarizeTab(
+        tabId,
+        settled.filter(item => item.status === 'fulfilled').map(item => item.value),
+        hadOwnedJobs
+      );
     }
     if (message.action === 'SUMMARY') {
       if (typeof api.tabs?.sendMessage === 'function') {
-        try { Promise.resolve(api.tabs.sendMessage(tabId, { type: 'PAGE', action: 'ANNOUNCE' })).catch(() => {}); } catch { /* ignore */ }
+        try {
+          Promise.resolve(api.tabs.sendMessage(tabId, { type: 'PAGE', action: 'ANNOUNCE' })).catch(() => {});
+        } catch { /* ignore */ }
       }
       const frames = await framesOf(tabId);
       const settled = await Promise.allSettled(
-        frames.map(frame => sendToFrame(tabId, frame, { type: 'PAGE', action: 'SUMMARY' }).then(reply => ({ frameId: frame.frameId, reply })))
+        frames.map(frame =>
+          sendToFrame(tabId, frame, { type: 'PAGE', action: 'SUMMARY' })
+            .then(reply => ({ frameId: frame.frameId, reply }))
+        )
       );
       const replies = settled.filter(item => item.status === 'fulfilled').map(item => item.value);
       return summarizeTab(tabId, replies);
@@ -1654,7 +1862,10 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       for (let i = 0; i < frames.length; i += 1) {
         if (remaining <= 0 || stopBarrierTripped(tabId, stopReceipt)) {
           const rest = await Promise.allSettled(
-            frames.slice(i).map(frame => sendToFrame(tabId, frame, { type: 'PAGE', action: 'SUMMARY' }).then(reply => ({ frameId: frame.frameId, reply })))
+            frames.slice(i).map(frame =>
+              sendToFrame(tabId, frame, { type: 'PAGE', action: 'SUMMARY' })
+                .then(reply => ({ frameId: frame.frameId, reply }))
+            )
           );
           for (const item of rest) if (item.status === 'fulfilled') replies.push(item.value);
           break;
@@ -1662,7 +1873,11 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
         const frame = frames[i];
         const sentLimit = remaining;
         try {
-          const reply = await sendToFrame(tabId, frame, { type: 'PAGE', action: 'TRANSLATE_VISIBLE', translator, limit: sentLimit, stopGen });
+          const reply = await sendToFrame(
+            tabId,
+            frame,
+            { type: 'PAGE', action: 'TRANSLATE_VISIBLE', translator, limit: sentLimit, stopGen }
+          );
           replies.push({ frameId: frame.frameId, reply });
           const queued = Number.isInteger(reply.queued) && reply.queued > 0 ? reply.queued : 0;
           remaining = Math.max(0, remaining - queued);
@@ -1724,9 +1939,14 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     }
     if (opened) {
       const currentFrames = await framesOf(tabId);
-      const others = currentFrames.filter(frame => frame.frameId !== opened.frameId && (frame.page !== null || !unreachable.has(frame.frameId)));
+      const others = currentFrames.filter(
+        frame => frame.frameId !== opened.frameId && (frame.page !== null || !unreachable.has(frame.frameId))
+      );
       const closed = await Promise.allSettled(
-        others.map(frame => sendToFrame(tabId, frame, { type: 'PAGE', action: 'CLOSE_PANEL' }).then(reply => ({ frameId: frame.frameId, reply })))
+        others.map(frame =>
+          sendToFrame(tabId, frame, { type: 'PAGE', action: 'CLOSE_PANEL' })
+            .then(reply => ({ frameId: frame.frameId, reply }))
+        )
       );
       const replies = [opened, ...closed.filter(item => item.status === 'fulfilled').map(item => item.value)];
       const summary = combineSummaries(replies);
@@ -1734,7 +1954,10 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     }
     const closedSlow = slowTried.length
       ? await Promise.allSettled(
-          slowTried.map(frame => sendToFrame(tabId, frame, { type: 'PAGE', action: 'CLOSE_PANEL' }).then(reply => ({ frameId: frame.frameId, reply })))
+          slowTried.map(frame =>
+            sendToFrame(tabId, frame, { type: 'PAGE', action: 'CLOSE_PANEL' })
+              .then(reply => ({ frameId: frame.frameId, reply }))
+          )
         )
       : [];
     const replies = [...declined, ...closedSlow.filter(item => item.status === 'fulfilled').map(item => item.value)];
@@ -1743,11 +1966,22 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   }
 
   const fromExtensionPage = sender => typeof sender.url === 'string' && sender.url.startsWith(extensionBase);
-  const fromPage = sender => Boolean(sender.tab?.id !== undefined && Number.isInteger(sender.frameId) && /^https?:/.test(sender.url || ''));
-  const isValidPageSender = sender => Boolean(sender?.id === api.runtime.id && !fromExtensionPage(sender) && fromPage(sender) && validTabId(sender.tab.id));
+  const fromPage = sender =>
+    Boolean(sender.tab?.id !== undefined && Number.isInteger(sender.frameId) && /^https?:/.test(sender.url || ''));
+  const isValidPageSender = sender => Boolean(
+    sender?.id === api.runtime.id
+    && !fromExtensionPage(sender)
+    && fromPage(sender)
+    && validTabId(sender.tab.id)
+  );
   function queuedTabId(message, sender) {
     if (sender?.id !== api.runtime.id) return null;
-    if (fromExtensionPage(sender) && message.type === 'PAGE' && QUEUED_PAGE_ACTIONS.includes(message.action) && validTabId(message.tabId)) {
+    if (
+      fromExtensionPage(sender)
+      && message.type === 'PAGE'
+      && QUEUED_PAGE_ACTIONS.includes(message.action)
+      && validTabId(message.tabId)
+    ) {
       return message.tabId;
     }
     if (!fromExtensionPage(sender) && fromPage(sender) && message.type === 'BEGIN_TURN' && validTabId(sender.tab.id)) {
@@ -1767,7 +2001,9 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
         case 'SET_INTERFACE': return setInterface(message);
         case 'SET_SETTINGS': return setSettings(message);
         case 'SYNC': return sync();
-        case 'OPEN_OPTIONS': await api.runtime.openOptionsPage(); return {};
+        case 'OPEN_OPTIONS':
+          await api.runtime.openOptionsPage();
+          return {};
         case 'PAGE': return pageCommand(message, stopReceipt, stopToken, stopRequestId);
         default: throw new AppError(t('unsupportedCommand'), 'type');
       }
@@ -1783,7 +2019,9 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       case 'CANCEL_SUBMISSION': return cancelSubmission(message, sender);
       case 'FRAME': return registerFrame(message, sender);
       case 'LEAVE': return leaveFrame(message, sender);
-      case 'OPEN_OPTIONS': await api.runtime.openOptionsPage(); return {};
+      case 'OPEN_OPTIONS':
+        await api.runtime.openOptionsPage();
+        return {};
       default: throw new AppError(t('unsupportedCommand'), 'type');
     }
   }
@@ -1808,7 +2046,12 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     let stopReceipt;
     let stopToken = null;
     let stopRequestId;
-    if (sender?.id === api.runtime.id && fromExtensionPage(sender) && message.type === 'PAGE' && validTabId(message.tabId)) {
+    if (
+      sender?.id === api.runtime.id
+      && fromExtensionPage(sender)
+      && message.type === 'PAGE'
+      && validTabId(message.tabId)
+    ) {
       if (message.action === 'STOP_ALL') {
         stopReceipt = (stopReceipts.get(message.tabId) || 0) + 1;
         stopReceipts.set(message.tabId, stopReceipt);
@@ -1824,9 +2067,19 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
     let run;
     if (message.type === 'LEAVE' && pageSenderOk && hex32(message.page)) {
       run = leaveFrame(message, sender);
-    } else if (message.type === 'CANCEL_SUBMISSION' && pageSenderOk && hex32(message.submission) && hex32(message.page)) {
+    } else if (
+      message.type === 'CANCEL_SUBMISSION'
+      && pageSenderOk
+      && hex32(message.submission)
+      && hex32(message.page)
+    ) {
       run = cancelSubmission(message, sender);
-    } else if (message.type === 'CANCEL_JOB' && pageSenderOk && hex32(message.page) && JOB_ID.test(message.id || '')) {
+    } else if (
+      message.type === 'CANCEL_JOB'
+      && pageSenderOk
+      && hex32(message.page)
+      && JOB_ID.test(message.id || '')
+    ) {
       run = pollJob(message, sender, true);
     } else {
       const queuedTab = queuedTabId(message, sender);
@@ -1892,7 +2145,9 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
       const stopGen = await currentStopGen(tabId);
       if (closedTabs.has(tabId) || typeof api.tabs?.sendMessage !== 'function') return;
       try {
-        Promise.resolve(api.tabs.sendMessage(tabId, { type: 'TRANSLATE_IMAGE', url, stopGen, page }, { frameId })).catch(() => {});
+        Promise.resolve(
+          api.tabs.sendMessage(tabId, { type: 'TRANSLATE_IMAGE', url, stopGen, page }, { frameId })
+        ).catch(() => {});
       } catch { /* ignore */ }
     }).catch(() => {});
   });
@@ -1900,5 +2155,30 @@ if (typeof importScripts === 'function') importScripts('text/vi.js', 'text/en.js
   void sweepOrphanJobs().catch(() => {});
 
   // For tests (Node vm): the pure checks.
-  globalThis.MangaLensBackground = { isPrivateHost, isHealth, isShared, fromApp, sign, sha256, idOf, helloProof, requestTag, requestKey, replyKey, sealPacket, openPacket, pairClientProof, pairAppProof, normalCode, discover, call, pairStart, pairConfirm, pollJob, fetchImage, guarded, GUARD };
+  globalThis.MangaLensBackground = {
+    isPrivateHost,
+    isHealth,
+    isShared,
+    fromApp,
+    sign,
+    sha256,
+    idOf,
+    helloProof,
+    requestTag,
+    requestKey,
+    replyKey,
+    sealPacket,
+    openPacket,
+    pairClientProof,
+    pairAppProof,
+    normalCode,
+    discover,
+    call,
+    pairStart,
+    pairConfirm,
+    pollJob,
+    fetchImage,
+    guarded,
+    GUARD
+  };
 })();

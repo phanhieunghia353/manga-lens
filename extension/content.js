@@ -5,7 +5,10 @@
   'use strict';
   if (globalThis.__mangaLensLoaded) return;
   globalThis.__mangaLensLoaded = true;
-  const { api, t, message, loadSettings, applyLook, renderer, overlay, imageSources, isPrivateHost, isRasterImage, readLimited, validateTranslator, translatorLabel } = MangaLens;
+  const {
+    api, t, message, loadSettings, applyLook, renderer, overlay, imageSources,
+    isPrivateHost, isRasterImage, readLimited, validateTranslator, translatorLabel
+  } = MangaLens;
 
   const HOST_STYLE = [
     ['position', 'fixed'],
@@ -18,7 +21,10 @@
   ];
   const HOST_OWNED = new Set(['all', ...HOST_STYLE.map(([name]) => name)]);
   const HOST_INSET = new Set(['top', 'right', 'bottom', 'left']);
-  const HOST_CLEAR = ['filter', 'clip-path', 'mask-image', '-webkit-mask-image', 'transform', 'zoom', 'scale', 'translate', 'rotate', 'offset-path'];
+  const HOST_CLEAR = [
+    'filter', 'clip-path', 'mask-image', '-webkit-mask-image', 'transform',
+    'zoom', 'scale', 'translate', 'rotate', 'offset-path'
+  ];
 
   // An image the reader can see. A page can lay transparent, hidden, tiny or
   // stacked images over the view so that one press spends API tokens on them,
@@ -26,8 +32,11 @@
   // Nothing can tell a picture under another layer of the page for sure, so one
   // press also starts at most MAX_VISIBLE pictures.
   const MIN_OPACITY = 0.5, MIN_SHOWN = 100, MAX_VISIBLE = 40, VISIBLE_RATIO = 0.01;
-  const CANVAS_BUDGET = 512 * 1024 * 1024, SOURCE_BUDGET = 256 * 1024 * 1024, CONTEXT_TTL_MS = 10_000, TRANSFORM_EPS = 1e-6;
-  const nowMono = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+  const CANVAS_BUDGET = 512 * 1024 * 1024, SOURCE_BUDGET = 256 * 1024 * 1024,
+    CONTEXT_TTL_MS = 10_000, TRANSFORM_EPS = 1e-6;
+  const nowMono = () => (
+    typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
+  );
   const parentOf = node => node.assignedSlot || node.parentElement || node.getRootNode().host || null;
   const set = value => Boolean(value) && value !== 'none';
   function isIdentityOrPositiveScale2d(a, b, c, d) {
@@ -98,7 +107,8 @@
     for (let node = element; node; node = parentOf(node)) {
       const css = getComputedStyle(node), faded = Number(css.opacity);
       opacity *= Number.isFinite(faded) ? faded : 1;
-      for (const [, amount, unit] of (css.filter || '').matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/gi)) opacity *= Math.min(1, Number(amount) / (unit ? 100 : 1));
+      for (const [, amount, unit] of (css.filter || '').matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/gi))
+        opacity *= Math.min(1, Number(amount) / (unit ? 100 : 1));
     }
     return opacity;
   }
@@ -117,7 +127,8 @@
     const { style } = host;
     const match = (name, value) => {
       const actual = style.getPropertyValue(name);
-      return (value === '0' ? actual === '0' || actual === '0px' : actual === value) && style.getPropertyPriority(name) === 'important';
+      return (value === '0' ? actual === '0' || actual === '0px' : actual === value)
+        && style.getPropertyPriority(name) === 'important';
     };
     const hasForeign = () => {
       for (let i = 0; i < style.length; i += 1) {
@@ -167,7 +178,8 @@
     for (let node = host; node; node = parentOf(node)) {
       const css = node === host ? own : getComputedStyle(node);
       if (set(css.maskImage) || set(css.webkitMaskImage) || set(css.clipPath)) return false;
-      if (set(css.transform) || set(css.scale) || set(css.translate) || set(css.rotate) || set(css.offsetPath)) return false;
+      if (set(css.transform) || set(css.scale) || set(css.translate) || set(css.rotate) || set(css.offsetPath))
+        return false;
       if (css.zoom && Number(css.zoom) !== 1) return false;
     }
     return opacityOf(host) >= MIN_OPACITY;
@@ -199,7 +211,9 @@
   imageSources.ignore(host);
 
   const states = new Map();
-  let settings, framePending = false, scanPending = false, batchEpoch = 0, batchRunning = false, batchGen = null, batchStopCeiling = null, activeEditor = null, editing = null, activeDialog = null, dialogState = null, exporting = null;
+  let settings, framePending = false, scanPending = false, batchEpoch = 0, batchRunning = false, batchGen = null,
+    batchStopCeiling = null, activeEditor = null, editing = null, activeDialog = null, dialogState = null,
+    exporting = null;
   let canvasBytes = 0, sourceBytes = 0, exportsQueue = Promise.resolve(), lastContext = null;
   const pictureBytes = canvas => canvas ? (Number(canvas.width) || 0) * (Number(canvas.height) || 0) * 4 : 0;
   function clearCanvas(state) {
@@ -230,7 +244,8 @@
   }
   const hasIO = typeof IntersectionObserver === 'function';
   const shownNow = state => !state.item.hidden && (!hasIO || state.onScreen);
-  const isPinned = state => shownNow(state) || state.mode === 'busy' || editing === state || dialogState === state || exporting === state || state.redrawing;
+  const isPinned = state => shownNow(state) || state.mode === 'busy' || editing === state
+    || dialogState === state || exporting === state || state.redrawing;
   function trimPictures() {
     while (canvasBytes > CANVAS_BUDGET) {
       let victim = null;
@@ -312,9 +327,12 @@
     if (pageId === stalePage) return revive(true, { allowRevive: false, from: stalePage });
     return revivedFrom === stalePage;
   }
-  const ordered = () => [...states.values()].sort((a, b) => a.img.compareDocumentPosition(b.img) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  const ordered = () => [...states.values()].sort((a, b) =>
+    a.img.compareDocumentPosition(b.img) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+  );
   const sourceOf = img => img.currentSrc || img.src;
-  const current = (state, source) => state.img.isConnected && state.img.valid && states.get(state.img.element) === state && sourceOf(state.img) === source;
+  const current = (state, source) => state.img.isConnected && state.img.valid
+    && states.get(state.img.element) === state && sourceOf(state.img) === source;
   /** A fingerprint of an image's content (the data URL that was read), to tell
       whether a source that kept its name (a canvas the page repainted, an
       address that now serves other bytes) still shows the image a result was
@@ -351,7 +369,10 @@
       }
       void start(state, true, shownTranslator, currentSource);
     },
-    stop: state => { cancel(state); setMode(state, state.result ? 'done' : 'idle'); },
+    stop: state => {
+      cancel(state);
+      setMode(state, state.result ? 'done' : 'idle');
+    },
     show: (state, showing) => {
       state.showing = showing;
       state.exportError = '';
@@ -373,14 +394,27 @@
       const hasResult = run => () => { if (state.result) run(); };
       const noEdit = state.stale && !state.sourceImage;
       return overlay.openMenu(root, anchor, [
-        { icon: 'square-pen', text: 'editTextRegions', ...(noEdit ? { title: t('imageChangedCannotOpenEditor') } : {}), run: hasResult(() => void openEditor(state)) },
+        {
+          icon: 'square-pen',
+          text: 'editTextRegions',
+          ...(noEdit ? { title: t('imageChangedCannotOpenEditor') } : {}),
+          run: hasResult(() => void openEditor(state))
+        },
         { icon: 'text', text: 'showOriginalAndTranslation', run: hasResult(() => openTextDialog(state)) },
         { icon: 'download', text: 'downloadPng', run: hasResult(() => exportPicture(state)) },
         '-',
-        { icon: 'rotate-ccw', text: 'translateAgainFromOriginal', title: translatorLabel(shownTranslator), run: () => {
-          if (sourceOf(state.img) !== state.shownSource) { scheduleLayout(); return; }
-          void start(state, true, shownTranslator, source);
-        } }
+        {
+          icon: 'rotate-ccw',
+          text: 'translateAgainFromOriginal',
+          title: translatorLabel(shownTranslator),
+          run: () => {
+            if (sourceOf(state.img) !== state.shownSource) {
+              scheduleLayout();
+              return;
+            }
+            void start(state, true, shownTranslator, source);
+          }
+        }
       ], hostOrigin(), state.toolbar);
     },
     edit: state => void openEditor(state)
@@ -413,7 +447,11 @@
     activeDialog?.remove();
     const notice = renderer.translationNotice?.(state.result, state.smallText || 0) || '';
     const backdrop = overlay.textDialog(root, state.result, notice, () => {
-      if (activeDialog === backdrop) { activeDialog = null; dialogState = null; trimPictures(); }
+      if (activeDialog === backdrop) {
+        activeDialog = null;
+        dialogState = null;
+        trimPictures();
+      }
       state.toolbar.querySelector('button')?.focus?.({ preventScroll: true });
     });
     activeDialog = backdrop;
@@ -426,7 +464,10 @@
     panel.open(false);
   }
 
-  function draw(state) { overlay.drawToolbar(state, hooks, translator); panel.refresh(); }
+  function draw(state) {
+    overlay.drawToolbar(state, hooks, translator);
+    panel.refresh();
+  }
 
   function showTranslator(view) {
     if (translator?.mode === view?.mode && translator?.host === view?.host) return;
@@ -438,7 +479,8 @@
   async function refreshTranslator() {
     const request = ++healthRequest;
     const status = await message('STATUS').catch(error => ({ state: error.code, message: error.message }));
-    if (request === healthRequest) showTranslator(status.state === 'connected' ? validateTranslator(status.translator) : null);
+    if (request === healthRequest)
+      showTranslator(status.state === 'connected' ? validateTranslator(status.translator) : null);
     return status;
   }
   function setMode(state, mode, label = '', errorCode = '') {
@@ -451,7 +493,11 @@
   }
 
   /** How a result is drawn; the editor's restoration switch stays with the result. */
-  const drawOptions = result => ({ fontFamily: settings.fontFamily, restoration: result.restoration, restorationEnabled: result.restorationEnabled });
+  const drawOptions = result => ({
+    fontFamily: settings.fontFamily,
+    restoration: result.restoration,
+    restorationEnabled: result.restorationEnabled
+  });
   /** A picture that needs an automatic redraw: either an evicted picture that is
       shown again (from kept source bytes, or local canvas pixels), or a live
       canvas drawn in another font than the chosen one (only when kept source
@@ -466,7 +512,10 @@
   let redraws = Promise.resolve();
   function freshen(state, { explicit = false } = {}) {
     if (!explicit && !outdated(state)) return null;
-    if (explicit && (state.mode === 'busy' || !state.result || state.stale || !state.showing || editing === state || !current(state, state.source))) return null;
+    if (explicit && (
+      state.mode === 'busy' || !state.result || state.stale || !state.showing
+      || editing === state || !current(state, state.source)
+    )) return null;
     const wantFont = settings.fontFamily;
     if (state.pendingRedraw
       && state.pendingRedraw.result === state.result
@@ -499,7 +548,10 @@
     try {
       renderer.checkSize(bitmap.width, bitmap.height);
       return { image, bitmap };
-    } catch (error) { bitmap.close(); throw error; }
+    } catch (error) {
+      bitmap.close();
+      throw error;
+    }
   }
   /** Draws a picture again from the result it keeps (hand edits stay, nothing
       is translated again). Automatic redraws use kept source bytes for image
@@ -511,11 +563,15 @@
     state.redrawing = true;
     try {
       const stillNeeded = () => explicit
-        ? (state.mode !== 'busy' && Boolean(state.result) && !state.stale && state.showing && editing !== state && current(state, state.source))
+        ? (
+          state.mode !== 'busy' && Boolean(state.result) && !state.stale && state.showing
+          && editing !== state && current(state, state.source)
+        )
         : outdated(state);
       if (token !== state.redraws || !stillNeeded()) return;
       const { result, pixels, generation, source } = state;
-      const unchanged = () => token === state.redraws && generation === state.generation && result === state.result && stillNeeded();
+      const unchanged = () => token === state.redraws && generation === state.generation
+        && result === state.result && stillNeeded();
       if (!explicit) {
         if (state.img.kind === 'canvas') {
           let image;
@@ -578,7 +634,10 @@
       && result === state.result && state.img.isConnected && sourceOf(state.img) === source;
     const run = async () => {
       if (!stillValid()) return;
-      if (state.exportError) { state.exportError = ''; draw(state); }
+      if (state.exportError) {
+        state.exportError = '';
+        draw(state);
+      }
       exporting = state;
       let bitmap = null, release = null, tempCanvas = null;
       try {
@@ -608,7 +667,10 @@
       } catch {
         // Export failure leaves the kept result intact.
       } finally {
-        if (tempCanvas) { tempCanvas.width = 0; tempCanvas.height = 0; }
+        if (tempCanvas) {
+          tempCanvas.width = 0;
+          tempCanvas.height = 0;
+        }
         bitmap?.close();
         release?.();
         if (exporting === state) exporting = null;
@@ -620,13 +682,16 @@
 
   function cancel(state, notify = true) {
     state.generation++;
-    state.bitmap?.close(); state.bitmap = null;
+    state.bitmap?.close();
+    state.bitmap = null;
     if (state.timer) clearTimeout(state.timer);
     state.timer = null;
-    state.wake?.(); state.wake = null;
+    state.wake?.();
+    state.wake = null;
     if (notify && !pageLeft) {
       if (state.jobId) message('CANCEL_JOB', { id: state.jobId, page: state.jobPage }).catch(() => {});
-      else if (state.submission) message('CANCEL_SUBMISSION', { submission: state.submission, page: state.submissionPage }).catch(() => {});
+      else if (state.submission)
+        message('CANCEL_SUBMISSION', { submission: state.submission, page: state.submissionPage }).catch(() => {});
     }
     state.jobId = null;
     state.jobPage = null;
@@ -637,11 +702,18 @@
   }
   function reset(state) {
     if (editing === state) activeEditor?.dispose();
-    if (dialogState === state) { activeDialog?.remove(); activeDialog = null; dialogState = null; }
+    if (dialogState === state) {
+      activeDialog?.remove();
+      activeDialog = null;
+      dialogState = null;
+    }
     cancel(state);
     clearCanvas(state);
     clearSourceImage(state);
-    Object.assign(state, { result: null, pixels: null, showing: false, stale: false, evicted: false, smallText: 0, exportError: '', editorError: '', pendingRedraw: null, source: sourceOf(state.img) });
+    Object.assign(state, {
+      result: null, pixels: null, showing: false, stale: false, evicted: false,
+      smallText: 0, exportError: '', editorError: '', pendingRedraw: null, source: sourceOf(state.img)
+    });
     setMode(state, 'idle');
   }
   /** The image kept its source but no longer shows the content its result was
@@ -673,32 +745,112 @@
     }
     panel.refresh();
   }
-  const wait = (state, ms) => new Promise(resolve => { state.wake = resolve; state.timer = setTimeout(() => { state.wake = null; resolve(); }, ms); });
+  const wait = (state, ms) => new Promise(resolve => {
+    state.wake = resolve;
+    state.timer = setTimeout(() => {
+      state.wake = null;
+      resolve();
+    }, ms);
+  });
   /** Drawn, opaque enough and not cut away. Masks and SVG filters count on the
       picture itself only: sites and dark modes put them on whole pages. */
   function drawn(element) {
     const own = getComputedStyle(element);
-    if (own.visibility !== 'visible' || set(own.maskImage) || /url\(/.test(own.filter || '') || opacityOf(element) < MIN_OPACITY) return false;
-    if (typeof element.checkVisibility === 'function' && !element.checkVisibility({ contentVisibilityAuto: true })) return false;
+    if (own.visibility !== 'visible' || set(own.maskImage) || /url\(/.test(own.filter || '')
+      || opacityOf(element) < MIN_OPACITY) return false;
+    if (typeof element.checkVisibility === 'function'
+      && !element.checkVisibility({ contentVisibilityAuto: true })) return false;
     for (let node = element; node; node = parentOf(node)) if (set(getComputedStyle(node).clipPath)) return false;
     return true;
   }
-  /** The part of an image's box inside the viewport and every clipping container. */
-  function shownBox(element) {
+  const CLIPPING_DISPLAY = new Set([
+    'flow-root', 'flex', 'grid', 'inline-block', 'inline-flex', 'inline-grid', '-webkit-box', '-webkit-inline-box'
+  ]);
+  /** Whether a box with this computed display cuts off what overflows it. Only a
+      box that holds blocks does (measured in Firefox and Chromium): an inline
+      element (a link around a picture), a table or table row and
+      `display: contents` never do, whatever their overflow says. */
+  function canClip(display) {
+    const words = String(display || '').trim().split(/\s+/);
+    if (words.some(word => word === 'contents' || word === 'none')) return false;
+    if (words.some(word => word === 'table-cell' || word === 'table-caption')) return true;
+    if (words.some(word => word === 'table' || word === 'inline-table' || word.startsWith('table-'))) return false;
+    if (words.some(word => CLIPPING_DISPLAY.has(word))) return true;
+    return !words.includes('inline') && !/^(ruby|math)/.test(words[0]);
+  }
+  /** Whether a box is the containing block of the fixed elements inside it. */
+  function holdsFixed(css) {
+    return [css.transform, css.translate, css.rotate, css.scale, css.perspective, css.filter, css.backdropFilter]
+      .some(set)
+      || /\b(paint|layout|strict|content)\b/.test(css.contain || '')
+      || /\b(transform|perspective|filter)\b/.test(css.willChange || '')
+      || css.contentVisibility === 'auto';
+  }
+  const TOP_LAYER = [':modal', ':popover-open', ':fullscreen'];
+  /** In the browser's top layer (a modal dialog, an open popover, a fullscreen
+      reader): drawn above the page, clipped by none of its ancestors. A selector
+      the browser does not know counts as not matching. */
+  function inTopLayer(node) {
+    if (typeof node.matches !== 'function') return false;
+    return TOP_LAYER.some(selector => {
+      try {
+        return node.matches(selector);
+      } catch {
+        return false;
+      }
+    });
+  }
+  /** Narrows `box` to the inside of `node`'s border on each axis its overflow cuts. */
+  function clipTo(box, node, css) {
+    const bounds = node.getBoundingClientRect();
+    const scaleX = node.offsetWidth ? bounds.width / node.offsetWidth : 1,
+      scaleY = node.offsetHeight ? bounds.height / node.offsetHeight : 1;
+    if (/^(hidden|clip|scroll|auto)$/.test(css.overflowX)) {
+      box.left = Math.max(box.left, bounds.left + (parseFloat(css.borderLeftWidth) || 0) * scaleX);
+      box.right = Math.min(box.right, bounds.right - (parseFloat(css.borderRightWidth) || 0) * scaleX);
+    }
+    if (/^(hidden|clip|scroll|auto)$/.test(css.overflowY)) {
+      box.top = Math.max(box.top, bounds.top + (parseFloat(css.borderTopWidth) || 0) * scaleY);
+      box.bottom = Math.min(box.bottom, bounds.bottom - (parseFloat(css.borderBottomWidth) || 0) * scaleY);
+    }
+  }
+  /** The part of an element's box the page shows: inside the viewport and every
+      ancestor that clips it. As in CSS, only a box that can clip does (canClip),
+      and a positioned element is not clipped by the ancestors below its
+      containing block. The toolbar and "translate visible" both use this. */
+  function visibleBox(element) {
     const r = element.getBoundingClientRect();
-    const box = { left: Math.max(0, r.left), top: Math.max(0, r.top), right: Math.min(innerWidth, r.right), bottom: Math.min(innerHeight, r.bottom) };
-    // A fixed picture (a reader's lightbox) is not cut by the containers around it.
-    let fixed = getComputedStyle(element).position === 'fixed';
-    for (let parent = parentOf(element); parent && parent !== document.body && !fixed; parent = parentOf(parent)) {
-      const css = getComputedStyle(parent), bounds = parent.getBoundingClientRect();
-      fixed = css.position === 'fixed';
-      if (/(hidden|clip|scroll|auto)/.test(css.overflowX)) { box.left = Math.max(box.left, bounds.left); box.right = Math.min(box.right, bounds.right); }
-      if (/(hidden|clip|scroll|auto)/.test(css.overflowY)) { box.top = Math.max(box.top, bounds.top); box.bottom = Math.min(box.bottom, bounds.bottom); }
+    const box = {
+      left: Math.max(0, r.left),
+      top: Math.max(0, r.top),
+      right: Math.min(innerWidth, r.right),
+      bottom: Math.min(innerHeight, r.bottom)
+    };
+    if (inTopLayer(element)) return box;
+    let position = getComputedStyle(element).position;
+    for (let node = parentOf(element); node && node !== document.body && node !== document.documentElement;
+      node = parentOf(node)) {
+      const css = getComputedStyle(node);
+      // Reaches the element: has a box of its own (not display: contents) and is
+      // not below the containing block of a positioned element.
+      const reaches = !/\bcontents\b/.test(css.display || '')
+        && !(position === 'fixed' && !holdsFixed(css))
+        && !(position === 'absolute' && css.position === 'static' && !holdsFixed(css));
+      if (reaches) {
+        position = css.position;
+        if (canClip(css.display)) clipTo(box, node, css);
+      }
+      if (inTopLayer(node)) break;
     }
     return box;
   }
   const areaOf = box => Math.max(0, box.right - box.left) * Math.max(0, box.bottom - box.top);
-  const overlap = (a, b) => areaOf({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+  const overlap = (a, b) => areaOf({
+    left: Math.max(a.left, b.left),
+    top: Math.max(a.top, b.top),
+    right: Math.min(a.right, b.right),
+    bottom: Math.min(a.bottom, b.bottom)
+  });
   const isSubframe = (() => {
     try {
       return typeof IntersectionObserver === 'function'
@@ -706,17 +858,63 @@
         && self !== top;
     } catch { return false; }
   })();
-  /** The images "translate visible" means: large enough, drawn, and one per place
-      on the screen (the later one, drawn over the earlier), in reading order. */
+  /** The alpha of a computed color; 0 when it cannot be read. */
+  function alphaOf(color) {
+    const value = String(color || '').trim().toLowerCase();
+    const amount = (number, percent) => {
+      const alpha = Number(number) / (percent ? 100 : 1);
+      return Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 0;
+    };
+    const slash = /\/\s*([\d.]+)(%?)\s*\)$/.exec(value);
+    if (slash) return amount(slash[1], slash[2]);
+    const call = /^[a-z-]+\(([^()]*)\)$/.exec(value);
+    if (!call) return 0;
+    const parts = call[1].split(',');
+    if (parts.length !== 4) return 1;
+    const last = /^\s*([\d.]+)(%?)\s*$/.exec(parts[3]);
+    return last ? amount(last[1], last[2]) : 0;
+  }
+  const PICTURE_TAGS = new Set(['IMG', 'PICTURE', 'VIDEO', 'CANVAS']);
+  /** The node elementsFromPoint names for an element: one inside shadow DOM shows as its outermost host. */
+  function pointTarget(element) {
+    let node = element;
+    for (let root = node.getRootNode(); root && root !== document && root.host; root = node.getRootNode())
+      node = root.host;
+    return node;
+  }
+  /** Drawn over at most of its visible box by an opaque layer of the page, such as a
+      lightbox's backdrop over the thumbnails. Pictures and transparent layers (sites
+      lay them over pages against saving) are not covers, nor is the overlay. Where
+      the browser cannot tell, the image counts as seen. */
+  function covered(element, box) {
+    if (typeof document.elementsFromPoint !== 'function') return false;
+    const target = pointTarget(element);
+    const width = box.right - box.left, height = box.bottom - box.top;
+    const opaque = node => node !== host && !PICTURE_TAGS.has(String(node.tagName).toUpperCase())
+      && alphaOf(getComputedStyle(node).backgroundColor) * opacityOf(node) >= MIN_OPACITY;
+    let hidden = 0;
+    for (const y of [1, 3, 5]) {
+      for (const x of [1, 3, 5]) {
+        const stack = Array.from(document.elementsFromPoint(box.left + width * x / 6, box.top + height * y / 6) || []);
+        const at = stack.indexOf(target);
+        if (at > 0 && stack.slice(0, at).some(opaque)) hidden += 1;
+      }
+    }
+    return hidden >= 5;
+  }
+  /** The images "translate visible" means: large enough, drawn, not under an opaque
+      layer, and one per place on the screen (the later one, drawn over the
+      earlier), in reading order. */
   function visibleStates(states) {
     const kept = [];
     for (const state of [...states].reverse()) {
       const { width, height } = state.img.element.getBoundingClientRect();
       if (width < MIN_SHOWN || height < MIN_SHOWN) continue;
       if (isSubframe && !state.onScreen) continue;
-      const box = shownBox(state.img.element);
+      const box = visibleBox(state.img.element);
       if (areaOf(box) === 0 || !drawn(state.img.element)) continue;
       if (kept.some(other => overlap(other.box, box) > Math.min(areaOf(other.box), areaOf(box)) / 2)) continue;
+      if (covered(state.img.element, box)) continue;
       kept.push({ state, box });
     }
     return kept.reverse().map(entry => entry.state);
@@ -730,7 +928,9 @@
     if (cap === 0) return 0;
     const candidates = (visibleOnly ? visibleStates(ordered()) : ordered().filter(state => state.selected))
       .filter(state => state.mode !== 'busy' && state.mode !== 'done' && state.img.isConnected && state.img.valid);
-    const queue = (visibleOnly ? candidates.slice(0, cap) : candidates).map(state => ({ state, source: sourceOf(state.img) }));
+    const queue = (visibleOnly ? candidates.slice(0, cap) : candidates).map(
+      state => ({ state, source: sourceOf(state.img) })
+    );
     const queued = queue.length;
     if (!queued) return 0;
     const hasGen = validStopGen(stopGen);
@@ -738,7 +938,8 @@
     const epoch = ++batchEpoch;
     batchGen = hasGen ? stopGen : null;
     batchStopCeiling = null;
-    batchRunning = true; panel.refresh();
+    batchRunning = true;
+    panel.refresh();
     const run = async () => {
       let turnStopGen = hasGen ? stopGen : null;
       if (turnPromise) {
@@ -764,12 +965,25 @@
           if (!current(state, source)) continue;
           const errorCode = await start(state, false, shownTranslator, source, turnStopGen);
           // Later images in this batch would meet the same admission error.
-          if (['no-app', 'not-paired', 'not-ready', 'many', 'client-version', 'translator-unknown', 'translator-changed', 'api-rate-limit', 'token-cap', 'token-ledger', 'stopped'].includes(errorCode)) { queue.length = 0; break; }
+          if ([
+            'no-app', 'not-paired', 'not-ready', 'many', 'client-version', 'translator-unknown',
+            'translator-changed', 'api-rate-limit', 'token-cap', 'token-ledger', 'stopped'
+          ].includes(errorCode)) {
+            queue.length = 0;
+            break;
+          }
         }
       };
       await Promise.all([worker(), worker()]);
     };
-    run().finally(() => { if (epoch === batchEpoch) { batchRunning = false; batchGen = null; batchStopCeiling = null; } panel.refresh(); });
+    run().finally(() => {
+      if (epoch === batchEpoch) {
+        batchRunning = false;
+        batchGen = null;
+        batchStopCeiling = null;
+      }
+      panel.refresh();
+    });
     return queued;
   }
 
@@ -792,18 +1006,39 @@
       machine must allow it (CORS). */
   async function readHere(source) {
     let response;
-    try { response = await fetch(source, { credentials: 'include', cache: 'default', signal: AbortSignal.timeout(20000) }); }
+    try {
+      response = await fetch(source, { credentials: 'include', cache: 'default', signal: AbortSignal.timeout(20000) });
+    }
     catch { throw imageError(t('imageAnotherMachineLocalNetwork')); }
     if (!response.ok) throw imageError(t('couldNotLoadImageHttp', { status: response.status }));
     const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    if (!isRasterImage(mime)) { await response.body?.cancel(); throw imageError(t('addressDoesNotReturnImage')); }
+    if (!isRasterImage(mime)) {
+      await response.body?.cancel();
+      throw imageError(t('addressDoesNotReturnImage'));
+    }
     return dataUrl(new Blob(await readLimited(response, () => imageError(t('imageLargerThan20Mb'))), { type: mime }));
   }
 
   const inOwnNetwork = source => {
-    try { return isPrivateHost(location.hostname) && isPrivateHost(new URL(source, location.href).hostname); } catch { return false; }
+    try {
+      return isPrivateHost(location.hostname) && isPrivateHost(new URL(source, location.href).hostname);
+    } catch { return false; }
   };
 
+  /** The format of a base64 data URL from its first bytes: 'png', 'jpeg', 'webp', or '' for any other. */
+  function formatOf(image) {
+    const start = image.indexOf(',') + 1;
+    let head;
+    try {
+      head = atob(image.slice(start, start + 24));
+    } catch {
+      return '';
+    }
+    if (head.startsWith('\x89PNG')) return 'png';
+    if (head.startsWith('\xff\xd8\xff')) return 'jpeg';
+    if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return 'webp';
+    return '';
+  }
   async function readImage(state, source) {
     renderer.checkSize(state.img.naturalWidth, state.img.naturalHeight);
     let image;
@@ -815,24 +1050,38 @@
       catch { throw imageError(t('couldNotReadImage')); }
       if (!response.ok) throw imageError(t('couldNotReadImage'));
       const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (!isRasterImage(mime)) { await response.body?.cancel(); throw imageError(t('addressDoesNotReturnImage')); }
-      image = await dataUrl(new Blob(await readLimited(response, () => imageError(t('imageLargerThan20Mb'))), { type: mime }));
+      if (!isRasterImage(mime)) {
+        await response.body?.cancel();
+        throw imageError(t('addressDoesNotReturnImage'));
+      }
+      image = await dataUrl(
+        new Blob(await readLimited(response, () => imageError(t('imageLargerThan20Mb'))), { type: mime })
+      );
     }
     else if (inOwnNetwork(source)) image = await readHere(source);
     else image = (await message('FETCH_IMAGE', { url: source })).image;
     const bitmap = await renderer.decodeImage(image);
     try {
       renderer.checkSize(bitmap.width, bitmap.height);
-      // The app reads PNG, JPEG and WebP; anything else is redrawn as PNG.
-      if (!/^data:image\/(png|jpeg|webp);base64,/i.test(image)) {
+      // The app reads PNG, JPEG and WebP and refuses bytes that are not what
+      // their label says. Servers send wrong labels (WebP as image/jpeg), so a
+      // picture in one of these formats is labelled from its bytes. Anything
+      // else is redrawn as PNG.
+      const format = formatOf(image);
+      if (format) image = `data:image/${format};base64,${image.slice(image.indexOf(',') + 1)}`;
+      else if (!/^data:image\/(png|jpeg|webp);base64,/i.test(image)) {
         const canvas = document.createElement('canvas');
-        canvas.width = bitmap.width; canvas.height = bitmap.height;
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
         canvas.getContext('2d').drawImage(bitmap, 0, 0);
         image = canvas.toDataURL('image/png');
         canvas.width = canvas.height = 0;
       }
       return { image, bitmap };
-    } catch (error) { bitmap.close(); throw error; }
+    } catch (error) {
+      bitmap.close();
+      throw error;
+    }
   }
 
   async function sendCreateJob(payload) {
@@ -840,7 +1089,8 @@
     if (!response?.ok) {
       const error = new Error(response?.error || t('extensionWasJustUpdatedReload'));
       error.code = response?.code || 'extension';
-      if (response && Object.hasOwn(response, 'translator')) error.translator = validateTranslator(response.translator);
+      if (response && Object.hasOwn(response, 'translator'))
+        error.translator = validateTranslator(response.translator);
       if (response && validStopGen(response.stopGen)) error.stopGen = response.stopGen;
       if (response && typeof response.posted === 'boolean') error.posted = response.posted;
       throw error;
@@ -919,7 +1169,10 @@
   async function start(state, bypassCache, shownTranslator, expectedSource = sourceOf(state.img), turn = null) {
     revive();
     if (state.mode === 'busy' || !settings.enabled || activeEditor || !current(state, expectedSource)) return '';
-    if (state.source !== expectedSource) { state.selected = true; reset(state); }
+    if (state.source !== expectedSource) {
+      state.selected = true;
+      reset(state);
+    }
     const generation = ++state.generation;
     const hasGen = validStopGen(turn);
     const failedTurn = !hasGen && turn && typeof turn === 'object' && turn.ok === false ? turn : null;
@@ -937,30 +1190,52 @@
       if (turnPromise) {
         const began = await turnPromise;
         if (generation !== state.generation) return '';
-        if (!current(state, expectedSource)) { restore(); return ''; }
-        if (!began.ok) throw began.error || Object.assign(new Error(t('couldNotTranslateImage')), { code: 'unregistered' });
+        if (!current(state, expectedSource)) {
+          restore();
+          return '';
+        }
+        if (!began.ok)
+          throw began.error || Object.assign(new Error(t('couldNotTranslateImage')), { code: 'unregistered' });
         stopGen = began.stopGen;
         state.turnGen = stopGen;
-        if (state.stopCeiling !== null && stopGen < state.stopCeiling) { restore(); return 'stopped'; }
+        if (state.stopCeiling !== null && stopGen < state.stopCeiling) {
+          restore();
+          return 'stopped';
+        }
         state.stopCeiling = null;
       }
       if (!shownTranslator) {
         const status = await refreshTranslator();
         if (generation !== state.generation) return '';
-        if (!current(state, expectedSource)) { restore(); return ''; }
+        if (!current(state, expectedSource)) {
+          restore();
+          return '';
+        }
         if (status.message) throw Object.assign(new Error(status.message), { code: status.state });
         if (!status.ready) throw Object.assign(new Error(t('modelsNotReadyOpenManga')), { code: 'not-ready' });
         throw Object.assign(new Error(t('appsTranslationMethodUnknownCheck')), { code: 'translator-unknown' });
       }
-      if (!current(state, expectedSource)) { restore(); return ''; }
+      if (!current(state, expectedSource)) {
+        restore();
+        return '';
+      }
       let { image, bitmap } = await readImage(state, expectedSource);
-      if (generation !== state.generation) { bitmap.close(); return ''; }
-      if (!current(state, expectedSource)) { bitmap.close(); restore(); return ''; }
+      if (generation !== state.generation) {
+        bitmap.close();
+        return '';
+      }
+      if (!current(state, expectedSource)) {
+        bitmap.close();
+        restore();
+        return '';
+      }
       state.bitmap = bitmap;
       const pixels = fingerprint(image);
       const keptImage = image;
       setMode(state, 'busy', t('sendingImage'));
-      const submitted = await submitJob(image, bypassCache, shownTranslator, page, since, generation, state, expectedSource, stopGen);
+      const submitted = await submitJob(
+        image, bypassCache, shownTranslator, page, since, generation, state, expectedSource, stopGen
+      );
       image = null;
       if (!submitted) {
         if (generation === state.generation) restore();
@@ -989,8 +1264,14 @@
           const code = typeof progress.code === 'string' && /^[a-z-]{1,32}$/.test(progress.code) ? progress.code : 'job';
           throw Object.assign(new Error(progress.error || t('couldNotTranslateImage')), { code });
         }
-        if (progress.status === 'cancelled') { restore(); return ''; }
-        if (progress.status === 'done') { await show(state, progress.result, generation, pixels, expectedSource, keptImage); return ''; }
+        if (progress.status === 'cancelled') {
+          restore();
+          return '';
+        }
+        if (progress.status === 'done') {
+          await show(state, progress.result, generation, pixels, expectedSource, keptImage);
+          return '';
+        }
         setMode(state, 'busy', progress.label || t('workingEllipsis'));
         await wait(state, 1000);
         if (generation !== state.generation) return '';
@@ -1003,25 +1284,39 @@
     } catch (error) {
       if (generation !== state.generation) return '';
       if (state.jobId && !pageLeft && page === pageId) message('CANCEL_JOB', { id: state.jobId, page }).catch(() => {});
-      if (!current(state, expectedSource)) { restore(); return ''; }
+      if (!current(state, expectedSource)) {
+        restore();
+        return '';
+      }
       // The user pressed Stop for this tab or this image: not a failure of this image.
-      if (error.code === 'stopped') { restore(); return 'stopped'; }
-      if (error.code === 'cancelled') { restore(); return ''; }
+      if (error.code === 'stopped') {
+        restore();
+        return 'stopped';
+      }
+      if (error.code === 'cancelled') {
+        restore();
+        return '';
+      }
       const lostConnection = ['no-app', 'not-paired', 'many', 'client-version', 'unverified'].includes(error.code);
       if (Object.hasOwn(error, 'translator') || lostConnection) {
         healthRequest++;
         showTranslator(error.translator ?? null);
       }
-      if (lostConnection || error.code === 'translator-changed' || error.code === 'translator-unknown') translatorRejections++;
+      if (lostConnection || error.code === 'translator-changed' || error.code === 'translator-unknown')
+        translatorRejections++;
       const code = error.code || '';
       setMode(state, 'error', error.message || t('couldNotTranslateImage'), code);
       return code;
     } finally {
       if (generation === state.generation) {
-        state.jobId = null; state.jobPage = null;
-        state.submission = null; state.submissionPage = null;
-        state.turnGen = null; state.stopCeiling = null;
-        state.bitmap?.close(); state.bitmap = null;
+        state.jobId = null;
+        state.jobPage = null;
+        state.submission = null;
+        state.submissionPage = null;
+        state.turnGen = null;
+        state.stopCeiling = null;
+        state.bitmap?.close();
+        state.bitmap = null;
         trimPictures();
       }
     }
@@ -1029,11 +1324,15 @@
 
   /** Draws a job's result; `pixels` is the fingerprint of the image sent. */
   async function show(state, result, generation, pixels, expectedSource, sourceImage = null) {
-    if (!Array.isArray(result?.regions)) throw Object.assign(new Error(t('appReturnedInvalidResult')), { code: 'job' });
+    if (!Array.isArray(result?.regions))
+      throw Object.assign(new Error(t('appReturnedInvalidResult')), { code: 'job' });
     if (!result.regions.length) {
       clearCanvas(state);
       clearSourceImage(state);
-      Object.assign(state, { result: null, pixels: null, showing: false, stale: false, evicted: false, smallText: 0, exportError: '', editorError: '' });
+      Object.assign(state, {
+        result: null, pixels: null, showing: false, stale: false, evicted: false,
+        smallText: 0, exportError: '', editorError: ''
+      });
       setMode(state, 'error', result.warnings?.[0] || t('noTextFoundImage'), 'no-text');
       return;
     }
@@ -1041,7 +1340,10 @@
     let rendered;
     try {
       if (generation !== state.generation) return;
-      if (!current(state, expectedSource)) { setMode(state, state.result ? 'done' : 'idle'); return; }
+      if (!current(state, expectedSource)) {
+        setMode(state, state.result ? 'done' : 'idle');
+        return;
+      }
       rendered = renderer.render(state.bitmap, result.regions, drawOptions(result));
     } finally {
       release();
@@ -1053,7 +1355,10 @@
     setSourceImage(state, sourceImage);
     state.item.prepend(rendered.canvas);
     if (shownNow(state)) state.lastShown = nowMono();
-    Object.assign(state, { result, pixels, showing: true, stale: false, font: settings.fontFamily, smallText: rendered.smallText || 0, exportError: '', editorError: '' });
+    Object.assign(state, {
+      result, pixels, showing: true, stale: false, font: settings.fontFamily,
+      smallText: rendered.smallText || 0, exportError: '', editorError: ''
+    });
     setMode(state, 'done');
     trimPictures();
     scheduleLayout();
@@ -1094,7 +1399,8 @@
         // editor opens on the bytes that were translated, if they are kept.
         if (result && readPixels !== state.pixels) {
           if (!state.stale) markStale(state);
-          bitmap.close(); bitmap = null;
+          bitmap.close();
+          bitmap = null;
           if (!state.sourceImage) {
             state.editorError = t('imageChangedCannotOpenEditor');
             draw(state);
@@ -1109,7 +1415,10 @@
       if (result) release = await renderer.prepareResult(result);
       if (!stillMine()) return;
       const held = release;
-      if (state.editorError) { state.editorError = ''; draw(state); }
+      if (state.editorError) {
+        state.editorError = '';
+        draw(state);
+      }
       activeEditor = overlay.editor(root, {
         bitmap, result, font: () => settings.fontFamily,
         canDownload: () => !pageLeft && pageId === startPage && generation === state.generation,
@@ -1123,21 +1432,34 @@
             setCanvas(state, canvas);
             setSourceImage(state, inputImage);
             state.item.prepend(canvas);
-            Object.assign(state, { result: nextResult, pixels, showing: true, font: settings.fontFamily, smallText: smallText || 0, exportError: '', editorError: '' });
+            Object.assign(state, {
+              result: nextResult, pixels, showing: true, font: settings.fontFamily,
+              smallText: smallText || 0, exportError: '', editorError: ''
+            });
           } else {
             clearCanvas(state);
             clearSourceImage(state);
-            Object.assign(state, { result: null, pixels: null, showing: false, stale: false, evicted: false, font: settings.fontFamily, smallText: 0, exportError: '', editorError: '' });
+            Object.assign(state, {
+              result: null, pixels: null, showing: false, stale: false, evicted: false,
+              font: settings.fontFamily, smallText: 0, exportError: '', editorError: ''
+            });
           }
           setMode(state, translated ? 'done' : 'idle');
           trimPictures();
           scheduleLayout();
         },
-        onClose: () => { activeEditor = null; editing = null; held?.(); trimPictures(); state.toolbar.querySelector('button')?.focus?.({ preventScroll: true }); }
+        onClose: () => {
+          activeEditor = null;
+          editing = null;
+          held?.();
+          trimPictures();
+          state.toolbar.querySelector('button')?.focus?.({ preventScroll: true });
+        }
       });
       positionViewportBox(activeEditor);
       editing = state;
-      bitmap = null; release = null;
+      bitmap = null;
+      release = null;
     } catch (error) {
       // A newer request, a job started or a reset meanwhile owns the image now: its state stays.
       if (stillMine()) {
@@ -1157,7 +1479,8 @@
   function attach(element, force = false) {
     const img = imageSources.of(element);
     if (states.has(img.element)) return states.get(img.element);
-    if (!img.valid || !img.complete || !img.naturalWidth || (!force && (img.naturalWidth < settings.minWidth || img.naturalHeight < settings.minHeight))) return null;
+    if (!img.valid || !img.complete || !img.naturalWidth
+      || (!force && (img.naturalWidth < settings.minWidth || img.naturalHeight < settings.minHeight))) return null;
     const item = overlay.el('div', 'ml-item'), toolbar = overlay.el('div', 'ml-toolbar');
     item.append(toolbar);
     root.append(item);
@@ -1188,28 +1511,45 @@
     positionViewportBox(activeDialog, origin);
     for (const [element, state] of states) {
       const img = state.img;
-      if (!img.isConnected || !img.valid) { reset(state); resize.unobserve(element); visibility?.unobserve(element); state.item.remove(); states.delete(element); continue; }
+      if (!img.isConnected || !img.valid) {
+        reset(state);
+        resize.unobserve(element);
+        visibility?.unobserve(element);
+        state.item.remove();
+        states.delete(element);
+        continue;
+      }
       const currentSource = sourceOf(img);
-      if (state.source !== currentSource) { state.selected = true; reset(state); }
+      if (state.source !== currentSource) {
+        state.selected = true;
+        reset(state);
+      }
       state.shownSource = currentSource;
       const rect = element.getBoundingClientRect(), css = getComputedStyle(element);
-      const shown = settings.enabled && rect.width > 20 && rect.height > 20 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth
+      const shown = settings.enabled && rect.width > 20 && rect.height > 20 && rect.bottom > 0 && rect.right > 0
+        && rect.top < innerHeight && rect.left < innerWidth
         && css.visibility !== 'hidden' && css.display !== 'none' && opacityOf(element) >= MIN_OPACITY;
       state.item.hidden = !shown;
       if (!shown) continue;
-      const scaleX = img.offsetWidth ? rect.width / img.offsetWidth : 1, scaleY = img.offsetHeight ? rect.height / img.offsetHeight : 1;
-      const padLeft = parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft), padTop = parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop);
+      const scaleX = img.offsetWidth ? rect.width / img.offsetWidth : 1,
+        scaleY = img.offsetHeight ? rect.height / img.offsetHeight : 1;
+      const padLeft = parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft),
+        padTop = parseFloat(css.borderTopWidth) + parseFloat(css.paddingTop);
       const left = rect.left + padLeft * scaleX, top = rect.top + padTop * scaleY;
-      const width = Math.max(0, rect.width - (padLeft + parseFloat(css.borderRightWidth) + parseFloat(css.paddingRight)) * scaleX);
-      const height = Math.max(0, rect.height - (padTop + parseFloat(css.borderBottomWidth) + parseFloat(css.paddingBottom)) * scaleY);
-      Object.assign(state.item.style, { left: `${left - origin.left}px`, top: `${top - origin.top}px`, width: `${width}px`, height: `${height}px`, borderRadius: css.borderRadius });
-      // Clip to scrolling containers, as the image itself is clipped.
-      let clipLeft = 0, clipTop = 0, clipRight = innerWidth, clipBottom = innerHeight;
-      for (let parent = img.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-        const pcss = getComputedStyle(parent), bounds = parent.getBoundingClientRect();
-        if (/(hidden|clip|scroll|auto)/.test(pcss.overflowX)) { clipLeft = Math.max(clipLeft, bounds.left); clipRight = Math.min(clipRight, bounds.right); }
-        if (/(hidden|clip|scroll|auto)/.test(pcss.overflowY)) { clipTop = Math.max(clipTop, bounds.top); clipBottom = Math.min(clipBottom, bounds.bottom); }
-      }
+      const width = Math.max(
+        0, rect.width - (padLeft + parseFloat(css.borderRightWidth) + parseFloat(css.paddingRight)) * scaleX
+      );
+      const height = Math.max(
+        0, rect.height - (padTop + parseFloat(css.borderBottomWidth) + parseFloat(css.paddingBottom)) * scaleY
+      );
+      Object.assign(state.item.style, {
+        left: `${left - origin.left}px`, top: `${top - origin.top}px`,
+        width: `${width}px`, height: `${height}px`, borderRadius: css.borderRadius
+      });
+      // Clip to the part of the image the page shows, as the image itself is clipped.
+      const {
+        left: clipLeft, top: clipTop, right: clipRight, bottom: clipBottom
+      } = visibleBox(element);
       const insetTop = Math.max(0, clipTop - top), insetRight = Math.max(0, left + width - clipRight);
       const insetBottom = Math.max(0, top + height - clipBottom), insetLeft = Math.max(0, clipLeft - left);
       state.item.style.clipPath = `inset(${insetTop}px ${insetRight}px ${insetBottom}px ${insetLeft}px)`;
@@ -1233,7 +1573,12 @@
     markPointed();
     trimPictures();
   }
-  function scheduleLayout() { if (!framePending) { framePending = true; requestAnimationFrame(layout); } }
+  function scheduleLayout() {
+    if (!framePending) {
+      framePending = true;
+      requestAnimationFrame(layout);
+    }
+  }
 
   // The pointer's last place in the viewport, or null once it left the page. Checked
   // on every move (not on the next frame), so the toolbar is there before a quick
@@ -1243,11 +1588,16 @@
   function markPointed() {
     for (const state of states.values()) {
       const r = state.item.getBoundingClientRect();
-      const inside = pointer !== null && !state.item.hidden && pointer.x >= r.left && pointer.x < r.right && pointer.y >= r.top && pointer.y < r.bottom;
+      const inside = pointer !== null && !state.item.hidden && pointer.x >= r.left && pointer.x < r.right
+        && pointer.y >= r.top && pointer.y < r.bottom;
       state.item.classList.toggle('is-pointed', inside);
     }
   }
-  function pointAt(event) { if (!event.isTrusted) return; pointer = { x: event.clientX, y: event.clientY }; markPointed(); }
+  function pointAt(event) {
+    if (!event.isTrusted) return;
+    pointer = { x: event.clientX, y: event.clientY };
+    markPointed();
+  }
 
   const observedRoots = new WeakSet();
   let observer;
@@ -1260,12 +1610,22 @@
       if (scope === document || observedRoots.has(scope)) continue;
       observedRoots.add(scope);
       scope.addEventListener('load', scheduleScan, true);
-      observer.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset', 'sizes', 'style', 'class', 'width', 'height'] });
+      observer.observe(scope, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['src', 'srcset', 'sizes', 'style', 'class', 'width', 'height']
+      });
     }
     scheduleLayout();
     panel.refresh();
   }
-  function scheduleScan() { if (!scanPending) { scanPending = true; setTimeout(scan, 150); } }
+  function scheduleScan() {
+    if (!scanPending) {
+      scanPending = true;
+      setTimeout(scan, 150);
+    }
+  }
   const resize = new ResizeObserver(scheduleLayout);
   // Root-viewport visibility via IntersectionObserver in every frame: used by
   // subframe visibleStates and by shownNow() for canvas eviction/redisplay.
@@ -1294,7 +1654,8 @@
   function contextTarget(path) {
     for (const node of path) {
       if (!node || typeof node !== 'object' || !('tagName' in node) || node === host) continue;
-      if (node instanceof HTMLImageElement || (typeof HTMLCanvasElement === 'function' && node instanceof HTMLCanvasElement)) return node;
+      if (node instanceof HTMLImageElement
+        || (typeof HTMLCanvasElement === 'function' && node instanceof HTMLCanvasElement)) return node;
       if (['SCRIPT', 'STYLE', 'LINK', 'META', 'SVG', 'VIDEO', 'HTML', 'BODY'].includes(node.tagName)) continue;
       const img = imageSources.of(node);
       if (img && img.kind === 'background' && img.valid) return node;
@@ -1314,28 +1675,55 @@
 
   function summary() {
     const all = [...states.values()];
-    return { count: all.length, visible: visibleStates(ordered()).length, busy: all.filter(state => state.mode === 'busy').length, done: all.filter(state => state.mode === 'done').length, enabled: settings.enabled, translatorRejections };
+    return {
+      count: all.length,
+      visible: visibleStates(ordered()).length,
+      busy: all.filter(state => state.mode === 'busy').length,
+      done: all.filter(state => state.mode === 'done').length,
+      enabled: settings.enabled,
+      translatorRejections
+    };
   }
 
   async function init() {
     settings = await loadSettings();
     applyLook(settings, root);
     observer = new MutationObserver(records => {
-      if (records.some(record => record.target !== host && !host.contains(record.target))) { scheduleScan(); scheduleLayout(); }
+      if (records.some(record => record.target !== host && !host.contains(record.target))) {
+        scheduleScan();
+        scheduleLayout();
+      }
     });
-    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset', 'sizes', 'style', 'class', 'width', 'height'] });
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['src', 'srcset', 'sizes', 'style', 'class', 'width', 'height']
+    });
     hostObserver = new MutationObserver(() => scheduleLayout());
     hostObserver.observe(host, { attributes: true, attributeFilter: ['style', 'class'] });
     document.addEventListener('load', event => { if (event.target instanceof HTMLImageElement) scheduleScan(); }, true);
     document.addEventListener('contextmenu', recordContextMenu, true);
-    addEventListener('scroll', () => { scheduleLayout(); scheduleScan(); }, { passive: true, capture: true });
-    addEventListener('resize', () => { scheduleLayout(); scheduleScan(); }, { passive: true });
+    addEventListener('scroll', () => {
+      scheduleLayout();
+      scheduleScan();
+    }, { passive: true, capture: true });
+    addEventListener('resize', () => {
+      scheduleLayout();
+      scheduleScan();
+    }, { passive: true });
     // A touch has no hover: a tap on an image shows its toolbar until a tap elsewhere.
     addEventListener('pointermove', pointAt, { passive: true, capture: true });
     addEventListener('pointerdown', pointAt, { passive: true, capture: true });
-    document.addEventListener('pointerout', event => { if (event.isTrusted && !event.relatedTarget) { pointer = null; markPointed(); } }, { passive: true, capture: true });
+    document.addEventListener('pointerout', event => {
+      if (event.isTrusted && !event.relatedTarget) {
+        pointer = null;
+        markPointed();
+      }
+    }, { passive: true, capture: true });
     // An image that fades in gets its toolbar once it is there.
-    for (const name of ['transitionend', 'animationend']) addEventListener(name, scheduleLayout, { passive: true, capture: true });
+    for (const name of ['transitionend', 'animationend'])
+      addEventListener(name, scheduleLayout, { passive: true, capture: true });
     addEventListener('pagehide', event => {
       if (!event?.isTrusted || pageLeft) return;
       const leaving = pageId;
@@ -1352,7 +1740,9 @@
       revive(true);
     });
     // Back on the page: the translator, language or look may have changed.
-    document.addEventListener('visibilitychange', event => { if (event?.isTrusted && !document.hidden) void refreshTranslator(); });
+    document.addEventListener('visibilitychange', event => {
+      if (event?.isTrusted && !document.hidden) void refreshTranslator();
+    });
     api.storage.onChanged.addListener(async (changes, area) => {
       if (area !== 'local' || !changes.settings) return;
       const next = await loadSettings();
@@ -1371,15 +1761,26 @@
       if (refont) activeEditor?.refresh();
       // A new interface language redraws every toolbar and the panel; a
       // translation itself stays, it is in the target language.
-      if (relabel) { for (const state of states.values()) overlay.drawToolbar(state, hooks, translator); panel.relabel(); activeEditor?.relabel(); }
-      if (!settings.enabled) { stopAll(); closePanel(); }
-      scan(); scheduleLayout();
+      if (relabel) {
+        for (const state of states.values()) overlay.drawToolbar(state, hooks, translator);
+        panel.relabel();
+        activeEditor?.relabel();
+      }
+      if (!settings.enabled) {
+        stopAll();
+        closePanel();
+      }
+      scan();
+      scheduleLayout();
     });
     api.runtime.onMessage.addListener((request, sender, sendResponse) => {
       if (sender.id !== api.runtime.id) return false;
       revive();
       if (request.type === 'PAGE') {
-        if (request.action === 'WHO') { sendResponse({ page: pageId }); return false; }
+        if (request.action === 'WHO') {
+          sendResponse({ page: pageId });
+          return false;
+        }
         if (request.action === 'ANNOUNCE') {
           const alreadyPending = registrationState.status === 'pending' && registrationState.page === pageId;
           if (!pageLeft && !alreadyPending) {
@@ -1412,7 +1813,10 @@
           const finish = (opened, closeIfFailed = true) => {
             if (done) return;
             done = true;
-            if (timer !== null) { clearTimeout(timer); timer = null; }
+            if (timer !== null) {
+              clearTimeout(timer);
+              timer = null;
+            }
             if (cancelPanelCheck === abort) cancelPanelCheck = null;
             try { io?.disconnect?.(); } catch { /* ignore */ }
             const stillMine = token === panelCheckToken && !pageLeft && settings.enabled && usable() && panel.isOpen;
@@ -1478,7 +1882,10 @@
         }
       }
       const state = target && settings.enabled ? attach(target, true) : null;
-      if (state) { scheduleLayout(); void start(state, false, translator, sourceOf(state.img), request.stopGen); }
+      if (state) {
+        scheduleLayout();
+        void start(state, false, translator, sourceOf(state.img), request.stopGen);
+      }
       else if (target && !settings.enabled) message('OPEN_OPTIONS').catch(() => {});
       sendResponse({ ok: Boolean(state) });
       return false;

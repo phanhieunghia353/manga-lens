@@ -68,6 +68,60 @@ export const attribute = (node, name) => { const list = node.attributes || []; c
 export const text = node => [...walk(node)].filter(item => item.nodeType === 3).map(item => item.nodeValue).join('');
 export const byLabel = (root, name, label) => all(root).filter(node => node.nodeName === name && attribute(node, 'aria-label') === label);
 
+/** Runs app.ps1 on the app this run started: `start <exe>` first, then any other command. */
+export function appRunner() {
+  const appRun = (...args) => {
+    // A new start forgets the app of an earlier one; a failed start ends the run
+    // (every later call would have no app of its own to act on).
+    if (args[0] === 'start') { delete process.env.MANGA_LENS_QA_PID; delete process.env.MANGA_LENS_QA_START; }
+    let output;
+    try { output = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(here, 'app.ps1'), ...args], { encoding: 'utf8', timeout: 120000 }).trim(); }
+    catch (error) {
+      const failure = 'app.ps1 failed: ' + String(error.stdout || error.message).split(/\r?\n/).filter(Boolean).slice(-3).join(' ');
+      if (args[0] === 'start') throw new Error(failure);
+      return failure;
+    }
+    // Every later app.ps1 call acts only on the app this run started (another
+    // Manga Lens window, such as the user's own, may be open): its PID and its
+    // start time, since Windows can reuse a PID once that process has ended.
+    if (args[0] === 'start') {
+      const started = /started pid (\d+) at (\d+)/.exec(output);
+      if (!started) throw new Error('the app did not start: ' + output);
+      process.env.MANGA_LENS_QA_PID = started[1];
+      process.env.MANGA_LENS_QA_START = started[2];
+    }
+    return output;
+  };
+  return appRun;
+}
+
+/** The app in Vietnamese with its guide closed and its models running: the GGUF
+    is picked and loaded when the app has none yet. */
+export async function prepareApp(appRun, opts, check) {
+  let texts = appRun('texts');
+  if (/Bước 1 \/ 4|Step 1 of 4/.test(texts)) {
+    console.log(appRun('press', 'Ti*ng Vi*t'));
+    await sleep(800);
+    console.log(appRun('press', 'B* qua h*ng d*n'));
+  } else if (/\| Models \|/.test(texts)) {
+    console.log(appRun('press', 'Language & theme'));
+    console.log(appRun('press', 'Ti*ng Vi*t'));
+  }
+  await sleep(800);
+  texts = appRun('texts');
+  // No model yet: pick it and save. A saved model is loading already: wait.
+  if (/Chọn model dịch để bắt đầu/.test(texts)) {
+    if (!opts.gguf) throw new Error('--gguf is required: the app has no translation model yet');
+    console.log(appRun('pick', opts.gguf).slice(0, 100));
+    console.log(appRun('press', 'L*u v* n*p model'));
+  }
+  if (!/Sẵn sàng dịch/.test(texts)) console.log(appRun('wait', 'S*n s*ng d*ch', 600));
+  check('setup: the app runs in Vietnamese with its models', /Sẵn sàng dịch/.test(appRun('texts')));
+}
+
+/** The code the app's pairing bar shows (12 letters in groups of four), or ''. */
+export const pairingCode = texts => (texts.match(/(?:gõ mã|type the code) ([2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4})/) || [])[1] || '';
+
 /** Starts the browser and the page; `run(h)` does the flow; results go to `<out>/results.json`.
     `extra.args`: more browser arguments; `extra.route(request, response)`: pages of the flow's own (true when answered). */
 export async function harness(name, run, extra = {}) {
@@ -99,26 +153,7 @@ export async function harness(name, run, extra = {}) {
   await new Promise(resolve => site.listen(0, '127.0.0.1', resolve));
   const siteUrl = `http://127.0.0.1:${site.address().port}/`;
 
-  const appRun = (...args) => {
-    // A new start forgets the app of an earlier one; a failed start ends the run
-    // (every later call would have no app of its own to act on).
-    if (args[0] === 'start') delete process.env.MANGA_LENS_QA_PID;
-    let output;
-    try { output = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(here, 'app.ps1'), ...args], { encoding: 'utf8', timeout: 120000 }).trim(); }
-    catch (error) {
-      const failure = 'app.ps1 failed: ' + String(error.stdout || error.message).split(/\r?\n/).filter(Boolean).slice(-3).join(' ');
-      if (args[0] === 'start') throw new Error(failure);
-      return failure;
-    }
-    // Every later app.ps1 call acts only on the app this run started (another
-    // Manga Lens window, such as the user's own, may be open).
-    if (args[0] === 'start') {
-      const pid = /started pid (\d+)/.exec(output)?.[1];
-      if (!pid) throw new Error('the app did not start: ' + output);
-      process.env.MANGA_LENS_QA_PID = pid;
-    }
-    return output;
-  };
+  const appRun = appRunner();
 
   // The app first, so that the welcome page finds it; closed again at the end.
   console.log(appRun('start', opts.exe));
@@ -263,7 +298,7 @@ export async function harness(name, run, extra = {}) {
       app: appRun,
       appTexts: () => appRun('texts'),
       /** The code the app's pairing bar shows (12 letters in groups of four), or ''. */
-      appCode: () => (appRun('texts').match(/(?:gõ mã|type the code) ([2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4})/) || [])[1] || '',
+      appCode: () => pairingCode(appRun('texts')),
       /** A well-formed code that is not `code`. */
       wrongCode: code => (code[0] === '2' ? '3' : '2') + code.slice(1),
       /** Types `code` into the pairing form of an extension page and sends it,
@@ -285,25 +320,7 @@ export async function harness(name, run, extra = {}) {
       /** For the flows after the guide: the app in Vietnamese, its guide closed,
           the models running and this browser paired through the welcome page. */
       async ready() {
-        let texts = h.appTexts();
-        if (/Bước 1 \/ 4|Step 1 of 4/.test(texts)) {
-          console.log(appRun('press', 'Ti*ng Vi*t'));
-          await sleep(800);
-          console.log(appRun('press', 'B* qua h*ng d*n'));
-        } else if (/\| Models \|/.test(texts)) {
-          console.log(appRun('press', 'Language & theme'));
-          console.log(appRun('press', 'Ti*ng Vi*t'));
-        }
-        await sleep(800);
-        texts = h.appTexts();
-        // No model yet: pick it and save. A saved model is loading already: wait.
-        if (/Chọn model dịch để bắt đầu/.test(texts)) {
-          if (!opts.gguf) throw new Error('--gguf is required: the app has no translation model yet');
-          console.log(appRun('pick', opts.gguf).slice(0, 100));
-          console.log(appRun('press', 'L*u v* n*p model'));
-        }
-        if (!/Sẵn sàng dịch/.test(texts)) console.log(appRun('wait', 'S*n s*ng d*ch', 600));
-        check('setup: the app runs in Vietnamese with its models', /Sẵn sàng dịch/.test(h.appTexts()));
+        await prepareApp(appRun, opts, check);
         const welcome = await h.welcome();
         // The welcome page asks; the app shows a code; the code is typed back.
         const code = await h.waitFor(async () => (await h.evaluate(welcome.session, "!document.getElementById('pair-form').hidden")) && h.appCode(), 20) || '';

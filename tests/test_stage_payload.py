@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -111,7 +112,7 @@ class Pins(unittest.TestCase):
         for wheel in lock['wheels']:
             self.assertIn(f"{wheel['name']}=={wheel['version']}", requirements)
             self.assertNotIn(f"{wheel['name']}=={wheel['replaces']}", requirements)
-            self.assertIn(f"'{wheel['name']}':'{wheel['version']}'", probe)
+            self.assertRegex(probe, rf"'{re.escape(wheel['name'])}':\s*'{re.escape(wheel['version'])}'")
             self.assertTrue(wheel['url'].startswith('https://files.pythonhosted.org/') and wheel['url'].endswith('/' + wheel['file']))
 
 
