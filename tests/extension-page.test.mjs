@@ -338,12 +338,12 @@ async function setupPageHarness({
       },
       setAttribute(key, value) {
         attributes.set(key, String(value));
-        if (key === 'style' || key === 'class') notifyAttributeMutation(node, key);
+        if (key === 'style' || key === 'class' || key === 'open') notifyAttributeMutation(node, key);
       },
       getAttribute(key) { return attributes.get(key) ?? null; },
       removeAttribute(key) {
         attributes.delete(key);
-        if (key === 'style' || key === 'class') notifyAttributeMutation(node, key);
+        if (key === 'style' || key === 'class' || key === 'open') notifyAttributeMutation(node, key);
       },
       addEventListener(event, callback, options) {
         const capture = typeof options === 'boolean' ? options : Boolean(options?.capture);
@@ -473,11 +473,17 @@ async function setupPageHarness({
     return img;
   });
 
+  let topModals = [];
+  let fullscreenEl = null;
   const document = {
     documentElement: docEl,
     body,
     images: imgs,
     hidden: false,
+    get fullscreenElement() { return fullscreenEl; },
+    querySelectorAll(selector) {
+      return String(selector).includes(':modal') ? [...topModals] : [];
+    },
     createElement: makeNode,
     createElementNS: (_, tag) => makeNode(tag),
     addEventListener(event, cb) {
@@ -665,6 +671,11 @@ async function setupPageHarness({
     for (const cb of [...(documentListeners.get(type) || [])]) cb(ev);
   };
 
+  const setTopLayer = ({ modals = [], fullscreen = null } = {}) => {
+    topModals = [...modals];
+    fullscreenEl = fullscreen;
+  };
+
   return {
     docEl, body, host, shadow, root, imgs, sentMessages, decodedBitmaps, renderCalls, focusCalls, makeNode,
     setFetchHandler(fn) { fetchHandler = fn; },
@@ -674,7 +685,7 @@ async function setupPageHarness({
       if (fn) document.elementsFromPoint = fn;
       else delete document.elementsFromPoint;
     },
-    setComputed, clearComputed, dispatchDocument, flush, sendPage, summary, items, fireSettingsChange, runLayout, drainRaf, rafCount: () => rafCallbacks.length, gate
+    setTopLayer, setComputed, clearComputed, dispatchDocument, flush, sendPage, summary, items, fireSettingsChange, runLayout, drainRaf, rafCount: () => rafCallbacks.length, gate
   };
 }
 
@@ -1317,6 +1328,27 @@ test('Clip: per axis: overflowX hidden and overflowY visible clips only left and
   assert.equal(item.querySelector('.ml-toolbar').style.right, '58px');
 });
 
+test('Clip: the cut is at the inside of the border', async () => {
+  const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+  const ancestor = h.makeNode('div');
+  ancestor.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 200, width: 400, height: 200 });
+  h.setComputed(ancestor, {
+    display: 'block',
+    overflowX: 'hidden',
+    overflowY: 'hidden',
+    borderLeftWidth: '10px',
+    borderTopWidth: '20px',
+    borderRightWidth: '30px',
+    borderBottomWidth: '40px'
+  });
+  ancestor.append(h.imgs[0]);
+  h.body.append(ancestor);
+
+  h.runLayout();
+  assert.equal(h.items()[0].style.clipPath, 'inset(20px 30px 140px 10px)');
+  assert.equal(h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } }).queued, 1);
+});
+
 test('Containing block, absolute: skips non-containing ancestors until containing block, then clips above it', async () => {
   const setupAbs = async () => {
     const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
@@ -1850,4 +1882,363 @@ test('Image label: data: source on the page is relabelled from its bytes without
   const job = h.sentMessages.find(m => m.type === 'CREATE_JOB');
   assert.ok(job, 'expected CREATE_JOB to be sent');
   assert.equal(job.image, `data:image/webp;base64,${b64}`);
+});
+
+// ---- Fixed holders, paint containment, client box, base64 whitespace ----
+
+test('Fixed holder: checks exact will-change and contain tokens', async t => {
+  const cases = [
+    ['willChange transform-origin (not held)', { willChange: 'transform-origin' }, 'inset(0px 0px 0px 0px)'],
+    ['willChange auto (not held)', { willChange: 'auto' }, 'inset(0px 0px 0px 0px)'],
+    ['willChange opacity, transform (held)', { willChange: 'opacity, transform' }, 'inset(0px 0px 150px 0px)'],
+    ['willChange filter-x (not held)', { willChange: 'filter-x' }, 'inset(0px 0px 0px 0px)'],
+    ['contain inline-size layout (held)', { contain: 'inline-size layout' }, 'inset(0px 0px 150px 0px)'],
+    ['contain style (not held)', { contain: 'style' }, 'inset(0px 0px 0px 0px)'],
+    ['contain size (not held)', { contain: 'size' }, 'inset(0px 0px 0px 0px)']
+  ];
+
+  for (const [label, patch, expected] of cases) {
+    await t.test(label, async () => {
+      const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+      h.setComputed(h.imgs[0], { position: 'fixed' });
+      const anc = h.makeNode('div');
+      anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+      h.setComputed(anc, { display: 'block', overflowX: 'hidden', overflowY: 'hidden', ...patch });
+      anc.append(h.imgs[0]);
+      h.body.append(anc);
+      h.runLayout();
+      assert.equal(h.items()[0].style.clipPath, expected);
+    });
+  }
+});
+
+test('Paint containment: clips block ancestors even with overflow visible, not inline', async t => {
+  const cases = [
+    ['contain paint', { display: 'block', contain: 'paint' }, 'inset(0px 0px 150px 0px)'],
+    ['contain strict', { display: 'block', contain: 'strict' }, 'inset(0px 0px 150px 0px)'],
+    ['contain content', { display: 'block', contain: 'content' }, 'inset(0px 0px 150px 0px)'],
+    ['contentVisibility auto', { display: 'block', contentVisibility: 'auto' }, 'inset(0px 0px 150px 0px)'],
+    ['contain none', { display: 'block', contain: 'none' }, 'inset(0px 0px 0px 0px)'],
+    ['inline with contain paint', { display: 'inline', contain: 'paint' }, 'inset(0px 0px 0px 0px)']
+  ];
+
+  for (const [label, patch, expected] of cases) {
+    await t.test(label, async () => {
+      const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+      const anc = h.makeNode('div');
+      anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 150, width: 400, height: 150 });
+      h.setComputed(anc, { overflowX: 'visible', overflowY: 'visible', ...patch });
+      anc.append(h.imgs[0]);
+      h.body.append(anc);
+      h.runLayout();
+      assert.equal(h.items()[0].style.clipPath, expected);
+    });
+  }
+});
+
+test('Client box: a clipping ancestor uses scaled client box when client metrics are present', async t => {
+  await t.test('unscaled client box (sx = sy = 1)', async () => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 200, width: 400, height: 200 });
+    anc.offsetWidth = 400;
+    anc.offsetHeight = 200;
+    anc.clientLeft = 5;
+    anc.clientTop = 5;
+    anc.clientWidth = 375;
+    anc.clientHeight = 190;
+    h.setComputed(anc, { display: 'block', overflowX: 'hidden', overflowY: 'hidden' });
+    anc.append(h.imgs[0]);
+    h.body.append(anc);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(5px 20px 105px 5px)');
+  });
+
+  await t.test('scaled client box (sx = sy = 0.5)', async () => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const anc = h.makeNode('div');
+    anc.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100 });
+    anc.offsetWidth = 400;
+    anc.offsetHeight = 200;
+    anc.clientLeft = 5;
+    anc.clientTop = 5;
+    anc.clientWidth = 375;
+    anc.clientHeight = 190;
+    h.setComputed(anc, { display: 'block', overflowX: 'hidden', overflowY: 'hidden' });
+    anc.append(h.imgs[0]);
+    h.body.append(anc);
+    h.runLayout();
+    assert.equal(h.items()[0].style.clipPath, 'inset(2.5px 210px 202.5px 2.5px)');
+  });
+});
+
+test('Image label: CREATE_JOB strips ASCII whitespace from relabelled base64 and keeps unknown bytes unchanged', async t => {
+  await t.test('WebP bytes with internal whitespace labelled image/jpeg are relabelled and stripped', async () => {
+    const b64 = webpPayload();
+    const withWs = b64.match(/.{1,8}/g).join('\n ');
+    assert.equal(
+      await submitWithFetch(`data:image/jpeg;base64,${withWs}`),
+      `data:image/webp;base64,${b64}`
+    );
+  });
+
+  await t.test('WebP bytes with leading whitespace before signature labelled image/jpeg are relabelled and stripped', async () => {
+    const b64 = webpPayload();
+    assert.equal(
+      await submitWithFetch(`data:image/jpeg;base64,\n \t\r\f${b64}`),
+      `data:image/webp;base64,${b64}`
+    );
+  });
+
+  await t.test('unknown bytes with whitespace labelled image/png are sent unchanged', async () => {
+    const b64 = Buffer.from('not an image at all, just text....', 'ascii').toString('base64');
+    const withWs = b64.match(/.{1,8}/g).join('\n ');
+    const url = `data:image/png;base64,${withWs}`;
+    assert.equal(await submitWithFetch(url), url);
+  });
+});
+
+// ---- The overlay inside a modal dialog or the fullscreen element ----
+
+test('Top-layer overlay: modal dialog moves host into M, hides outside items, and TRANSLATE_VISIBLE queues only images inside M', async () => {
+  const h = await setupPageHarness({
+    initialImages: ['https://comic.example/1.png', 'https://comic.example/2.png']
+  });
+  const M = h.makeNode('dialog');
+  M.append(h.imgs[0]);
+  h.body.append(M);
+
+  h.setTopLayer({ modals: [M] });
+  h.runLayout();
+
+  assert.equal(h.host.parentElement, M);
+  assert.equal(h.items()[0].hidden, false);
+  assert.equal(h.items()[1].hidden, true);
+
+  const reply = h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } });
+  assert.equal(reply.queued, 1);
+  await h.flush();
+  assert.deepEqual(
+    h.sentMessages.filter(m => m.type === 'FETCH_IMAGE').map(m => m.url),
+    ['https://comic.example/1.png']
+  );
+});
+
+test('Top-layer overlay: closing the modal moves host back to docEl last child, shows outside items, and TRANSLATE_VISIBLE queues both', async () => {
+  const h = await setupPageHarness({
+    initialImages: ['https://comic.example/1.png', 'https://comic.example/2.png']
+  });
+  const M = h.makeNode('dialog');
+  M.append(h.imgs[0]);
+  h.body.append(M);
+
+  h.setTopLayer({ modals: [M] });
+  h.runLayout();
+  assert.equal(h.host.parentElement, M);
+  assert.equal(h.items()[1].hidden, true);
+
+  h.setTopLayer({});
+  h.runLayout();
+
+  assert.equal(h.host.parentElement, h.docEl);
+  assert.equal(h.docEl.children.at(-1), h.host);
+  assert.equal(h.items()[0].hidden, false);
+  assert.equal(h.items()[1].hidden, false);
+
+  const reply = h.sendPage('TRANSLATE_VISIBLE', { translator: { mode: 'local' } });
+  assert.equal(reply.queued, 2);
+  await h.flush();
+  assert.deepEqual(
+    h.sentMessages.filter(m => m.type === 'FETCH_IMAGE').map(m => m.url),
+    ['https://comic.example/1.png', 'https://comic.example/2.png']
+  );
+});
+
+test('Top-layer overlay: fullscreen DIV hosts overlay, while IMG or VIDEO fullscreenElement keeps host under docEl', async t => {
+  await t.test('DIV fullscreenElement moves host into F', async () => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const F = h.makeNode('div');
+    F.append(h.imgs[0]);
+    h.body.append(F);
+
+    h.setTopLayer({ fullscreen: F });
+    h.runLayout();
+    assert.equal(h.host.parentElement, F);
+  });
+
+  await t.test('IMG fullscreenElement keeps host under docEl', async () => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    h.setTopLayer({ fullscreen: h.imgs[0] });
+    h.runLayout();
+    assert.equal(h.host.parentElement, h.docEl);
+  });
+
+  await t.test('VIDEO fullscreenElement keeps host under docEl', async () => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const video = h.makeNode('video');
+    h.body.append(video);
+    h.setTopLayer({ fullscreen: video });
+    h.runLayout();
+    assert.equal(h.host.parentElement, h.docEl);
+  });
+});
+
+test('Top-layer overlay: modal is preferred over fullscreen, and the last of several modals is used', async () => {
+  const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+  const F = h.makeNode('div');
+  const A = h.makeNode('dialog');
+  const B = h.makeNode('dialog');
+  h.body.append(F, A, B);
+
+  h.setTopLayer({ modals: [A], fullscreen: F });
+  h.runLayout();
+  assert.equal(h.host.parentElement, A);
+
+  h.setTopLayer({ modals: [A, B], fullscreen: F });
+  h.runLayout();
+  assert.equal(h.host.parentElement, B);
+});
+
+test('Top-layer overlay: removing the modal containing the host returns host to docEl and keeps it usable', async () => {
+  const h = await setupPageHarness({
+    initialImages: ['https://comic.example/1.png', 'https://comic.example/2.png']
+  });
+  const M = h.makeNode('dialog');
+  M.append(h.imgs[0]);
+  h.body.append(M);
+
+  h.setTopLayer({ modals: [M] });
+  h.runLayout();
+  assert.equal(h.host.parentElement, M);
+  const item2 = h.items()[1];
+
+  M.remove();
+  h.setTopLayer({});
+  h.runLayout();
+
+  assert.equal(h.host.parentElement, h.docEl);
+  assert.equal(item2.hidden, false);
+
+  const translateBtn = item2.querySelector('.ml-toolbar').querySelector('button');
+  translateBtn.click();
+  await h.flush();
+  assert.deepEqual(
+    h.sentMessages.filter(m => m.type === 'FETCH_IMAGE').map(m => m.url),
+    ['https://comic.example/2.png']
+  );
+});
+
+test('Top-layer overlay: page moving or removing host by itself is not repaired and stays unusable', async t => {
+  await t.test('page appends host into non-modal div P -> stays in P and clicks do nothing', async () => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    const P = h.makeNode('div');
+    h.body.append(P);
+
+    P.append(h.host);
+    h.runLayout();
+
+    assert.equal(h.host.parentElement, P);
+    const translateBtn = h.items()[0].querySelector('.ml-toolbar').querySelector('button');
+    translateBtn.click();
+    await h.flush();
+    assert.deepEqual(h.sentMessages.filter(m => m.type === 'FETCH_IMAGE'), []);
+  });
+
+  await t.test('page removes host while no top box -> stays disconnected after runLayout', async () => {
+    const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+    h.host.remove();
+    assert.equal(h.host.isConnected, false);
+
+    h.runLayout();
+    assert.equal(h.host.isConnected, false);
+    assert.equal(h.host.parentElement, null);
+  });
+});
+
+test('Top-layer overlay: page moves host from top box B into non-top modal A -> host stays in A and overlay is unusable', async () => {
+  const h = await setupPageHarness({
+    initialImages: ['https://comic.example/1.png', 'https://comic.example/2.png']
+  });
+  const A = h.makeNode('dialog');
+  const B = h.makeNode('dialog');
+  A.append(h.imgs[0]);
+  B.append(h.imgs[1]);
+  h.body.append(A, B);
+
+  h.setTopLayer({ modals: [A, B] });
+  h.runLayout();
+  assert.equal(h.host.parentElement, B);
+
+  A.append(h.host);
+  h.runLayout();
+
+  assert.equal(h.host.parentElement, A);
+  h.items()[0].querySelector('.ml-toolbar').querySelector('button').click();
+  h.items()[1].querySelector('.ml-toolbar').querySelector('button').click();
+  await h.flush();
+  assert.deepEqual(h.sentMessages.filter(m => m.type === 'FETCH_IMAGE'), []);
+});
+
+test('Top-layer overlay: computed filter on host ancestor M makes overlay unusable, while filter on documentElement keeps it usable', async () => {
+  const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+  const M = h.makeNode('dialog');
+  M.append(h.imgs[0]);
+  h.body.append(M);
+
+  h.setTopLayer({ modals: [M] });
+  h.runLayout();
+  assert.equal(h.host.parentElement, M);
+
+  h.setComputed(M, { filter: 'blur(2px)' });
+  const translateBtn = h.items()[0].querySelector('.ml-toolbar').querySelector('button');
+  translateBtn.click();
+  await h.flush();
+  assert.deepEqual(h.sentMessages.filter(m => m.type === 'FETCH_IMAGE'), []);
+
+  h.clearComputed(M);
+  h.setComputed(h.docEl, { filter: 'url(#dark-reader) invert(1)' });
+  translateBtn.click();
+  await h.flush();
+  assert.deepEqual(
+    h.sentMessages.filter(m => m.type === 'FETCH_IMAGE').map(m => m.url),
+    ['https://comic.example/1.png']
+  );
+});
+
+test('Top-layer overlay: boxes around the top box do not count, the top box itself does', async () => {
+  const h = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+  const W = h.makeNode('div');
+  h.setComputed(W, { transform: 'matrix(1, 0, 0, 1, 0, 0)', opacity: '0.1', filter: 'blur(1px)' });
+  const M = h.makeNode('dialog');
+  M.append(h.imgs[0]);
+  W.append(M);
+  h.body.append(W);
+
+  h.setTopLayer({ modals: [M] });
+  h.runLayout();
+  assert.equal(h.host.parentElement, M);
+
+  h.items()[0].querySelector('.ml-toolbar').querySelector('button').click();
+  await h.flush();
+  assert.deepEqual(
+    h.sentMessages.filter(m => m.type === 'FETCH_IMAGE').map(m => m.url),
+    ['https://comic.example/1.png']
+  );
+
+  const h2 = await setupPageHarness({ initialImages: ['https://comic.example/1.png'] });
+  const secondWrapper = h2.makeNode('div');
+  h2.setComputed(secondWrapper, { transform: 'matrix(1, 0, 0, 1, 0, 0)', opacity: '0.1', filter: 'blur(1px)' });
+  const secondDialog = h2.makeNode('dialog');
+  secondDialog.append(h2.imgs[0]);
+  secondWrapper.append(secondDialog);
+  h2.body.append(secondWrapper);
+
+  h2.setTopLayer({ modals: [secondDialog] });
+  h2.runLayout();
+  assert.equal(h2.host.parentElement, secondDialog);
+
+  h2.setComputed(secondDialog, { transform: 'matrix(1, 0, 0, 1, 0, 0)' });
+  h2.items()[0].querySelector('.ml-toolbar').querySelector('button').click();
+  await h2.flush();
+  assert.deepEqual(h2.sentMessages.filter(m => m.type === 'FETCH_IMAGE'), []);
 });

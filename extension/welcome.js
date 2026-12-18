@@ -43,8 +43,12 @@
   async function askToPair() {
     // A hidden page asks nothing: the user left it (checked right before sending).
     if (document.hidden) return { status: 'hidden' };
+    // A Retry pressed while this request waits makes its answer old news: the
+    // check that Retry queued asks again and draws that answer instead.
+    const retries = retryCount;
     try {
       const answer = await message('PAIR_START');
+      if (retries !== retryCount) return { status: 'stale' };
       if (answer.status === 'paired') {
         pairRequest = null;
         return { status: 'paired' };
@@ -60,6 +64,7 @@
       pairRequest = null;
       return { status: 'error', message: t('askingAppPair') };
     } catch (error) {
+      if (retries !== retryCount) return { status: 'stale' };
       pairRequest = null;
       if (error.code === 'pairing-conflict') {
         pairConflict = true;
@@ -70,7 +75,7 @@
 
   // The code the user typed from the app window; the page waits while it is
   // sent. A refusal stays shown, over the checks every 2 s, until the next try.
-  let confirming = false, pairProblem = null, pairRequest = null, pairConflict = false;
+  let confirming = false, pairProblem = null, pairRequest = null, pairConflict = false, retryCount = 0;
   let lastView = null;
 
   /** Draws the stored state in the current interface language, independent of polling. */
@@ -164,7 +169,7 @@
       } else if (status.state === 'unpaired') {
         if (!pairConflict) {
           pairResult = await askToPair();
-          if (confirming || pairResult.status === 'hidden') return;
+          if (confirming || pairResult.status === 'hidden' || pairResult.status === 'stale') return;
           // Paired meanwhile: read the state again (below, once the busy flag
           // is cleared) instead of drawing an old one.
           paired = pairResult.status === 'paired' && !again;
@@ -220,6 +225,7 @@
     });
   }
   $('retry').addEventListener('click', () => {
+    retryCount += 1;
     pairConflict = false;
     pairProblem = null;
     if (busy) recheck = true;

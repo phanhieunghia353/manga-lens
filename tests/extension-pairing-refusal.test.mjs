@@ -243,3 +243,46 @@ test('welcome page forgets a refusal once paired', async () => {
   assert.equal(h.get('pair-text').textContent.includes(h.texts.vi.codeWrongSoAppEnded), false);
   assert.equal(h.get('pair-text').textContent.includes(h.texts.en.codeWrongSoAppEnded), false);
 });
+
+test('welcome page ignores pairing-conflict from an older PAIR_START after Retry and re-checks', async () => {
+  const pairGates = [];
+  const h = await welcomeHarness({
+    STATUS: () => unpaired(),
+    PAIR_START: () => {
+      const g = deferred();
+      pairGates.push(g);
+      return g.promise;
+    }
+  });
+  assert.equal(pairGates.length, 1);
+
+  // User presses Retry while the initial PAIR_START is still in flight.
+  h.get('retry').listeners.get('click')();
+  await flush();
+
+  // The older PAIR_START answers with pairing-conflict: must not enter conflict state,
+  // and must issue one new PAIR_START after the older check finishes.
+  pairGates[0].resolve({ ok: false, code: 'pairing-conflict', error: h.texts.vi.twoExtensionsAskedConnectSame });
+  await flush();
+
+  assert.equal(pairGates.length, 2);
+  assert.equal(h.get('pair-text').textContent.includes(h.texts.vi.twoExtensionsAskedConnectSame), false);
+
+  // A pairing-conflict answer to the PAIR_START sent after Retry still enters conflict state
+  // and stops further PAIR_START calls until the next Retry.
+  pairGates[1].resolve({ ok: false, code: 'pairing-conflict', error: h.texts.vi.twoExtensionsAskedConnectSame });
+  await flush();
+
+  assert.equal(h.get('pair-text').textContent.includes(h.texts.vi.twoExtensionsAskedConnectSame), true);
+  assert.equal(h.get('pair-form').hidden, true);
+
+  await h.poll();
+  assert.equal(pairGates.length, 2);
+
+  h.get('retry').listeners.get('click')();
+  await flush();
+  assert.equal(pairGates.length, 3);
+  pairGates[2].resolve({ ok: true, data: { status: 'pending', expiresIn: 120, request: 'req-3' } });
+  await flush();
+  assert.equal(h.get('pair-form').hidden, false);
+});

@@ -2,6 +2,13 @@
 
 Changes that matter to people who use Manga Lens. Versions follow `major.minor.patch`: a patch fixes, a minor adds.
 
+## 0.25.29 (December 2026)
+
+- **The Translate button works in a modal dialog and in full screen:** pictures shown in a dialog a site opens over the page, or in a full-screen reader, get a button you can press. Pictures behind such a dialog are left alone.
+- More exact placement of the button: boxes with paint containment and scroll bars are taken into account.
+- Retrying a pairing on the welcome page while an earlier attempt is still waiting no longer leaves the page stuck.
+- The release check also refuses packages with over-long names, links, private files named in another letter case, or an extension file the manifest names but the package lacks.
+
 ## 0.25.28 (December 2026)
 
 - **The Translate button shows on more comic sites:** pictures inside a link, in a box with `display: contents`, placed with `position: absolute` or `fixed`, or shown in a dialog or in full screen are no longer taken as hidden. Galleries that wrap each page in a link (and swap it for the full-size picture on a click) work again.

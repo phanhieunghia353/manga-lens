@@ -5,7 +5,7 @@
 // and any other Manga Lens are never touched.
 import { spawn, execFileSync } from 'node:child_process';
 import http from 'node:http';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -75,7 +75,9 @@ export function appRunner() {
     // (every later call would have no app of its own to act on).
     if (args[0] === 'start') { delete process.env.MANGA_LENS_QA_PID; delete process.env.MANGA_LENS_QA_START; }
     let output;
-    try { output = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(here, 'app.ps1'), ...args], { encoding: 'utf8', timeout: 120000 }).trim(); }
+    // `wait <pattern> <seconds>` may take its whole time; every other command is quick.
+    const limit = args[0] === 'wait' ? ((Number(args[2]) || 60) + 60) * 1000 : 120_000;
+    try { output = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(here, 'app.ps1'), ...args], { encoding: 'utf8', timeout: limit }).trim(); }
     catch (error) {
       const failure = 'app.ps1 failed: ' + String(error.stdout || error.message).split(/\r?\n/).filter(Boolean).slice(-3).join(' ');
       if (args[0] === 'start') throw new Error(failure);
@@ -126,9 +128,9 @@ export const pairingCode = texts => (texts.match(/(?:gõ mã|type the code) ([2-
     `extra.args`: more browser arguments; `extra.route(request, response)`: pages of the flow's own (true when answered). */
 export async function harness(name, run, extra = {}) {
   const opts = options();
-  const profile = path.join(opts.out, 'profile');
-  await rm(profile, { recursive: true, force: true });
+  // A folder of this run's own: nothing already in --out is ever removed.
   await mkdir(opts.out, { recursive: true });
+  const profile = await mkdtemp(path.join(opts.out, 'profile-'));
   const results = [];
   // Each result carries its local time, to match a failure with what happened on
   // the machine then (charger, display, sleep) in the Windows event log.
@@ -273,14 +275,16 @@ export async function harness(name, run, extra = {}) {
       },
       /** Tải ảnh PNG of an image, kept as `<out>/<file>`; its size in bytes (0 if none came). */
       async download(sessionId, index, file) {
-        await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: opts.out, eventsEnabled: true });
-        await rm(path.join(opts.out, 'manga-lens.png'), { force: true });
+        // Each download lands in a new folder of its own, removed afterwards.
+        const downloads = await mkdtemp(path.join(opts.out, 'download-'));
+        await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads, eventsEnabled: true });
         await h.menu(sessionId, index, 'Tải ảnh PNG');
         for (let i = 0; i < 40; i++) {
-          const data = await readFile(path.join(opts.out, 'manga-lens.png')).catch(() => null);
-          if (data && data.length > 1000) { await writeFile(path.join(opts.out, file), data); await rm(path.join(opts.out, 'manga-lens.png'), { force: true }); return data.length; }
+          const data = await readFile(path.join(downloads, 'manga-lens.png')).catch(() => null);
+          if (data && data.length > 1000) { await writeFile(path.join(opts.out, file), data); await rm(downloads, { recursive: true, force: true }); return data.length; }
           await sleep(250);
         }
+        await rm(downloads, { recursive: true, force: true });
         return 0;
       },
       /** Japanese, and Vietnamese letters, for checking the language of a text. */
@@ -325,7 +329,8 @@ export async function harness(name, run, extra = {}) {
         // The welcome page asks; the app shows a code; the code is typed back.
         const code = await h.waitFor(async () => (await h.evaluate(welcome.session, "!document.getElementById('pair-form').hidden")) && h.appCode(), 20) || '';
         if (code) await h.typeCode(welcome.session, code);
-        const paired = await h.waitFor(async () => /Đã ghép đôi|1 hồ sơ|Một hồ sơ/.test(h.appTexts()) || (await h.steps(welcome.session)).startsWith('done,done'), 20);
+        // This browser's own page must see the pairing: the app's count may be another profile's.
+        const paired = await h.waitFor(async () => (await h.steps(welcome.session)).startsWith('done,done'), 20);
         check('setup: this browser is paired from the welcome page with the code from the app', Boolean(code && paired), code);
         await sleep(2000);
         return welcome;

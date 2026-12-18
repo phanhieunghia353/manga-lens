@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import stat
 import struct
 import unicodedata
 import zipfile
@@ -38,7 +39,8 @@ REQUIRED = ['MangaLens.exe', 'Uninstall.exe', 'START-HERE.html', 'FILES-SHA256SU
             'app/dist/chromium/manifest.json', 'app/dist/firefox/manifest.json',
             'app/.runtime/ctd/source.zip', 'app/.runtime/ctd/vendor/LICENSE', 'app/.runtime/translator/LICENSE-llama.cpp']
 # Files a user's run creates; none may ship.
-PRIVATE = ['settings.json', 'paired-clients.json', 'installation-id', 'access-locked', 'app.lock', 'save-journal.json', 'auth-token', 'desktop-preferences.json', 'portable-location.json']
+PRIVATE = ['settings.json', 'paired-clients.json', 'installation-id', 'access-locked', 'app.lock', 'save-journal.json', 'auth-token',
+           'desktop-preferences.json', 'portable-location.json', 'preferences-v2.json', 'preferences.json']
 LIBRARIES = ['torch/__init__.py', 'torch/lib/torch_cpu.dll', 'manga_ocr/ocr.py', 'transformers/__init__.py', 'cv2/__init__.py', 'onnxruntime/__init__.py']
 
 
@@ -64,7 +66,8 @@ def verify_payload(archive, names):
         content = archive.read(app + path)
         assert len(content) == record['bytes'] and sha(content) == record['sha256'], path
         listed.add(path)
-    shipped = {name[len(app):] for name in names if name.startswith(app + '.runtime/')}
+    # As Windows compares names: an `.RUNTIME/` member is in the same folder and must be listed too.
+    shipped = {name[len(app):] for name in names if name.casefold().startswith((app + '.runtime/').casefold())}
     assert listed == shipped, f'payload.json and the ZIP differ: {sorted(listed ^ shipped)[:5]}'
 
     read = lambda name: json.loads(archive.read(app + 'reader/' + name))
@@ -128,8 +131,9 @@ def check_member_names(names, what):
     empty, '.' or '..' components, a device name in any component (also before
     an extension or spaces: 'NUL .txt'), a component ending in a dot or a space
     (Windows drops it, so 'a.js.' would land on 'a.js'), characters Windows
-    refuses, names equal after NFC normalisation and Unicode case folding, and
-    a file that is also a folder of another member."""
+    refuses, a component longer than Windows allows (255), names equal after
+    NFC normalisation and Unicode case folding, and a file that is also a
+    folder of another member."""
     seen = {}
     folders = set()
     for name in names:
@@ -138,7 +142,7 @@ def check_member_names(names, what):
             raise ValueError(f'{what}: bad member name {name!r}')
         for part in parts:
             if (part.split('.', 1)[0].rstrip(' ').upper() in RESERVED or part.endswith(('.', ' '))
-                    or not FORBIDDEN.isdisjoint(part)):
+                    or not FORBIDDEN.isdisjoint(part) or len(part) > 255):
                 raise ValueError(f'{what}: {name!r} is not a name Windows writes as stored')
         key = unicodedata.normalize('NFC', name).casefold()
         if key in seen:
@@ -149,6 +153,52 @@ def check_member_names(names, what):
     both = sorted(folders.intersection(seen))
     if both:
         raise ValueError(f'{what}: {seen[both[0]]!r} is a file and also a folder of another member')
+
+
+def check_member_kinds(infos, what):
+    """Every member is a regular file: no directory entry, and no Unix file type
+    other than none or a regular file (an extractor that honours the mode
+    would write a symbolic link or a folder instead)."""
+    for info in infos:
+        kind = stat.S_IFMT(info.external_attr >> 16)
+        if info.is_dir() or kind not in (0, stat.S_IFREG):
+            raise ValueError(f'{what}: {info.orig_filename!r} is not a regular file')
+
+
+def check_member_policy(names):
+    """What the portable ZIP may hold, compared as Windows compares names (case-insensitively)."""
+    runtime = (PREFIX + 'runtimes/python/').casefold()
+    private = {name.casefold() for name in PRIVATE}
+    for name in names:
+        parts = PurePosixPath(name).parts
+        folded = [part.casefold() for part in parts]
+        assert name.startswith(PREFIX) and '..' not in parts and ':' not in name and '\\' not in name, name
+        assert folded[-1] != '.env' and not name.casefold().endswith(('.gguf', '.partial', '.log')), name
+        # The pinned Python runtime ships the standard library's bytecode; nothing else may.
+        if not name.casefold().startswith(runtime):
+            assert '__pycache__' not in folded and not name.casefold().endswith('.pyc'), name
+        assert folded[-1] not in private, name
+        assert not (len(parts) > 3 and folded[2] == '.runtime' and folded[3] in ('cache', 'logs', 'temp', 'models')), name
+
+
+def manifest_files(manifest):
+    """The files an extension manifest names."""
+    background, action = manifest.get('background', {}), manifest.get('action', {})
+    named = [background.get('service_worker'), *background.get('scripts', []),
+             action.get('default_popup'), manifest.get('options_ui', {}).get('page'), manifest.get('options_page')]
+    for script in manifest.get('content_scripts', []):
+        named += [*script.get('js', []), *script.get('css', [])]
+    named += list(manifest.get('icons', {}).values())
+    icon = action.get('default_icon')
+    named += list(icon.values()) if isinstance(icon, dict) else [icon]
+    return [name for name in named if name]
+
+
+def check_extension_files(manifest, files, browser):
+    """Every file the manifest names is in the extension folder."""
+    for name in manifest_files(manifest):
+        if name not in files:
+            raise ValueError(f'{browser}: the manifest names {name!r}, which is not in the extension')
 
 
 def check_extension_copy(portable, extension, browser):
@@ -172,16 +222,9 @@ def verify(output, version, commit=None):
     with zipfile.ZipFile(portable) as archive:
         assert archive.testzip() is None
         check_member_names(raw_names(archive), 'portable ZIP')
+        check_member_kinds(archive.infolist(), 'portable ZIP')
         names = archive.namelist()
-        for name in names:
-            parts = PurePosixPath(name).parts
-            assert name.startswith(PREFIX) and '..' not in parts and ':' not in name and '\\' not in name, name
-            assert parts[-1] != '.env' and not name.lower().endswith(('.gguf', '.partial', '.log')), name
-            # The pinned Python runtime ships the standard library's bytecode; nothing else may.
-            if not name.startswith(PREFIX + 'runtimes/python/'):
-                assert '__pycache__' not in parts and not name.endswith('.pyc'), name
-            assert parts[-1] not in PRIVATE, name
-            assert not (len(parts) > 3 and parts[2] == '.runtime' and parts[3] in ('cache', 'logs', 'temp', 'models')), name
+        check_member_policy(names)
         for required in REQUIRED:
             assert PREFIX + required in names, required
         manifest = json.loads(archive.read(PREFIX + 'portable-manifest.json').decode('utf-8-sig'))
@@ -194,6 +237,8 @@ def verify(output, version, commit=None):
         for browser in ['chromium', 'firefox']:
             extension = json.loads(archive.read(PREFIX + f'app/dist/{browser}/manifest.json'))
             assert extension['version'] == version and 'key' not in extension
+            folder = PREFIX + f'app/dist/{browser}/'
+            check_extension_files(extension, {name[len(folder):] for name in names if name.startswith(folder)}, browser)
             for page in ['options.html', 'popup.html', 'welcome.html']:
                 assert '{{APP_VERSION}}' not in archive.read(PREFIX + f'app/dist/{browser}/{page}').decode('utf-8')
         listed = set()
@@ -209,6 +254,7 @@ def verify(output, version, commit=None):
         for browser in ['chromium', 'firefox']:
             with zipfile.ZipFile(output / f'manga-lens-{browser}-{version}.zip') as archive:
                 assert archive.testzip() is None
+                check_member_kinds(archive.infolist(), f'{browser} extension ZIP')
                 extension = json.loads(archive.read('manifest.json'))
                 assert extension['version'] == version and ('service_worker' in extension['background']) == (browser == 'chromium')
                 check_extension_copy(portable_archive, archive, browser)

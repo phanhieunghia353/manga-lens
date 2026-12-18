@@ -50,7 +50,7 @@ try {
   console.log(appRun('start', opts.exe));
   await sleep(4000);
   await prepareApp(appRun, opts, check);
-  firefox = await launchFirefox(opts.browser, path.join(opts.out, 'profile'), path.join(opts.appData, 'dist', 'firefox'));
+  firefox = await launchFirefox(opts.browser, opts.out, path.join(opts.appData, 'dist', 'firefox'));
   check('the extension installs in Firefox', true);
 
   // The welcome page opens on install; it asks the app, the app shows a code, the code is typed back.
@@ -66,7 +66,8 @@ try {
     })()`);
   }
   const steps = () => firefox.evaluate(welcome, "[...document.querySelectorAll('.step')].map(step => step.dataset.state).join(',')");
-  const paired = await waitFor(async () => /Đã ghép đôi|1 hồ sơ|Một hồ sơ/.test(appRun('texts')) || (await steps()).startsWith('done,done'), 30);
+  // This browser's own page must see the pairing: the app's count may be another profile's.
+  const paired = await waitFor(async () => (await steps()).startsWith('done,done'), 30);
   check('Firefox pairs from the welcome page with the code from the app', Boolean(code && paired), code);
 
   const popup = await firefox.openExtensionPage('popup.html');
@@ -85,10 +86,10 @@ try {
     const reply = await ask(url, 'TRANSLATE_VISIBLE');
     check(`${name}: "translate visible" takes the picture`, reply.queued === 1, JSON.stringify(reply));
     const started = Date.now();
-    // Done, or stopped working without a result (an error or a refusal): no need to wait longer.
+    // Done within the deadline; a picture still waiting for its turn is not yet a failure.
     const ended = await waitFor(async () => {
       const summary = await ask(url, 'SUMMARY');
-      return summary.busy === 0 && (summary.done >= 1 || Date.now() - started > 10_000) && summary;
+      return summary.busy === 0 && summary.done >= 1 && summary;
     }, 600);
     check(`${name}: it translates`, ended?.done >= 1, `${Math.round((Date.now() - started) / 1000)} s ${JSON.stringify(ended || await ask(url, 'SUMMARY'))}`);
     await writeFile(path.join(opts.out, `firefox-${url.endsWith('inline') ? 'inline' : 'page'}.png`),

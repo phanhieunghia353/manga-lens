@@ -1,6 +1,6 @@
 [package]
 name = "manga-lens-app"
-version = "0.25.28"
+version = "0.25.29"
 description = "Manga Lens desktop app"
 edition.workspace = true
 rust-version.workspace = true

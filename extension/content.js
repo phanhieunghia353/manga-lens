@@ -163,9 +163,45 @@
     for (const [name, value] of HOST_STYLE) style.setProperty(name, value, 'important');
     hostObserver?.takeRecords?.();
   }
+  const NO_CHILDREN = new Set(['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'OBJECT', 'EMBED', 'PICTURE']);
+  /** The page's box in the browser's top layer that hides and blocks the rest of the page:
+      the last open modal dialog, else the fullscreen element (one that can show children). */
+  function topBox() {
+    let modals = [];
+    try {
+      if (typeof document.querySelectorAll === 'function') modals = [...document.querySelectorAll(':modal')];
+    } catch {
+      modals = [];
+    }
+    if (modals.length) return modals[modals.length - 1];
+    const full = document.fullscreenElement;
+    if (full && full.getRootNode?.() === document && !NO_CHILDREN.has(String(full.tagName).toUpperCase())) return full;
+    return null;
+  }
+  /** Where the overlay belongs now: in the top box while there is one (the browser draws it
+      over everything and blocks clicks elsewhere), else under <html>. */
+  const mountOf = () => topBox() || document.documentElement;
+  // The top box the extension itself last put the host in (null: under <html>).
+  let mountedIn = null;
+  /** Moves the host to where it belongs, but only from where the extension put it: a host
+      the page moved or removed stays where it is, and usable() keeps it off. A top box the
+      page removed together with the host gives the host back. */
+  function mountHost() {
+    const target = mountOf(), parent = host.parentElement;
+    if (parent === target) return;
+    if (parent !== document.documentElement && (parent === null || parent !== mountedIn)) return;
+    target.append(host);
+    mountedIn = target === document.documentElement ? null : target;
+  }
+  /** Within `box`, following slots and shadow hosts. */
+  function inside(box, element) {
+    for (let node = element; node; node = parentOf(node)) if (node === box) return true;
+    return false;
+  }
   /** True only while the page has not hidden, masked, clipped, filtered, transformed or reparented the overlay host. */
   function usable() {
-    if (!host.isConnected || host.parentElement !== document.documentElement) return false;
+    const mount = mountOf();
+    if (!host.isConnected || host.parentElement !== mount) return false;
     const own = getComputedStyle(host);
     if (own.visibility !== 'visible' || own.display === 'none') return false;
     // The host is `all: initial !important`: any filter on it was put there by
@@ -174,15 +210,24 @@
     if (set(own.filter)) return false;
     // Mask, clip, transform or zoom on host or any ancestor (up to <html>) can
     // hide the overlay or shift its fixed coordinate system away from images
-    // while clicks still land.
+    // while clicks still land. In a top box the walk ends at the box: the browser
+    // draws the top layer apart from everything around it. A filter on any box
+    // but <html> (Dark Reader) can hide it too.
+    let opacity = 1;
     for (let node = host; node; node = parentOf(node)) {
       const css = node === host ? own : getComputedStyle(node);
       if (set(css.maskImage) || set(css.webkitMaskImage) || set(css.clipPath)) return false;
       if (set(css.transform) || set(css.scale) || set(css.translate) || set(css.rotate) || set(css.offsetPath))
         return false;
       if (css.zoom && Number(css.zoom) !== 1) return false;
+      if (node !== host && node !== document.documentElement && set(css.filter)) return false;
+      const faded = Number(css.opacity);
+      opacity *= Number.isFinite(faded) ? faded : 1;
+      for (const [, amount, unit] of (css.filter || '').matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/gi))
+        opacity *= Math.min(1, Number(amount) / (unit ? 100 : 1));
+      if (node === mount && mount !== document.documentElement) break;
     }
-    return opacityOf(host) >= MIN_OPACITY;
+    return opacity >= MIN_OPACITY;
   }
   styleHost(true);
   const shadow = host.attachShadow({ mode: 'closed' });
@@ -778,12 +823,18 @@
     if (words.some(word => CLIPPING_DISPLAY.has(word))) return true;
     return !words.includes('inline') && !/^(ruby|math)/.test(words[0]);
   }
+  /** The words of `contain` (space-separated) and the names of `will-change` (comma-separated). */
+  const containWords = css => String(css.contain || '').trim().split(/\s+/);
+  const willChange = css => String(css.willChange || '').split(',').map(name => name.trim());
+  /** Paint containment: the box clips what it holds, whatever its overflow. */
+  const paintContained = css => containWords(css).some(word => ['paint', 'strict', 'content'].includes(word))
+    || css.contentVisibility === 'auto';
   /** Whether a box is the containing block of the fixed elements inside it. */
   function holdsFixed(css) {
     return [css.transform, css.translate, css.rotate, css.scale, css.perspective, css.filter, css.backdropFilter]
       .some(set)
-      || /\b(paint|layout|strict|content)\b/.test(css.contain || '')
-      || /\b(transform|perspective|filter)\b/.test(css.willChange || '')
+      || containWords(css).some(word => ['paint', 'layout', 'strict', 'content'].includes(word))
+      || willChange(css).some(name => ['transform', 'perspective', 'filter'].includes(name))
       || css.contentVisibility === 'auto';
   }
   const TOP_LAYER = [':modal', ':popover-open', ':fullscreen'];
@@ -800,18 +851,39 @@
       }
     });
   }
-  /** Narrows `box` to the inside of `node`'s border on each axis its overflow cuts. */
-  function clipTo(box, node, css) {
+  /** The inside of `node`'s border, without a scrollbar: from the browser's client
+      metrics when it gives them, else the box less its border widths. */
+  function innerBox(node, css) {
     const bounds = node.getBoundingClientRect();
     const scaleX = node.offsetWidth ? bounds.width / node.offsetWidth : 1,
       scaleY = node.offsetHeight ? bounds.height / node.offsetHeight : 1;
-    if (/^(hidden|clip|scroll|auto)$/.test(css.overflowX)) {
-      box.left = Math.max(box.left, bounds.left + (parseFloat(css.borderLeftWidth) || 0) * scaleX);
-      box.right = Math.min(box.right, bounds.right - (parseFloat(css.borderRightWidth) || 0) * scaleX);
+    if (node.offsetWidth > 0 && node.offsetHeight > 0
+      && [node.clientLeft, node.clientTop, node.clientWidth, node.clientHeight].every(Number.isFinite)) {
+      const left = bounds.left + node.clientLeft * scaleX, top = bounds.top + node.clientTop * scaleY;
+      return { left, top, right: left + node.clientWidth * scaleX, bottom: top + node.clientHeight * scaleY };
     }
-    if (/^(hidden|clip|scroll|auto)$/.test(css.overflowY)) {
-      box.top = Math.max(box.top, bounds.top + (parseFloat(css.borderTopWidth) || 0) * scaleY);
-      box.bottom = Math.min(box.bottom, bounds.bottom - (parseFloat(css.borderBottomWidth) || 0) * scaleY);
+    return {
+      left: bounds.left + (parseFloat(css.borderLeftWidth) || 0) * scaleX,
+      top: bounds.top + (parseFloat(css.borderTopWidth) || 0) * scaleY,
+      right: bounds.right - (parseFloat(css.borderRightWidth) || 0) * scaleX,
+      bottom: bounds.bottom - (parseFloat(css.borderBottomWidth) || 0) * scaleY
+    };
+  }
+  /** Narrows `box` to the inside of `node` on each axis it clips: the ones its overflow
+      cuts, or both under paint containment. */
+  function clipTo(box, node, css) {
+    const paint = paintContained(css);
+    const cutX = paint || /^(hidden|clip|scroll|auto)$/.test(css.overflowX),
+      cutY = paint || /^(hidden|clip|scroll|auto)$/.test(css.overflowY);
+    if (!cutX && !cutY) return;
+    const inner = innerBox(node, css);
+    if (cutX) {
+      box.left = Math.max(box.left, inner.left);
+      box.right = Math.min(box.right, inner.right);
+    }
+    if (cutY) {
+      box.top = Math.max(box.top, inner.top);
+      box.bottom = Math.min(box.bottom, inner.bottom);
     }
   }
   /** The part of an element's box the page shows: inside the viewport and every
@@ -906,8 +978,10 @@
       layer, and one per place on the screen (the later one, drawn over the
       earlier), in reading order. */
   function visibleStates(states) {
-    const kept = [];
+    const kept = [], upper = topBox();
     for (const state of [...states].reverse()) {
+      // Under a top box the rest of the page is hidden and blocked.
+      if (upper && !inside(upper, state.img.element)) continue;
       const { width, height } = state.img.element.getBoundingClientRect();
       if (width < MIN_SHOWN || height < MIN_SHOWN) continue;
       if (isSubframe && !state.onScreen) continue;
@@ -1025,12 +1099,13 @@
     } catch { return false; }
   };
 
+  /** A base64 payload without the ASCII whitespace browsers ignore in it. */
+  const compact = payload => payload.replace(/[\t\n\f\r ]+/g, '');
   /** The format of a base64 data URL from its first bytes: 'png', 'jpeg', 'webp', or '' for any other. */
   function formatOf(image) {
-    const start = image.indexOf(',') + 1;
     let head;
     try {
-      head = atob(image.slice(start, start + 24));
+      head = atob(compact(image.slice(image.indexOf(',') + 1, image.indexOf(',') + 1 + 4096)).slice(0, 24));
     } catch {
       return '';
     }
@@ -1068,7 +1143,7 @@
       // picture in one of these formats is labelled from its bytes. Anything
       // else is redrawn as PNG.
       const format = formatOf(image);
-      if (format) image = `data:image/${format};base64,${image.slice(image.indexOf(',') + 1)}`;
+      if (format) image = `data:image/${format};base64,${compact(image.slice(image.indexOf(',') + 1))}`;
       else if (!/^data:image\/(png|jpeg|webp);base64,/i.test(image)) {
         const canvas = document.createElement('canvas');
         canvas.width = bitmap.width;
@@ -1504,7 +1579,10 @@
 
   function layout() {
     framePending = false;
+    mountHost();
     styleHost();
+    // While the overlay is in a top box, pictures outside it are hidden and blocked by the browser.
+    const box = host.parentElement !== document.documentElement ? host.parentElement : null;
     const origin = hostOrigin();
     positionPanel(origin);
     positionViewportBox(activeEditor, origin);
@@ -1526,7 +1604,7 @@
       }
       state.shownSource = currentSource;
       const rect = element.getBoundingClientRect(), css = getComputedStyle(element);
-      const shown = settings.enabled && rect.width > 20 && rect.height > 20 && rect.bottom > 0 && rect.right > 0
+      const shown = settings.enabled && (!box || inside(box, element)) && rect.width > 20 && rect.height > 20 && rect.bottom > 0 && rect.right > 0
         && rect.top < innerHeight && rect.left < innerWidth
         && css.visibility !== 'hidden' && css.display !== 'none' && opacityOf(element) >= MIN_OPACITY;
       state.item.hidden = !shown;
@@ -1614,7 +1692,7 @@
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['src', 'srcset', 'sizes', 'style', 'class', 'width', 'height']
+        attributeFilter: ['src', 'srcset', 'sizes', 'style', 'class', 'width', 'height', 'open']
       });
     }
     scheduleLayout();
@@ -1698,9 +1776,11 @@
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['src', 'srcset', 'sizes', 'style', 'class', 'width', 'height']
+      attributeFilter: ['src', 'srcset', 'sizes', 'style', 'class', 'width', 'height', 'open']
     });
     hostObserver = new MutationObserver(() => scheduleLayout());
+    // A dialog opening or closing changes `open`; fullscreen has its own event.
+    document.addEventListener('fullscreenchange', scheduleLayout, true);
     hostObserver.observe(host, { attributes: true, attributeFilter: ['style', 'class'] });
     document.addEventListener('load', event => { if (event.target instanceof HTMLImageElement) scheduleScan(); }, true);
     document.addEventListener('contextmenu', recordContextMenu, true);

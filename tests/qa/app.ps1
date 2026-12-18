@@ -71,7 +71,8 @@ switch ($Action) {
         for ($i = 0; $i -lt 60 -and -not (Window); $i++) { Start-Sleep -Milliseconds 500 }
         if (-not (Window)) {
             # Never leave it running: the run that started it is the only one that knows it.
-            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            # Through the handle Start-Process returned: never a later process given the same id.
+            if (-not $process.HasExited) { $process.Kill() }
             throw "the started app (pid $($process.Id)) showed no window in 30 s"
         }
         "started pid $($process.Id) at $env:MANGA_LENS_QA_START"

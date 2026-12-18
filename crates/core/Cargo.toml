@@ -1,6 +1,6 @@
 [package]
 name = "manga-lens-core"
-version = "0.25.28"
+version = "0.25.29"
 description = "Manga Lens engine: contracts, translation, language checks, jobs, workers"
 edition.workspace = true
 rust-version.workspace = true

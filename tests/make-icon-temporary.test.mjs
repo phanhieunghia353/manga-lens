@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const scriptPath = join(repoRoot, 'scripts', 'make-icon.mjs');
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const PNG_IEND = Buffer.from([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
 
 function withTempDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'make-icon-temp-test-'));
@@ -27,13 +28,14 @@ function withTempDir(fn) {
 }
 
 function makePngFixture(width, height, extra = Buffer.alloc(0)) {
-  const buf = Buffer.alloc(24 + extra.length);
+  const buf = Buffer.alloc(24 + extra.length + PNG_IEND.length);
   PNG_SIGNATURE.copy(buf, 0);
   buf.writeUInt32BE(13, 8);
   buf.write('IHDR', 12, 4, 'ascii');
   buf.writeUInt32BE(width, 16);
   buf.writeUInt32BE(height, 20);
   extra.copy(buf, 24);
+  PNG_IEND.copy(buf, 24 + extra.length);
   return buf;
 }
 
