@@ -20,7 +20,7 @@ Changes that matter to people who use Manga Lens. Versions follow `major.minor.p
 
 ## 0.26.0 (December 2026)
 
-- **Background restoration runs on the GPU** (DirectML: NVIDIA, AMD and Intel) and has its own choice of Automatic, CPU or GPU, like the other steps. On an Intel Arc 130T a page takes about half the time it takes on the CPU. If you choose the GPU yourself and it can't be used, the app says so instead of switching.
+- **Background restoration runs on the GPU** (DirectML, made for NVIDIA, AMD and Intel) and has its own choice of Automatic, CPU or GPU, like the other steps. So far it is tested on an Intel Arc 130T only, where a page takes about half the time it takes on the CPU. If you choose the GPU yourself and it can't be used, the app says so instead of switching.
 - **A GPU that stops working no longer stops translation under Automatic:** text detection, text reading and background restoration redo the page on the CPU and stay there until the app is opened again.
 - **NAR R16 is the default text reader** for new installations: it misread the least in our tests and runs on the GPU. Settings you saved keep their reader. Manga OCR is now shown as CPU only.
 

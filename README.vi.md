@@ -136,7 +136,7 @@ Popup cũng đổi được Dịch từ / Dịch sang và đồng bộ với app
 
 Manga Lens đã đủ tốt để đọc hằng ngày, nhưng vẫn đang được làm tiếp:
 
-- GPU mới được kiểm trên Intel Arc 130T (32 GB RAM). NVIDIA, AMD và Windows cài sạch chưa kiểm; Firefox chưa dịch thật với model.
+- GPU mới được kiểm trên Intel Arc 130T (32 GB RAM). NVIDIA, AMD và Windows cài sạch chưa kiểm.
 - Exe chưa ký số.
 - OCR đôi khi đọc sai chữ hiếm hoặc chữ trên nền rối. Model dịch có thể đổi tên riêng, và hai lần dịch có thể cho câu hơi khác nhau. Chữ bịa của truyện (như Made in Abyss) vẫn ra chữ rác; xóa các vùng đó trong Sửa vùng chữ.
 - Chưa có cách nhập cấu hình từ bản cũ.

@@ -136,7 +136,7 @@ The popup can change Translate from / Translate to as well, and stays in sync wi
 
 Manga Lens works well enough to read with every day, but it is still a work in progress:
 
-- GPUs have only been tested on an Intel Arc 130T (32 GB RAM). NVIDIA, AMD and a clean Windows install are not tested yet, and Firefox has not done a real translation with a model.
+- GPUs have only been tested on an Intel Arc 130T (32 GB RAM). NVIDIA, AMD and a clean Windows install are not tested yet.
 - The exe is not code-signed.
 - OCR sometimes misreads rare characters or text on busy backgrounds. The translation model may change names, and two runs can give slightly different sentences. Made-up scripts (like the one in Made in Abyss) still come out as gibberish; delete those regions in Edit text regions.
 - There is no way yet to import settings from an older version.
