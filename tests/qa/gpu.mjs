@@ -15,7 +15,7 @@ const when = kind => `os.path.exists(r'${flags[kind]}')`;
 const hooks = [
   ['ocr_device_selection.py', '        try:\n            return work(self.state.backend), self.state\n',
     `        try:\n            import os\n            if self.state.backend.candidate.backend != 'cpu' and ${when('error')}:\n                raise BackendUnavailable('test: device removed')\n            return work(self.state.backend), self.state\n`],
-  ['detector_catalog.py', "                    prediction = self.session.run(None, {'pixel_values': batch['pixel_values'].numpy()})[0]\n",
+  ['detector_catalog.py', "                    prediction = self.session.run(None, inputs)[0]\n",
     `$&                    import os\n                    if ${when('silent')}:\n                        prediction = prediction * 0\n`],
   // NAR, the default reader: 6817 ends a line.
   ['ocr_backend.py', '            prediction = session.run(None, inputs)\n',
