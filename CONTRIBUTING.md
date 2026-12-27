@@ -23,7 +23,7 @@ Thanks for your interest! Manga Lens is a small personal project, so issues and 
 
 ## Building and testing
 
-You need Rust (the version pinned in `rust-toolchain.toml`), Node.js 22.9 or newer, Git, and Python 3.12 with NumPy and Pillow for the script tests.
+You need Rust (the version pinned in `rust-toolchain.toml`), Node.js 22.9 or newer, Git, and Python 3.12 with NumPy, Pillow, OpenCV and PyTorch for the Python tests (`python -m pip install --only-binary :all: --extra-index-url https://download.pytorch.org/whl/cpu -c packaging/requirements-windows.lock.txt numpy pillow opencv-python torch`).
 
 The models, the Python runtime and llama.cpp are not in the repository: they come with the portable release. To try a change in the real app, build `MangaLens.exe` with `cargo build --release --locked -p manga-lens-app` and put it in place of the one in an unzipped release of the same version; load the extension from `dist/` after `node scripts/build.mjs`.
 
@@ -35,7 +35,7 @@ npm test
 python -X utf8 -m unittest discover -s tests
 ```
 
-Every check must pass before a change is merged. Builds always use `--locked`; adding or upgrading a dependency is a change of its own and needs a reason.
+GitHub runs the same checks on every pull request (`.github/workflows/ci.yml`). Every check must pass before a change is merged. Builds always use `--locked`; adding or upgrading a dependency is a change of its own and needs a reason.
 
 ## Code rules
 

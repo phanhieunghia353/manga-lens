@@ -9,6 +9,7 @@
 [English](README.md) · **Tiếng Việt**
 
 ![Phiên bản](https://img.shields.io/badge/version-0.26.3-7c5cff)
+[![CI](../../actions/workflows/ci.yml/badge.svg?branch=main)](../../actions/workflows/ci.yml)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4)
 ![Ảnh không rời máy](https://img.shields.io/badge/images-stay%20on%20your%20PC-2ea44f)
 ![Viết bằng Rust + Slint](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-dea584)

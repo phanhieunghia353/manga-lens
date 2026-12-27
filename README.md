@@ -8,6 +8,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
+[![CI](../../actions/workflows/ci.yml/badge.svg?branch=main)](../../actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/version-0.26.3-7c5cff)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4)
 ![Images stay on your PC](https://img.shields.io/badge/images-stay%20on%20your%20PC-2ea44f)

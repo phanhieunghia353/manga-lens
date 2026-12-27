@@ -93,6 +93,8 @@ class WorkerRecognizeHttpTests(unittest.TestCase):
         service.WORKER_SECRET = self._orig_secret
 
     def _request(self, method, path, body=None, headers=None):
+        """A refusal decided by the headers is tested with an empty body: the worker answers and
+        closes without reading one, and a body still on its way then resets the connection."""
         url = f'http://127.0.0.1:{self.port}{path}'
         req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
         try:
@@ -125,25 +127,14 @@ class WorkerRecognizeHttpTests(unittest.TestCase):
         self.assertEqual(body['regions'][0]['original'], 'こんにちは')
 
     def test_recognize_without_secret_returns_403(self):
-        payload = json.dumps({
-            'contractVersion': '1',
-            'sourceLanguage': 'ja',
-            'image': self.png_url,
-            'regions': [{'id': 'r1', 'box': [100, 100, 500, 500]}],
-        }).encode('utf-8')
-        status, _ = self._request(
-            'POST',
-            '/recognize',
-            body=payload,
-            headers={'Content-Type': 'application/json'},
-        )
+        status, _ = self._request('POST', '/recognize', body=b'', headers={'Content-Type': 'application/json'})
         self.assertEqual(status, 403)
 
     def test_recognize_wrong_content_type_returns_415(self):
         status, _ = self._request(
             'POST',
             '/recognize',
-            body=b'{}',
+            body=b'',
             headers={
                 'Content-Type': 'text/plain',
                 'X-Manga-Worker-Secret': self.TEST_SECRET.decode('ascii'),
