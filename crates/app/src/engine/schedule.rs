@@ -31,8 +31,8 @@ use crate::window::{AfterSave, Recovery, SaveRow};
 pub struct CoreSummary {
     /// Saved API state, used by `ApiCheck` while `Start`/`Recover` runs.
     pub saved_api: Option<ApiState>,
-    /// Whether the saved configuration has a local translator (Waiting vs Reloading captions).
-    pub has_local_translator: bool,
+    /// Whether starting the saved configuration loads the workers.
+    pub loads_workers: bool,
     /// Whether the app should start the saved configuration on launch.
     pub should_start: bool,
 }
@@ -254,6 +254,9 @@ pub trait RuntimeCore: Send + 'static {
     /// Reports a worker that exited on its own, suspending the pipeline if one did.
     fn check_exited(&mut self) -> Option<WorkerId>;
 
+    /// Redraws the captions when a running worker lost its GPU since they were drawn.
+    fn refresh_runtime(&mut self);
+
     /// Recomputes and displays runtime captions in the current interface language.
     fn show_runtime(&self);
 
@@ -300,7 +303,7 @@ pub trait Host: Send + 'static {
     fn relabel_saving(&mut self);
 
     /// Redraws waiting/reloading captions after a language switch while loading.
-    fn relabel_loading(&mut self, has_local_translator: bool);
+    fn relabel_loading(&mut self, loads_workers: bool);
 
     /// Shows an alarm message and optional recovery action in the status strip.
     fn alarm(&mut self, message: Msg, recovery: Recovery);
@@ -743,7 +746,7 @@ impl<C: RuntimeCore, H: Host> Scheduler<C, H> {
                 match running.kind {
                     OpKind::Save => self.host.relabel_saving(),
                     OpKind::Start | OpKind::Recover => {
-                        self.host.relabel_loading(self.summary.has_local_translator);
+                        self.host.relabel_loading(self.summary.loads_workers);
                     }
                 }
             }
@@ -834,12 +837,15 @@ impl<C: RuntimeCore, H: Host> Scheduler<C, H> {
     fn handle_tick(&mut self, ticks: u32) {
         self.host.sync_pairing();
         self.host.tick_housekeeping(ticks);
-        if let Slot::Ready(core) = &mut self.slot
-            && let Some(dead) = core.check_exited()
-        {
+        let Slot::Ready(core) = &mut self.slot else {
+            return;
+        };
+        if let Some(dead) = core.check_exited() {
             // Short: it shares the status strip with the stage chips and the button.
             let message = Msg::capture(|| say(&Text::StoppedUnexpectedlyClickRestart { name: arg(&dead.name()) }));
             self.host.alarm(message, Recovery::Restart);
+        } else {
+            core.refresh_runtime();
         }
     }
 

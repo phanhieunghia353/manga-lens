@@ -427,6 +427,7 @@ pub enum Text {
     PageOverGpuLimitReadCpu { text: String },
     /// `"Running: CPU ({why})"`
     RunningCpu2 { why: String },
+    GpuStoppedReopenApp,
     /// `"Running: GPU (CUDA)"`
     RunningGpuCuda,
     /// `"Running: GPU (DirectML)"`

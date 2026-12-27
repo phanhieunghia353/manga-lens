@@ -1,4 +1,4 @@
-"""GPU-loss contracts for NativeCudaOCR and broken-stdout fallback across OCR, detector, and restorer."""
+"""GPU-loss contracts for NativeCudaOCR and broken-stderr fallback across OCR, detector, and restorer."""
 from pathlib import Path
 import sys
 import threading
@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / 'reader'))
 
 from detector_catalog import PPDetector
 from ocr_backend import NativeCudaOCR
-from ocr_device_selection import BackendUnavailable, DeviceCandidate
+from ocr_device_selection import BackendUnavailable, DeviceCandidate, DeviceEngine
 from ocr_graph import CapacityExceeded
 from ocr_runtime import CatalogOCR
 from restorer import Restorer
@@ -87,26 +87,28 @@ class NativeCudaOCRGpuLossTests(unittest.TestCase):
                 with self.assertRaises(BackendUnavailable):
                     backend.read_many([image])
 
-    def test_value_error_stays_value_error(self):
+    def test_too_many_images_stays_value_error(self):
         image = Image.new('RGB', (16, 16), 'white')
         too_many = _native_cuda_ocr('charspot-small')
         with self.assertRaises(ValueError) as ctx:
             too_many.read_many([image] * 1201)
         self.assertIs(type(ctx.exception), ValueError)
 
+    def test_invalid_output_or_count_mismatch_becomes_backend_unavailable(self):
+        image = Image.new('RGB', (16, 16), 'white')
         for bad_ids in (
             np.zeros((1, 10), dtype=np.int64),
             np.full((1, 161), 6818, dtype=np.int64),
+            np.full((1, 161), -1, dtype=np.int64),
+            np.zeros((1, 161), dtype=np.float32),
         ):
             nar = _native_cuda_ocr('nar-r16', obj=SimpleNamespace(ids=lambda images, arr=bad_ids: arr))
-            with self.assertRaises(ValueError) as ctx:
+            with self.assertRaises(BackendUnavailable):
                 nar.read_many([image])
-            self.assertIs(type(ctx.exception), ValueError)
 
         mismatch = _native_cuda_ocr('charspot-small', obj=SimpleNamespace(read_many=lambda images: []))
-        with self.assertRaises(ValueError) as ctx:
+        with self.assertRaises(BackendUnavailable):
             mismatch.read_many([image])
-        self.assertIs(type(ctx.exception), ValueError)
 
     def test_capacity_exceeded_stays_capacity_exceeded(self):
         image = Image.new('RGB', (16, 16), 'white')
@@ -127,42 +129,41 @@ class NativeCudaOCRGpuLossTests(unittest.TestCase):
         self.assertNotIsInstance(ctx.exception, BackendUnavailable)
 
 
-class BrokenStdoutFallbackTests(unittest.TestCase):
+class BrokenStderrFallbackTests(unittest.TestCase):
     def _catalog_ocr_worker(self):
         item = CatalogOCR.__new__(CatalogOCR)
         item.lock = threading.RLock()
         item.failure = None
         item.settings = {'device': 'auto'}
-        item.ort = None
-        item.output = Path('.')
         item.assets = SimpleNamespace(
             model='charspot-small',
             source={'name': 'CharSpot small', 'revision': 'r1', 'license': 'MIT'},
         )
-        item.info = {'execution': {'backend': 'directml', 'device': 'dml'}, 'fallbackReason': None}
         events = []
 
         def gpu_read(images):
             raise BackendUnavailable('dml lost')
 
-        item.backend = SimpleNamespace(
-            candidate=SimpleNamespace(backend='directml'),
+        gpu_backend = SimpleNamespace(
+            candidate=DML_CANDIDATE,
             fingerprint='gpu-fp',
             read_many=gpu_read,
             close=lambda: events.append('gpu-closed'),
         )
 
-        def open_cpu(*args):
-            events.append('cpu-opened')
-            backend = SimpleNamespace(
-                candidate=SimpleNamespace(backend='cpu'),
-                fingerprint='cpu-fp',
-                read_many=lambda images: ['cpu'] * len(images),
-                close=lambda: events.append('cpu-closed'),
-            )
-            return backend, {'execution': {'backend': 'cpu', 'device': 'cpu'}}
+        def opener(device):
+            if device == 'cpu':
+                events.append('cpu-opened')
+                backend = SimpleNamespace(
+                    candidate=CPU_CANDIDATE,
+                    fingerprint='cpu-fp',
+                    read_many=lambda images: ['cpu'] * len(images),
+                    close=lambda: events.append('cpu-closed'),
+                )
+                return backend, {'fallbacks': [], 'fallbackReason': None}
+            return gpu_backend, {'fallbacks': [], 'fallbackReason': None}
 
-        item.open_ocr = open_cpu
+        item.engine = DeviceEngine('OCR', 'auto', opener, cpu_backend='cpu')
         return item, events
 
     def _pp_detector(self):
@@ -173,7 +174,14 @@ class BrokenStdoutFallbackTests(unittest.TestCase):
             is_degenerate=lambda *a: False,
             adapt=lambda img, data: {'regions': [], 'mask': np.zeros((img.height, img.width), np.uint8)},
         )
-        detector.assets = SimpleNamespace(entry={'revision': 'rev-1', 'layoutRevision': 'pp-layout-mask-v3'})
+        detector.assets = SimpleNamespace(
+            entry={
+                'revision': 'rev-1',
+                'layoutRevision': 'pp-layout-mask-v3',
+                'name': 'PP-OCRv6 small',
+                'license': 'Apache-2.0',
+            }
+        )
         events = []
         empty_polygons = {'boxes': np.zeros((0, 4, 2), np.float32), 'scores': np.zeros((0,), np.float32)}
 
@@ -184,29 +192,24 @@ class BrokenStdoutFallbackTests(unittest.TestCase):
             events.append('cpu-polygons')
             return empty_polygons
 
-        detector.backend = SimpleNamespace(
+        gpu_backend = SimpleNamespace(
             candidate=DML_CANDIDATE,
             polygons=gpu_polygons,
             close=lambda: events.append('gpu-closed'),
         )
-        detector.info = {'execution': {'backend': 'directml', 'device': 'gpu'}, 'fallbackReason': None}
-        detector.execution = {
-            'backend': 'directml',
-            'device': 'gpu',
-            'adapter': {'backend': 'directml'},
-            'precision': 'float32',
-        }
 
-        def open_cpu(*args):
-            events.append('cpu-opened')
-            cpu_backend = SimpleNamespace(
-                candidate=CPU_CANDIDATE,
-                polygons=cpu_polygons,
-                close=lambda: events.append('cpu-closed'),
-            )
-            return cpu_backend, {'execution': {'backend': 'pytorch', 'device': 'cpu'}, 'fallbackReason': None}
+        def opener(device):
+            if device == 'cpu':
+                events.append('cpu-opened')
+                cpu_backend = SimpleNamespace(
+                    candidate=CPU_CANDIDATE,
+                    polygons=cpu_polygons,
+                    close=lambda: events.append('cpu-closed'),
+                )
+                return cpu_backend, {'fallbacks': [], 'fallbackReason': None}
+            return gpu_backend, {'fallbacks': [], 'fallbackReason': None}
 
-        detector._open = open_cpu
+        detector.engine = DeviceEngine('Detector', 'auto', opener, cpu_backend='pytorch')
         return detector, events
 
     def _restorer(self):
@@ -257,43 +260,47 @@ class BrokenStdoutFallbackTests(unittest.TestCase):
         }]
         return image, probability, regions
 
-    def test_catalog_ocr_switches_to_cpu_when_stdout_fails(self):
+    def test_catalog_ocr_switches_to_cpu_when_stderr_fails(self):
         for label, make_exc in _broken_streams():
             with self.subTest(stream_error=label):
                 item, events = self._catalog_ocr_worker()
-                with mock.patch('sys.stdout', _BrokenStream(make_exc)):
+                with mock.patch('sys.stderr', _BrokenStream(make_exc)):
                     results, info = item.read_many_with_info(['lost'])
                 self.assertEqual(results, ['cpu'])
                 self.assertEqual(info['execution']['device'], 'cpu')
-                self.assertEqual(item.backend.candidate.backend, 'cpu')
+                self.assertTrue(info['execution']['gpuLost'])
+                self.assertIs(item.engine.state.backend.candidate, CPU_CANDIDATE)
                 self.assertEqual(item.health()['execution']['device'], 'cpu')
-                self.assertEqual(events, ['cpu-opened', 'gpu-closed'])
+                self.assertEqual(events, ['gpu-closed', 'cpu-opened'])
 
-    def test_pp_detector_switches_to_cpu_when_stdout_fails(self):
+    def test_pp_detector_switches_to_cpu_when_stderr_fails(self):
         image = Image.new('RGB', (16, 16), 'white')
         for label, make_exc in _broken_streams():
             with self.subTest(stream_error=label):
                 detector, events = self._pp_detector()
-                with mock.patch('sys.stdout', _BrokenStream(make_exc)):
+                with mock.patch('sys.stderr', _BrokenStream(make_exc)):
                     result = detector.detect(image)
                 self.assertEqual(result['execution']['device'], 'cpu')
-                self.assertEqual(detector.execution['device'], 'cpu')
-                self.assertEqual(detector.backend.candidate.backend, 'cpu')
+                self.assertTrue(result['execution']['gpuLost'])
+                self.assertEqual(detector.engine.execution()['device'], 'cpu')
+                self.assertIs(detector.engine.state.backend.candidate, CPU_CANDIDATE)
                 self.assertIn('gpu-closed', events)
+                self.assertLess(events.index('gpu-closed'), events.index('cpu-opened'))
                 self.assertEqual(events.count('cpu-opened'), 1)
                 self.assertEqual(events.count('cpu-polygons'), 1)
 
-    def test_restorer_switches_to_cpu_when_stdout_fails(self):
+    def test_restorer_switches_to_cpu_when_stderr_fails(self):
         image, probability, regions = self._restorer_page()
         for label, make_exc in _broken_streams():
             with self.subTest(stream_error=label):
                 r, gpu_backend, cpu_backend = self._restorer()
-                with mock.patch('sys.stdout', _BrokenStream(make_exc)):
+                with mock.patch('sys.stderr', _BrokenStream(make_exc)):
                     res = r.restore(image, probability, regions)
                 self.assertTrue(gpu_backend.closed)
-                self.assertIs(r.backend, cpu_backend)
+                self.assertIs(r.engine.state.backend, cpu_backend)
                 self.assertEqual(res['execution']['device'], 'cpu')
                 self.assertEqual(res['execution']['backend'], 'onnxruntime')
+                self.assertTrue(res['execution']['gpuLost'])
                 self.assertEqual(r.health()['execution']['device'], 'cpu')
                 self.assertTrue(r.health()['fallbackReason'])
 

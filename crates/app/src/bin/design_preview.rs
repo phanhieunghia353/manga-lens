@@ -71,6 +71,7 @@ fn shots() -> Vec<Shot> {
         english("13-language-en", light, language_en),
         english("13-language-en-dark", dark, language_en),
         english("04-ready-en", light, ready_en),
+        Shot { name: "04-ready-min-en", scheme: light, english: true, size: MINIMUM, apply: ready_en },
         shot("14-guide-1-language", light, DEFAULT, guide_language),
         shot("14-guide-1-language-dark", dark, DEFAULT, guide_language),
         Shot { name: "14-guide-1-language-en", scheme: light, english: true, size: DEFAULT, apply: guide_language_en },

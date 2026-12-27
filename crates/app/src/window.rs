@@ -13,7 +13,7 @@ use manga_lens_core::i18n::Msg;
 use manga_lens_core::paths::Layout;
 use manga_lens_core::preferences::{self, Interface};
 use manga_lens_core::save::{self, ConsentAsk, Row as CoreRow, StepState as CoreStep};
-use manga_lens_core::settings::{Change, Changes, Device, Draft, Field, Issue, Settings, TranslatorOptions};
+use manga_lens_core::settings::{Change, Changes, Device, Draft, Field, Issue, TranslatorOptions};
 use manga_lens_core::workers::{Load, WorkerId};
 use manga_lens_ui::{AppWindow, Choice, SaveStep, Segment, Stage, StageSetting, StageState, StepState, Tone};
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -1569,10 +1569,10 @@ pub struct Captions {
 }
 
 impl Captions {
-    /// Before anything runs.
+    /// While nothing runs. `loads`: the stages start without another choice.
     #[must_use]
-    pub fn waiting(settings: Option<&Settings>) -> Self {
-        if settings.is_some_and(|settings| settings.translator.is_some()) {
+    pub fn waiting(loads: bool) -> Self {
+        if loads {
             Self::reloading()
         } else {
             Self::with(&Text::LoadsOnceThereTranslationModel)

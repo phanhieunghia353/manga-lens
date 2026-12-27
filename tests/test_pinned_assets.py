@@ -577,10 +577,19 @@ class MaskSizeLimitTests(unittest.TestCase):
         detector = detector_catalog.PPDetector.__new__(detector_catalog.PPDetector)
         detector.lock = threading.Lock()
         detector.settings = {'model': 'ppocrv6-small', 'device': 'cpu'}
-        detector.execution = {'backend': 'pytorch', 'device': 'cpu'}
         detector.assets = types.SimpleNamespace(entry={'revision': 'rev-pp', 'layoutRevision': 'pp-layout-mask-v3'})
-        detector.backend = types.SimpleNamespace(
+        backend = types.SimpleNamespace(
             polygons=lambda _img: {'boxes': np.zeros((0, 4, 2)), 'scores': np.zeros((0,))}
+        )
+        detector.engine = types.SimpleNamespace(
+            run=lambda work: (work(backend), None),
+            execution=lambda state=None: {
+                'backend': 'pytorch',
+                'device': 'cpu',
+                'adapter': None,
+                'precision': 'float32',
+                'gpuLost': False,
+            },
         )
         detector.layout = types.SimpleNamespace(
             is_degenerate=lambda *a: False,

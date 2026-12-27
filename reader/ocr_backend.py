@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import threading
 import time
-from ocr_device_selection import BackendUnavailable, select_backend
+from ocr_device_selection import BackendUnavailable, log, select_backend
 from ocr_catalog import ROOT, digest, OcrAssets
 from ocr_gpu_helpers import create_session, dxgi_adapters, finish_profile
 from ocr_graph import CapacityExceeded, decode_charspot_values, bucket_shape, masked_input
@@ -34,6 +34,7 @@ def discover_hardware(ort):
     except OSError as error:  # No GPU to offer: Tự động uses the CPU, a GPU chosen by hand is refused.
         adapters = []
         notes.append(f'Không liệt kê được GPU: {error}')
+        log(f'Cannot list the GPUs: {error}')
     # Avoid importing the much larger Torch runtime for Intel/AMD ONNX workers.
     if any(a['vendor'] == 'nvidia' and not a['software'] for a in adapters):
         try:
@@ -45,10 +46,36 @@ def discover_hardware(ort):
                                          'uuid': str(getattr(prop, 'uuid', '') or '')})
             else:
                 notes.append('Có NVIDIA nhưng worker chưa có runtime CUDA khả dụng.')
+                log('CUDA is not used: this PyTorch has no CUDA.')
         except (ImportError, OSError, RuntimeError) as error:
             notes.append('Không nạp/thăm dò được CUDA trong worker: ' + type(error).__name__ + ': ' + str(error))
+            log(f'CUDA is not used: {type(error).__name__}: {error}')
     return {'adapters': adapters, 'cudaDevices': cuda_devices,
             'providers': ort.get_available_providers(), 'notes': notes}
+
+
+TEST_PICTURE_TEXT = '王'
+
+
+def test_picture():
+    """The character of TEST_PICTURE_TEXT, drawn without a font."""
+    from PIL import Image, ImageDraw
+    image = Image.new('RGB', (64, 64), 'white')
+    draw = ImageDraw.Draw(image)
+    for box in ([11, 11, 52, 16], [17, 29, 46, 34], [11, 47, 52, 52], [29, 11, 34, 52]):
+        draw.rectangle(box, fill='black')
+    return image
+
+
+def check_reading(backend):
+    """A GPU that runs without an error may still give wrong numbers: it must read a
+    known picture. The CPU is the reference and only has to run."""
+    try:
+        text = backend.read_many([test_picture()])[0]['text']
+    except CapacityExceeded as error:
+        raise BackendUnavailable(f'{backend.candidate.backend}: {error}') from error
+    if backend.candidate.backend != 'cpu' and text != TEST_PICTURE_TEXT:
+        raise BackendUnavailable(f'{backend.candidate.backend}: wrong reading of the test picture.')
 
 
 class OnnxOCR:
@@ -136,8 +163,22 @@ class OnnxOCR:
             session = self._session(shape)
             prediction = session.run(None, inputs)
             del session
-        except self.runtime_errors as error:
+        except BackendUnavailable:
+            raise
+        except (RuntimeError, *self.runtime_errors) as error:
             raise BackendUnavailable(f'{self.candidate.backend}: {type(error).__name__}: {error}') from error
+        try:
+            return self._decode(prediction, factors)
+        except CapacityExceeded:
+            raise
+        except ValueError as error:  # The picture was fine; the GPU's numbers are not.
+            if self.candidate.backend == 'cpu':
+                raise
+            raise BackendUnavailable(f'{self.candidate.backend}: {error}') from error
+
+    def _decode(self, prediction, factors):
+        import numpy as np
+        assets = self.assets
         if assets.model == 'nar-r16':
             ids = prediction[0]
             if ids.shape != (1, 161) or np.any(ids < 0) or np.any(ids > 6817):
@@ -173,12 +214,10 @@ class OnnxOCR:
             return results
 
     def preflight(self):
-        from PIL import Image
         try:
-            self.read_many([Image.new('RGB', (32, 64), 'white')])
-            for session in self.sessions.values():
-                self._retire(session)
-            self.sessions.clear()
+            check_reading(self)
+            while self.sessions:
+                self._retire(self.sessions.popitem()[1])
             expected = 'cpu-observed' if self.candidate.backend == 'cpu' else 'gpu-provider-observed'
             if not self.profiles or any(p['evidence']['execution'] != expected for p in self.profiles):
                 raise BackendUnavailable('Preflight không chứng minh được backend thực thi đã yêu cầu.')
@@ -208,12 +247,12 @@ class OnnxOCR:
 
     def close(self):
         with self.lock:
-            try:
-                for session in self.sessions.values():
-                    self._retire(session)
-            finally:
-                self.sessions.clear()
-                self.closed = True
+            self.closed = True
+            while self.sessions:
+                try:
+                    self._retire(self.sessions.popitem()[1])
+                except BackendUnavailable:
+                    pass  # A test run that already failed; its reason is on the way.
 
 
 class NativeCudaOCR:
@@ -238,29 +277,29 @@ class NativeCudaOCR:
             try:
                 results = self.obj.read_many(crops) if charspot else self.obj.ids(crops)
                 self.api.synchronize(self.api.device)
-            except RuntimeError as error:  # The GPU was lost, or its memory ran out.
+            except CapacityExceeded:
+                raise
+            except (RuntimeError, ValueError) as error:  # The GPU was lost, ran out of memory, or gave bad numbers.
                 raise BackendUnavailable(f'cuda-native: {type(error).__name__}: {error}') from error
             if not charspot:
                 ids = np.asarray(results)
                 # As the ONNX path: one row of 161 ids per crop, each a vocabulary id or end of text.
                 if (ids.shape != (len(images), 161) or not np.issubdtype(ids.dtype, np.integer)
                         or np.any(ids < 0) or np.any(ids > self.assets.vocab.eos)):
-                    raise ValueError('Invalid NAR result')
+                    raise BackendUnavailable('cuda-native: invalid NAR result')
                 results = [
                     {'text': text, 'ids': values.tolist(), 'cut': not np.any(values == self.assets.vocab.eos)}
                     for text, values in zip(self.assets.vocab.decode(ids), ids)
                 ]
             if len(results) != len(images):
-                raise ValueError('Native OCR result count mismatch')
+                raise BackendUnavailable('cuda-native: result count mismatch')
             if self.assets.model == 'nar-r16':
                 report_cut(sum(result['cut'] for result in results))
             return results
 
     def preflight(self):
-        from PIL import Image
-        import torch
         try:
-            self.read_many([Image.new('RGB', (32, 64), 'white')])
+            check_reading(self)
         except RuntimeError as error:
             raise BackendUnavailable('CUDA preflight thất bại: ' + str(error)) from error
         nets = [self.obj.dense, self.obj.tail] if self.assets.model == 'charspot-small' else [self.obj.net]

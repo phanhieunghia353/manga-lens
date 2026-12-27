@@ -31,7 +31,7 @@ use crate::langid;
 use crate::language::SourceLanguage;
 use crate::settings::{Device, Settings, Translator};
 use crate::translator::{self, SourceText, TranslateError};
-use crate::workers::{HttpError, LlamaBackend, PostTarget, WorkerClient, WorkerId};
+use crate::workers::{HttpError, LlamaBackend, LostGpu, PostTarget, WorkerClient, WorkerId};
 
 const CONTRACT_VERSION: &str = "1";
 /// Default timeout for a module HTTP request.
@@ -103,6 +103,8 @@ pub struct Active {
     pub bundle: String,
     /// Translation backend captured when a job is accepted.
     pub translator: ActiveTranslator,
+    /// Shared with the app: pages mark here the workers that lost their GPU.
+    pub lost_gpu: Arc<LostGpu>,
 }
 
 /// Selects the translator for a job's captured configuration.
@@ -668,6 +670,7 @@ fn check_stage_device(
     expected: Actual,
     response: &Value,
     has_fallback_reason: bool,
+    lost_gpu: &LostGpu,
 ) -> Result<(bool, Option<Msg>), JobError> {
     let actual = Actual::from_json(response.pointer("/execution/device"));
     if chosen == Device::Gpu {
@@ -680,6 +683,9 @@ fn check_stage_device(
                 return Err(JobError::from(Msg::capture(|| say(&Text::CouldNotConfirmRanGpuChoose { name: arg(&worker.name()) }))));
             }
         }
+    }
+    if chosen == Device::Auto && actual == Actual::Cpu && response.pointer("/execution/gpuLost") == Some(&Value::Bool(true)) {
+        lost_gpu.mark(worker);
     }
     if actual == Actual::Unknown || actual != expected {
         let warning = (!has_fallback_reason).then(|| {
@@ -758,7 +764,7 @@ impl Pipeline for ImagePipeline {
         let detect = request(&input, settings.restoration.then_some(true), None::<()>);
         let detected = stages.run(StageId::Detect, Msg::text(&Text::FindingText), self.module(WorkerId::Detector, ports.detector, "/detect", &detect, DETECT_LIMIT, stages.cancel())).await?;
         let detections = contracts::detections(&detected).map_err(|error| Msg::capture(|| error.to_string()))?;
-        let (mut cacheable, detect_warning) = check_stage_device(WorkerId::Detector, settings.detector.device, active.running.detector, &detected, false)?;
+        let (mut cacheable, detect_warning) = check_stage_device(WorkerId::Detector, settings.detector.device, active.running.detector, &detected, false, &active.lost_gpu)?;
         if detections.is_empty() {
             // The extension shows the first warning only: "no text" comes first.
             let warnings = std::iter::once(no_text()).chain(detect_warning).collect();
@@ -772,7 +778,7 @@ impl Pipeline for ImagePipeline {
             .run(StageId::Recognize, Msg::capture(|| say(&Text::ReadingTextRegions { count: arg(&count) })), self.module(WorkerId::Ocr, ports.ocr, "/recognize", &recognize, MODULE_LIMIT, stages.cancel()))
             .await?;
         let ocr_fallback = fallback_warning(&ocr);
-        let (ocr_cacheable, ocr_warning) = check_stage_device(WorkerId::Ocr, settings.ocr.device, active.running.ocr, &ocr, ocr_fallback.is_some())?;
+        let (ocr_cacheable, ocr_warning) = check_stage_device(WorkerId::Ocr, settings.ocr.device, active.running.ocr, &ocr, ocr_fallback.is_some(), &active.lost_gpu)?;
         cacheable &= ocr_cacheable;
         let readings = contracts::recognized(&ocr, &detections).map_err(|error| Msg::capture(|| error.to_string()))?;
         warnings.extend(ocr_fallback);
@@ -808,7 +814,7 @@ impl Pipeline for ImagePipeline {
                     .run(StageId::Restore, Msg::text(&Text::RemovingOriginalTextRestoringBackground), self.module(WorkerId::Restorer, ports.restorer, "/restore", &body, RESTORE_LIMIT, stages.cancel()))
                     .await?;
                 let expected = active.running.restorer.unwrap_or(Actual::Unknown);
-                let (same_device, warning) = check_stage_device(WorkerId::Restorer, settings.restorer_device, expected, &restored, false)?;
+                let (same_device, warning) = check_stage_device(WorkerId::Restorer, settings.restorer_device, expected, &restored, false, &active.lost_gpu)?;
                 cacheable &= same_device;
                 warnings.extend(warning);
                 Some(contracts::restoration(&restored).map_err(|error| Msg::capture(|| error.to_string()))?)
@@ -1383,6 +1389,7 @@ mod tests {
             },
             running: Running { detector: Actual::Cpu, ocr: Actual::Cpu, restorer: restoration.then_some(Actual::Cpu), translator: Some(Actual::Cpu) },
             bundle: "test-bundle".to_owned(),
+            lost_gpu: Arc::default(),
             translator: ActiveTranslator::Local {
                 translator: Translator {
                     gguf: crate::gguf::Gguf {
@@ -1712,6 +1719,7 @@ mod tests {
             running: Running { detector: Actual::Cpu, ocr: Actual::Cpu, restorer: restoration.then_some(Actual::Cpu), translator: None },
             bundle: "test-bundle".to_owned(),
             translator: ActiveTranslator::Api(api),
+            lost_gpu: Arc::default(),
         }
     }
 

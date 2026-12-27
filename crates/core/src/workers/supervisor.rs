@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use super::{LlamaBackend, Process, SECRET_ENV, Secret, Spec, WorkerClient, WorkerError, WorkerId, launch};
+use super::{LlamaBackend, LostGpu, Process, SECRET_ENV, Secret, Spec, WorkerClient, WorkerError, WorkerId, launch};
 use crate::gguf::{self, Freshness, Gguf, GgufError};
 use crate::identity::{Actual, Running};
 use crate::jobs::Generation;
@@ -393,6 +393,8 @@ pub struct Supervisor<P: Plan> {
     ready: Arc<AtomicBool>,
     generation: Generation,
     running: Option<Running>,
+    /// Of the workers of the last start; a new start begins with none lost.
+    lost_gpu: Arc<LostGpu>,
     translator_device: Option<TranslatorDevice>,
     /// Verified GGUF of the local translator started in the current run.
     started_gguf: Option<Gguf>,
@@ -417,7 +419,7 @@ impl<P: Plan> Supervisor<P> {
     /// The HTTP client cannot be built.
     pub fn new(plan: P, ready: Arc<AtomicBool>, generation: Generation) -> Result<Self, WorkerError> {
         let client = WorkerClient::new(Secret::new(), Secret::new()).map_err(|error| WorkerError::Setup(Msg::capture(|| error.to_string())))?;
-        Ok(Self { plan: Arc::new(plan), client: Arc::new(client), processes: Vec::new(), exited: Vec::new(), ready, generation, running: None, translator_device: None, started_gguf: None, waiting: Vec::new(), observer: None })
+        Ok(Self { plan: Arc::new(plan), client: Arc::new(client), processes: Vec::new(), exited: Vec::new(), ready, generation, running: None, lost_gpu: Arc::default(), translator_device: None, started_gguf: None, waiting: Vec::new(), observer: None })
     }
 
     /// Reports each worker's [`Load`] from now on.
@@ -453,6 +455,12 @@ impl<P: Plan> Supervisor<P> {
     #[must_use]
     pub const fn running(&self) -> Option<Running> {
         self.running
+    }
+
+    /// Which of the running workers lost their GPU.
+    #[must_use]
+    pub fn lost_gpu(&self) -> Arc<LostGpu> {
+        Arc::clone(&self.lost_gpu)
     }
 
     /// Whether any worker process (running or awaiting cleanup after exit) is
@@ -790,6 +798,7 @@ impl<P: Plan> Supervisor<P> {
         };
         self.started_gguf = local.map(|translator| translator.gguf.clone());
         self.running = Some(running);
+        self.lost_gpu = Arc::default();
         self.translator_device = device;
         self.generation.advance();
         self.ready.store(true, Ordering::Release);

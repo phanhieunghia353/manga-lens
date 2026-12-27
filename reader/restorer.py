@@ -12,7 +12,7 @@ from asset_paths import restorer_path
 from line_crops import validate_text_lines
 from regions import recognition_boxes
 import pinned
-from ocr_device_selection import BackendUnavailable, log
+from ocr_device_selection import BackendUnavailable, DeviceEngine
 from restorer_backend import MAX_SIDE, open_backend
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,17 +104,6 @@ def removal_mask(size, probability, regions, keep=()):
     return result
 
 
-def execution(candidate):
-    """What /health and every page report about the device."""
-    cpu = candidate.backend == 'cpu'
-    return {
-        'backend': 'onnxruntime' if cpu else 'directml',
-        'device': 'cpu' if cpu else 'gpu',
-        'adapter': candidate.as_dict(),
-        'precision': 'float32',
-    }
-
-
 class GpuLost(RuntimeError):
     """A GPU chosen by hand stopped working; nothing else may take its place."""
 
@@ -133,29 +122,19 @@ class Restorer:
         self.pin = json.loads((ROOT / 'reader/restorer-lock.json').read_text(encoding='utf-8'))
         self.revision, self.device = self.pin['revision'], device
         self.lock = threading.Lock()
-        self.backend, info = self._open(device)
-        self.fallback_reason = info['fallbackReason']
-        self.execution = execution(self.backend.candidate)
+        self.engine = DeviceEngine('Restoration', device, self._open, cpu_backend='onnxruntime')
 
     def _open(self, device):
         return open_backend(lambda: read_model(self.pin), device, ROOT / '.runtime/restorer/diagnostics')
 
-    def _use_cpu(self):
-        """Leaves the GPU for good: what broke it (a driver reset, too little memory)
-        would break the next page too. The next start tries the GPU again."""
-        if self.backend is not None:
-            self.backend.close()
-            self.backend = None
-        self.backend, _ = self._open('cpu')
-        self.execution = execution(self.backend.candidate)
-
     def health(self):
+        state = self.engine.state
         return {
-            'ready': True,
+            'ready': state.backend is not None,
             'revision': self.revision,
             'requestedDevice': self.device,
-            'execution': self.execution,
-            'fallbackReason': self.fallback_reason,
+            'execution': self.engine.execution(state),
+            'fallbackReason': self.engine.fallback_reason(state),
         }
 
     def restore(self, image, probability, regions, keep=()):
@@ -163,17 +142,9 @@ class Restorer:
             raise ValueError('Restoration mask size differs from the image.')
         rgb = np.asarray(image.convert('RGB'))
         mask = removal_mask(image.size, probability, regions, keep)
-        if not mask.any():
-            # Text OCR could not read covers every line to erase: nothing is
-            # erased, and the engine warns that no patch came back.
-            if keep and removal_mask(image.size, probability, regions).any():
-                return {
-                    'method': self.revision,
-                    'patches': [],
-                    'maskedPixels': 0,
-                    'imagePixels': image.width * image.height,
-                    'execution': self.execution,
-                }
+        # Text OCR could not read may cover every line to erase: nothing is erased
+        # then, and the engine warns that no patch came back.
+        if not mask.any() and not (keep and removal_mask(image.size, probability, regions).any()):
             raise ValueError('No text pixels available for restoration.')
         # Connected glyph groups are processed with context at native resolution
         # up to 768px; only the masked pixels are composited back.
@@ -186,30 +157,24 @@ class Restorer:
         if len(wanted) > MAX_PATCHES:
             raise ValueError('Too many separate text areas to restore on one page.')
         with self.lock:
-            if self.backend is None:  # An earlier page could not open the CPU.
-                self._use_cpu()
             try:
-                patches = self._patches(rgb, mask, labels, stats, wanted)
+                # One device makes every patch of a page.
+                patches, state = self.engine.run(
+                    lambda backend: self._patches(backend, rgb, mask, labels, stats, wanted)
+                )
             except BackendUnavailable as error:
-                if self.execution['device'] == 'cpu':
-                    raise
-                log(f'Restoration: the GPU failed ({error}).')
                 if self.device == 'gpu':
                     raise GpuLost('restorer-gpu-failed') from error
-                self.fallback_reason = 'The GPU failed while it was in use.'
-                self._use_cpu()
-                # The whole page again, so one device made every patch.
-                patches = self._patches(rgb, mask, labels, stats, wanted)
-            used = self.execution
+                raise
         return {
             'method': self.revision,
             'patches': patches,
             'maskedPixels': int((mask > 0).sum()),
             'imagePixels': image.width * image.height,
-            'execution': used,
+            'execution': self.engine.execution(state),
         }
 
-    def _patches(self, rgb, mask, labels, stats, wanted):
+    def _patches(self, backend, rgb, mask, labels, stats, wanted):
         """One transparent PNG per glyph group, holding only the redrawn glyph pixels."""
         page_height, page_width = mask.shape
         patches = []
@@ -228,7 +193,7 @@ class Restorer:
                 target,
                 interpolation=cv2.INTER_NEAREST,
             )
-            prediction = cv2.resize(self.backend.predict(pixels, selected), (crop.shape[1], crop.shape[0]))
+            prediction = cv2.resize(backend.predict(pixels, selected), (crop.shape[1], crop.shape[0]))
             rgba = np.dstack([prediction, glyphs * 255])
             rgba[glyphs == 0, :3] = 0  # Do not retain hidden background pixels.
             # Trim transparent context so cache/result size follows the mask.

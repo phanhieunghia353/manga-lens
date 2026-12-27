@@ -35,6 +35,7 @@ use std::fmt;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 use process_wrap::tokio::ChildWrapper;
@@ -85,6 +86,37 @@ pub enum WorkerId {
     Ocr,
     Restorer,
     Translator,
+}
+
+/// The workers whose GPU failed in use since the last start: they stay on the CPU
+/// until the next one. Pages set it, the app reads it to say so.
+#[derive(Debug, Default)]
+pub struct LostGpu(AtomicU8);
+
+impl LostGpu {
+    const fn bit(worker: WorkerId) -> u8 {
+        match worker {
+            WorkerId::Detector => 1,
+            WorkerId::Ocr => 2,
+            WorkerId::Restorer => 4,
+            WorkerId::Translator => 8,
+        }
+    }
+
+    pub fn mark(&self, worker: WorkerId) {
+        self.0.fetch_or(Self::bit(worker), Ordering::Relaxed);
+    }
+
+    #[must_use]
+    pub fn lost(&self, worker: WorkerId) -> bool {
+        self.bits() & Self::bit(worker) != 0
+    }
+
+    /// All of them as one value: 0 when no GPU was lost.
+    #[must_use]
+    pub fn bits(&self) -> u8 {
+        self.0.load(Ordering::Relaxed)
+    }
 }
 
 impl WorkerId {

@@ -24,6 +24,7 @@ import ocr_jobs
 from ctd_layout import build_layout
 from detector_catalog import PPDetector
 from ocr_backend import NativeCudaOCR, OnnxOCR
+from ocr_device_selection import BackendUnavailable, DeviceCandidate
 from ocr_jobs import recognize_regions
 
 EOS = 6817
@@ -43,13 +44,24 @@ class Vocab:
         return out
 
 
-def pp_detector(boxes):
+def pp_detector(boxes, polygons_fn=None):
     detector = object.__new__(PPDetector)
     detector.layout, detector.lock = pp_layout, threading.Lock()
-    detector.backend = types.SimpleNamespace(polygons=lambda image: {
-        'boxes': np.asarray(boxes, np.float64), 'scores': np.full(len(boxes), .9)})
-    detector.assets = types.SimpleNamespace(entry={'revision': 'r', 'layoutRevision': 'l'})
-    detector.execution = {}
+    backend = types.SimpleNamespace(
+        polygons=polygons_fn
+        or (lambda image: {'boxes': np.asarray(boxes, np.float64), 'scores': np.full(len(boxes), .9)})
+    )
+    detector.engine = types.SimpleNamespace(
+        run=lambda work: (work(backend), None),
+        execution=lambda state=None: {
+            'backend': 'pytorch',
+            'device': 'cpu',
+            'adapter': None,
+            'precision': 'float32',
+            'gpuLost': False,
+        },
+    )
+    detector.assets = types.SimpleNamespace(entry={'revision': 'r', 'layoutRevision': 'l', 'name': 'PP', 'license': 'Apache-2.0'})
     return detector
 
 
@@ -98,8 +110,7 @@ class PPDegenerateLineTests(unittest.TestCase):
         self.assertTrue(np.array_equal(pixels, np.array(points, np.float32)*[333/1000, 400/1000]))
 
     def test_non_finite_score_fails_the_page_even_beside_a_dropped_line(self):
-        detector = pp_detector([GOOD, [[100, 100], [150, 150], [200, 200], [120, 120]]])
-        detector.backend = types.SimpleNamespace(polygons=lambda image: {
+        detector = pp_detector([], polygons_fn=lambda image: {
             'boxes': np.asarray([GOOD, [[100, 100], [150, 150], [200, 200], [120, 120]]], np.float64),
             'scores': np.asarray([.9, float('nan')])})
         with self.assertRaisesRegex(ValueError, 'PP trả đa giác không hợp lệ'):
@@ -118,15 +129,13 @@ class PPDegenerateLineTests(unittest.TestCase):
 
     def test_confidence_out_of_range_fails_even_beside_a_dropped_line(self):
         bow_tie = [[100, 100], [200, 100], [100, 150], [200, 150]]
-        detector = pp_detector([GOOD, bow_tie])
-        detector.backend = types.SimpleNamespace(polygons=lambda image: {
+        detector = pp_detector([], polygons_fn=lambda image: {
             'boxes': np.asarray([GOOD, bow_tie], np.float64), 'scores': np.asarray([.9, 1.2])})
         with self.assertRaisesRegex(ValueError, 'PP trả đa giác không hợp lệ'):
             detector.detect(page())
 
     def test_boxes_without_scores_fail_the_page(self):
-        detector = pp_detector([GOOD, GOOD2])
-        detector.backend = types.SimpleNamespace(polygons=lambda image: {
+        detector = pp_detector([], polygons_fn=lambda image: {
             'boxes': np.asarray([GOOD, GOOD2], np.float64), 'scores': np.asarray([.9])})
         with self.assertRaisesRegex(ValueError, 'PP trả đa giác không hợp lệ'):
             detector.detect(page())
@@ -439,13 +448,24 @@ class CutWholeReadingTests(unittest.TestCase):
             with self.subTest(line_cut=line_cut):
                 self.assertEqual(self.read(whole_cut=False, line_cut=line_cut)['original'], 'W'*161)
 
-def onnx_nar(rows):
+def onnx_nar(rows, backend_name='cpu', run_error=None):
     backend = object.__new__(OnnxOCR)
+    backend.candidate = (
+        DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu')
+        if backend_name == 'cpu'
+        else DeviceCandidate('directml', 0, 'intel', 'Intel GPU', 'dxgi:0')
+    )
     values = {'P': np.zeros((1, 2)), 'V': np.zeros((1, 2)), 'R': np.zeros((1, 2)), 'C': np.zeros((1, 2))}
     backend.assets = types.SimpleNamespace(model='nar-r16', vocab=Vocab(), preprocess=types.SimpleNamespace(
         empty_inputs=lambda n: values, preprocess=lambda image, inputs: None))
     queue = list(rows)
-    backend._session = lambda shape: types.SimpleNamespace(run=lambda names, inputs: [np.asarray([queue.pop(0)], np.int64)])
+
+    def run(_names, _inputs):
+        if run_error is not None:
+            raise run_error
+        return [np.asarray([queue.pop(0)], np.int64)]
+
+    backend._session = lambda shape: types.SimpleNamespace(run=run)
     backend.runtime_errors = ()
     backend.lock, backend.closed = threading.RLock(), False
     return backend
@@ -453,6 +473,7 @@ def onnx_nar(rows):
 
 def native_nar(rows):
     backend = object.__new__(NativeCudaOCR)
+    backend.candidate = DeviceCandidate('cuda-native', 0, 'nvidia', 'GPU', 'cuda:0')
     backend.assets = types.SimpleNamespace(model='nar-r16', vocab=Vocab())
     backend.obj = types.SimpleNamespace(ids=lambda images: np.asarray(rows))
     backend.api = types.SimpleNamespace(device='cpu', synchronize=lambda device: None)
@@ -494,7 +515,7 @@ class NARLengthLimitTests(unittest.TestCase):
 
     def test_native_rows_of_the_wrong_shape_fail(self):
         for rows in ([[7, 7]], [FULL, FULL], [[EOS+1]*161], [[-1]*161], [[7.0]*161]):
-            with self.subTest(rows=len(rows)), self.assertRaisesRegex(ValueError, 'Invalid NAR result'):
+            with self.subTest(rows=len(rows)), self.assertRaises(BackendUnavailable):
                 native_nar(rows).read_many([Image.new('RGB', (32, 64), 'white')])
 
     def test_a_failing_log_keeps_the_readings(self):
@@ -522,7 +543,15 @@ class NARLengthLimitTests(unittest.TestCase):
 
     def test_invalid_ids_still_fail(self):
         with self.assertRaisesRegex(ValueError, 'Invalid NAR result'):
-            onnx_nar([[EOS+1]*161]).read_many([Image.new('RGB', (32, 64), 'white')])
+            onnx_nar([[EOS+1]*161], backend_name='cpu').read_many([Image.new('RGB', (32, 64), 'white')])
+
+    def test_directml_invalid_ids_and_runtime_error_raise_backend_unavailable(self):
+        image = Image.new('RGB', (32, 64), 'white')
+        for bad in ([7, 7], [EOS+1]*161, [-1]*161):
+            with self.subTest(bad=bad[0]), self.assertRaises(BackendUnavailable):
+                onnx_nar([bad], backend_name='directml').read_many([image])
+        with self.assertRaises(BackendUnavailable):
+            onnx_nar([], backend_name='directml', run_error=RuntimeError('dml failed')).read_many([image])
 
 
 if __name__ == '__main__':

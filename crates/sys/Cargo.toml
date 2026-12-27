@@ -1,6 +1,6 @@
 [package]
 name = "manga-lens-sys"
-version = "0.26.0"
+version = "0.26.1"
 description = "Manga Lens: the few operating-system calls safe Rust cannot make, each behind a safe function"
 edition.workspace = true
 rust-version.workspace = true

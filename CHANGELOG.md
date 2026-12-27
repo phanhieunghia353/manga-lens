@@ -2,6 +2,15 @@
 
 Changes that matter to people who use Manga Lens. Versions follow `major.minor.patch`: a patch fixes, a minor adds.
 
+## 0.26.1 (December 2026)
+
+- **A GPU that gives wrong numbers is noticed:** when the app starts, text detection and text reading must recognize a small test picture on the GPU, and unusable results count as a GPU failure. Before, such a GPU could make a page look as if it had no text.
+- **The app says when a GPU stops working:** the Models page shows that the step now runs on the CPU, and that reopening the app tries the GPU again. It also names the GPU backend (DirectML or CUDA).
+- The logs now hold the reason a GPU was not used or was given up.
+- After a GPU failure its memory is released before the CPU version loads.
+- With your own API as the translator, the other steps show that they are loading instead of waiting for a translation model.
+- At the smallest window width the Models page is no longer cut off on the right.
+
 ## 0.26.0 (December 2026)
 
 - **Background restoration runs on the GPU** (DirectML: NVIDIA, AMD and Intel) and has its own choice of Automatic, CPU or GPU, like the other steps. On an Intel Arc 130T a page takes about half the time it takes on the CPU. If you choose the GPU yourself and it can't be used, the app says so instead of switching.

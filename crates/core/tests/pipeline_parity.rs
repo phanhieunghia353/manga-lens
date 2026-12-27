@@ -105,7 +105,7 @@ async fn replay(case: &Value, input: &Value) -> (Vec<(String, Value)>, Status, V
     let settings = settings(case["restoration"].as_bool().unwrap());
     let running = Running { detector: Actual::Cpu, ocr: Actual::Cpu, restorer: settings.restoration.then_some(Actual::Cpu), translator: Some(device) };
     let translator = ActiveTranslator::Local { translator: settings.translator.clone().unwrap(), device };
-    pipeline.set_active(Some(Active { settings, running, bundle: "bundle".to_owned(), translator }));
+    pipeline.set_active(Some(Active { settings, running, bundle: "bundle".to_owned(), translator, lost_gpu: Arc::default() }));
     let jobs = Jobs::new(pipeline, None, Generation::default(), CancellationToken::new());
     let owner = Owner { session: "s".to_owned(), client: "c".to_owned() };
     let body = json!({"image": input["image"], "sourceLanguage": input["sourceLanguage"], "targetLanguage": input["targetLanguage"], "translator": {"mode": "local"}});

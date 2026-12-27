@@ -87,6 +87,8 @@ def verify_payload(archive, names):
     for model, entry in read('detector-catalog-lock.json')['models'].items():
         for name, record in entry.get('files', {}).items():
             pins['detector-models/' + model + '/' + name] = record['sha256']
+    restoration = restoration_files(shipped)
+    assert restoration == ['.runtime/restorer/lama.onnx'], f'unexpected restoration files: {restoration}'
     for path, expected in pins.items():
         assert sha(archive.read(app + '.runtime/' + path)) == expected, path
     servers = [name for name in shipped if name.startswith('.runtime/translator/llama/') and name.lower().endswith('/llama-server.exe')]
@@ -95,6 +97,11 @@ def verify_payload(archive, names):
     for library in LIBRARIES:
         assert '.runtime/reader-venv/Lib/site-packages/' + library in shipped, library
     return len(listed)
+
+
+def restoration_files(shipped):
+    """The files of the restoration model and of its source weights, as Windows compares names."""
+    return sorted(name for name in shipped if name.casefold().startswith(('.runtime/restorer/', '.runtime/restorer-source/')))
 
 
 def zip_names(version):

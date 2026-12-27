@@ -22,7 +22,7 @@ if 'service' not in sys.modules:  # read once, by whichever test imports it firs
 
 import asset_paths
 import ctd_service
-from ocr_device_selection import BackendUnavailable, DeviceCandidate
+from ocr_device_selection import BackendUnavailable, DeviceCandidate, DeviceEngine, DeviceState
 import ocr_gpu_helpers
 import restorer
 import restorer_backend
@@ -465,20 +465,20 @@ class LamaBackendTests(unittest.TestCase):
             'dedicatedVideoBytes': 1 << 30,
             'sharedSystemBytes': 0,
         }
-        stdout = io.StringIO()
+        stderr = io.StringIO()
         with (
             tempfile.TemporaryDirectory() as tmpdir,
             mock.patch.dict(sys.modules, {'onnxruntime': fake_ort}),
             mock.patch.object(ocr_gpu_helpers, 'dxgi_adapters', return_value=[adapter]),
-            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
         ):
-            backend, info = restorer_backend.open_backend(lambda: b'graph', 'auto', tmpdir)
-            try:
-                self.assertEqual(backend.candidate.backend, 'cpu')
-                self.assertEqual(info['selected']['backend'], 'cpu')
-            finally:
-                backend.close()
-        logged = stdout.getvalue()
+            engine = DeviceEngine(
+                'Restoration', 'auto', lambda device: restorer_backend.open_backend(lambda: b'graph', device, tmpdir)
+            )
+            engine.close()
+            self.assertEqual(engine.state.backend.candidate.backend, 'cpu')
+            self.assertEqual(engine.state.info['selected']['backend'], 'cpu')
+        logged = stderr.getvalue()
         self.assertIn('AdapterX', logged)
         self.assertIn('dml init failed', logged)
 
@@ -512,6 +512,7 @@ class RestorerTests(unittest.TestCase):
                     'device': expected_dev,
                     'adapter': cand.as_dict(),
                     'precision': 'float32',
+                    'gpuLost': False,
                 },
             )
             self.assertEqual(len(res['patches']), 2)
@@ -548,7 +549,9 @@ class RestorerTests(unittest.TestCase):
         self.assertEqual(len(cpu_calls), 2)
         self.assertEqual(res['execution']['backend'], 'onnxruntime')
         self.assertEqual(res['execution']['device'], 'cpu')
+        self.assertTrue(res['execution']['gpuLost'])
         self.assertTrue(r.health()['fallbackReason'])
+        self.assertTrue(r.health()['execution']['gpuLost'])
 
     def test_auto_fallback_on_later_group_error_reruns_all_groups_on_cpu(self):
         gpu_calls = []
@@ -576,6 +579,7 @@ class RestorerTests(unittest.TestCase):
         self.assertEqual(len(gpu_calls), 2)
         self.assertEqual(len(cpu_calls), 2)
         self.assertEqual(res['execution']['device'], 'cpu')
+        self.assertTrue(res['execution']['gpuLost'])
         self.assertTrue(r.health()['fallbackReason'])
 
     def test_auto_fallback_keeps_cpu_backend_for_two_pages_in_a_row(self):
@@ -624,9 +628,17 @@ class RestorerTests(unittest.TestCase):
         image, probability, regions = _two_group_page()
         with self.assertRaises(BackendUnavailable):
             r.restore(image, probability, regions)
+        unready = r.health()
+        self.assertFalse(unready['ready'])
+        self.assertEqual(
+            unready['execution'],
+            {'backend': None, 'device': 'cpu', 'adapter': None, 'precision': 'float32', 'gpuLost': True},
+        )
         res = r.restore(image, probability, regions)
         self.assertEqual(opened, ['auto', 'cpu', 'cpu'])
         self.assertEqual(res['execution']['device'], 'cpu')
+        self.assertTrue(res['execution']['gpuLost'])
+        self.assertTrue(r.health()['ready'])
         self.assertTrue(r.health()['fallbackReason'])
 
     def test_gpu_device_raises_gpu_lost_without_cpu_fallback(self):
@@ -672,6 +684,54 @@ class RestorerTests(unittest.TestCase):
             transparent = rgba[:, :, 3] == 0
             self.assertTrue(transparent.any())
             self.assertTrue((rgba[transparent, :3] == 0).all())
+
+    def test_restorer_holds_engine_and_drops_old_attributes(self):
+        class _R(Restorer):
+            def _open(self, device):
+                return _StubBackend(CPU_CANDIDATE, lambda px, m: px), _info(device, CPU_CANDIDATE)
+
+        r = _R('cpu')
+        self.assertTrue(hasattr(r, 'engine'))
+        for old in ('backend', 'execution', 'fallback_reason', '_use_cpu'):
+            self.assertFalse(hasattr(r, old), old)
+
+    def test_keep_only_page_returns_no_patches_and_opens_cpu_after_double_failure(self):
+        opened = []
+        fail_cpu = [True]
+        gpu_backend = _StubBackend(
+            DML_CANDIDATE,
+            lambda px, m: (_ for _ in ()).throw(BackendUnavailable('dml lost')),
+        )
+        cpu_backend = _StubBackend(CPU_CANDIDATE, lambda px, m: px)
+
+        class _R(Restorer):
+            def _open(self, device):
+                opened.append(device)
+                if device == 'auto':
+                    return gpu_backend, _info(device, DML_CANDIDATE)
+                if fail_cpu[0]:
+                    raise BackendUnavailable('cpu busy')
+                return cpu_backend, _info(device, CPU_CANDIDATE)
+
+        r = _R('auto')
+        image, probability, regions = _two_group_page()
+        # First, cause a double failure so engine.state.backend becomes None
+        with self.assertRaises(BackendUnavailable):
+            r.restore(image, probability, regions)
+        self.assertEqual(r.engine.state, DeviceState(None, None, True))
+
+        # Keep-only page while backend is None and CPU still fails -> BackendUnavailable
+        with self.assertRaises(BackendUnavailable):
+            r.restore(image, probability, regions, keep=regions)
+
+        # Now CPU can open -> keep-only page opens CPU and returns no patches with CPU execution
+        fail_cpu[0] = False
+        res = r.restore(image, probability, regions, keep=regions)
+        self.assertEqual(res['patches'], [])
+        self.assertEqual(res['execution']['device'], 'cpu')
+        self.assertEqual(res['execution']['backend'], 'onnxruntime')
+        self.assertTrue(res['execution']['gpuLost'])
+        self.assertIs(r.engine.state.backend, cpu_backend)
 
 
 class CTDServiceRestorerTests(unittest.TestCase):

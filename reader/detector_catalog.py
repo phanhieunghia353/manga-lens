@@ -80,6 +80,38 @@ class PPAssets:
         self.graph = self.folder / self.entry['gpuGraph']
 
 
+TEST_PAGE_BOX = (94, 29, 162, 219)
+
+
+def test_page():
+    """A page with 日田王 in one column, drawn without a font."""
+    from PIL import Image, ImageDraw
+    page = Image.new('RGB', (256, 256), 'white')
+    draw = ImageDraw.Draw(page)
+    unit, left = 6, 107
+    strokes = (
+        ((1, 0, 6, 1), (1, 3, 6, 4), (1, 6, 6, 7), (1, 0, 2, 7), (5, 0, 6, 7)),
+        ((0, 0, 7, 1), (0, 3, 7, 4), (0, 6, 7, 7), (0, 0, 1, 7), (3, 0, 4, 7), (6, 0, 7, 7)),
+        ((0, 0, 7, 1), (1, 3, 6, 4), (0, 6, 7, 7), (3, 0, 4, 7)),
+    )
+    for top, character in zip((39, 101, 163), strokes):
+        for x0, y0, x1, y1 in character:
+            draw.rectangle([left + x0 * unit, top + y0 * unit, left + x1 * unit - 1, top + y1 * unit - 1], fill='black')
+    return page
+
+
+def check_boxes(boxes):
+    """A GPU that runs without an error may still give wrong numbers: it must find
+    the column of `test_page` where the CPU finds it."""
+    from ocr_device_selection import BackendUnavailable
+    for polygon in boxes.tolist():
+        xs, ys = zip(*polygon)
+        found = (min(xs), min(ys), max(xs), max(ys))
+        if all(abs(a - b) <= 16 for a, b in zip(found, TEST_PAGE_BOX)):
+            return
+    raise BackendUnavailable('directml: the detector did not find the test text.')
+
+
 class PPBackend:
     """PyTorch on CPU (reference path) or the pinned ONNX graph on DirectML with no CPU graph fallback."""
     def __init__(self, assets, candidate, ort, output):
@@ -123,30 +155,35 @@ class PPBackend:
             else:
                 try:
                     prediction = self.session.run(None, {'pixel_values': batch['pixel_values'].numpy()})[0]
-                except self.runtime_errors as error:
+                except (RuntimeError, *self.runtime_errors) as error:
                     raise BackendUnavailable(f'directml: {type(error).__name__}: {error}') from error
+                # Probabilities. Broken numbers (NaN) would pass as a page without text.
+                if not ((prediction >= -.01) & (prediction <= 1.01)).all():
+                    raise BackendUnavailable('directml: unusable detector output.')
+                prediction = prediction.clip(0, 1)  # A rounding error is not a score above 1.
                 outputs = SimpleNamespace(last_hidden_state=self.torch.from_numpy(prediction))
             return self.processor.post_process_object_detection(
                 outputs, target_sizes=batch['target_sizes'], **self.assets.entry['postprocess']
             )[0]
 
     def preflight(self):
-        from PIL import Image, ImageDraw
+        """The device must run the whole graph and find the text of a known picture.
+        The CPU is the reference and only has to run."""
         from ocr_gpu_helpers import finish_profile
         from ocr_device_selection import BackendUnavailable
-        probe = Image.new('RGB', (256, 256), 'white')
-        ImageDraw.Draw(probe).rectangle([96, 40, 120, 210], fill='black')
+        probe = test_page()
         if self.candidate.backend == 'cpu':
             self.polygons(probe)
             return
         self.output.mkdir(parents=True, exist_ok=True)
         self.session = self._open_session(self.output / 'preflight')
-        self.polygons(probe)
+        check_boxes(self.polygons(probe)['boxes'])
         path, evidence = finish_profile(self.session, 'directml')
         path.unlink(missing_ok=True)
         if evidence['execution'] != 'gpu-provider-observed':
             raise BackendUnavailable('DirectML chưa chạy toàn bộ graph PP trên GPU (' + evidence['execution'] + ').')
         self.evidence = evidence
+        self.session = None  # Two at once would need twice the GPU memory.
         self.session = self._open_session(None)
 
     def close(self):
@@ -158,7 +195,7 @@ class PPDetector:
         base = ROOT if root is None else Path(root)
         import onnxruntime as ort
         from ocr_backend import discover_hardware
-        from ocr_device_selection import select_backend
+        from ocr_device_selection import DeviceEngine, select_backend
         import pp_layout
         self.settings, self.layout, self.lock = settings, pp_layout, threading.Lock()
         self.assets = PPAssets(base)
@@ -178,41 +215,16 @@ class PPDetector:
         factory = lambda candidate: PPBackend(
             self.assets, candidate, ort, output / (candidate.backend + '-' + str(candidate.device_index))
         )
-        self._open = lambda device: select_backend(
+        self.engine = DeviceEngine('Detector', settings['device'], lambda device: select_backend(
             'ppocrv6-small', device, hardware['adapters'], [], hardware['providers'], factory
-        )
-        self._use(*self._open(settings['device']))
-
-    def _use(self, backend, info):
-        self.backend, self.info = backend, info
-        candidate = backend.candidate
-        self.execution = {
-            'backend': 'pytorch' if candidate.backend == 'cpu' else 'directml',
-            'device': 'cpu' if candidate.backend == 'cpu' else 'gpu',
-            'adapter': candidate.as_dict(),
-            'precision': 'float32',
-        }
-
-    def _polygons(self, image):
-        """When the GPU fails under Tự động, the CPU takes its place until the next start."""
-        from ocr_device_selection import BackendUnavailable, log
-        try:
-            return self.backend.polygons(image)
-        except BackendUnavailable as error:
-            if self.settings['device'] != 'auto' or self.backend.candidate.backend == 'cpu':
-                raise
-            log(f'Detector: the GPU failed ({error}).')
-        gpu, opened = self.backend, self._open('cpu')
-        self._use(*opened)
-        gpu.close()
-        return self.backend.polygons(image)
+        ), cpu_backend='pytorch')
 
     def detect(self, image, include_mask=False):
         import numpy as np
         import cv2
         with self.lock:
-            result = self._polygons(image)
-            execution = self.execution  # Of this page: a later one may change it.
+            result, state = self.engine.run(lambda backend: backend.polygons(image))
+            execution = self.engine.execution(state)
             lines = []
             boxes, scores = result['boxes'].tolist(), result['scores'].tolist()
             # Checked for every line before any is dropped, with adapt's rule for a confidence.
@@ -266,24 +278,25 @@ class PPDetector:
         return output
 
     def health(self):
-        entry = self.assets.entry
+        entry, state = self.assets.entry, self.engine.state
+        execution = self.engine.execution(state)
         return {
             'service': 'manga-lens-ctd',
             'contractVersion': '1',
-            'ready': True,
+            'ready': state.backend is not None,
             'experimental': False,
             'languages': ['ja'],
             'layoutRevision': entry['layoutRevision'],
             'revision': entry['revision'],
-            'execution': self.execution,
+            'execution': execution,
             'detector': {
                 'model': 'ppocrv6-small',
                 'name': entry['name'],
                 'revision': entry['revision'],
                 'license': entry['license'],
                 'requestedDevice': self.settings['device'],
-                'execution': self.execution,
-                'fallbackReason': self.info.get('fallbackReason'),
+                'execution': execution,
+                'fallbackReason': self.engine.fallback_reason(state),
             },
         }
 

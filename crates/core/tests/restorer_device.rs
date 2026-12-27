@@ -81,6 +81,7 @@ fn active(running: Running, restoration: bool) -> Active {
         running,
         bundle: "test-bundle".to_owned(),
         translator: ActiveTranslator::Local { translator: translator(), device: Actual::Gpu },
+        lost_gpu: Arc::default(),
     }
 }
 

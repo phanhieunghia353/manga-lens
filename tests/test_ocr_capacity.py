@@ -3,34 +3,45 @@ from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'reader'))
 from ocr_runtime import CatalogOCR
-from ocr_device_selection import BackendUnavailable
+from ocr_device_selection import BackendUnavailable,DeviceCandidate,DeviceEngine,DeviceState
 from ocr_graph import CapacityExceeded
 
 # Capacity fallback:
 # a batch over the GPU limit is read again on a temporary CPU backend for that request only;
 # the GPU backend stays the session's backend, and each batch reports the device that read it.
 
-GPU_INFO={'execution':{'backend':'directml','device':'dml'},'fallbackReason':None}
+GPU_CANDIDATE=DeviceCandidate('directml',0,'intel','Intel GPU','dxgi:0')
+CPU_CANDIDATE=DeviceCandidate('cpu',0,'cpu','CPU','cpu')
 
 class CapacityTests(unittest.TestCase):
-    def worker(self,mode='auto',fail=False,unavailable=False):
+    def worker(self,mode='auto',fail=False,unavailable=False,cpu_succeeds_after=None):
         item=CatalogOCR.__new__(CatalogOCR);item.lock=threading.RLock();item.failure=None
-        item.settings={'device':mode};item.ort=None;item.output=Path('.')
+        item.settings={'device':mode}
         item.assets=SimpleNamespace(model='charspot-small',source={'name':'CharSpot small','revision':'r1','license':'MIT'})
-        item.info=dict(GPU_INFO)
-        events=[];batches=[]
+        events=[];batches=[];cpu_attempts=[0]
         def gpu_read(images):
             if any(image=='long' for image in images):raise CapacityExceeded('limit')
             if unavailable and any(image=='lost' for image in images):raise BackendUnavailable('dml lost')
             events.append('gpu-read');return ['gpu']*len(images)
-        item.backend=SimpleNamespace(candidate=SimpleNamespace(backend='directml'),fingerprint='gpu-fp',read_many=gpu_read,close=lambda:events.append('gpu-closed'))
-        def open_cpu(*args):
-            if fail:raise RuntimeError('fixture CPU failure')
-            events.append('cpu-opened')
-            backend=SimpleNamespace(candidate=SimpleNamespace(backend='cpu'),fingerprint='cpu-fp',read_many=lambda images:(batches.append(images) or ['cpu']*len(images)),close=lambda:events.append('cpu-closed'))
-            return backend,{'execution':{'backend':'cpu','device':'cpu'}}
-        item.open_ocr=open_cpu
+        gpu_backend=SimpleNamespace(candidate=GPU_CANDIDATE,fingerprint='gpu-fp',read_many=gpu_read,close=lambda:events.append('gpu-closed'))
+        def opener(device):
+            if device=='cpu':
+                cpu_attempts[0]+=1
+                if fail and (cpu_succeeds_after is None or cpu_attempts[0]<cpu_succeeds_after):
+                    raise RuntimeError('fixture CPU failure')
+                events.append('cpu-opened')
+                backend=SimpleNamespace(candidate=CPU_CANDIDATE,fingerprint='cpu-fp',read_many=lambda images:(batches.append(images) or ['cpu']*len(images)),close=lambda:events.append('cpu-closed'))
+                return backend,{'fallbacks':[],'fallbackReason':None}
+            return gpu_backend,{'fallbacks':[],'fallbackReason':None}
+        item.engine=DeviceEngine('OCR',mode,opener,cpu_backend='cpu')
         return item,events,batches
+
+    def test_catalog_ocr_holds_engine_and_drops_old_attributes(self):
+        item,_,_=self.worker()
+        for attr in ('settings','lock','failure','assets','engine'):
+            self.assertTrue(hasattr(item,attr),attr)
+        for old in ('backend','info','execution','_use','_open_cpu','open_ocr','fallback_reason'):
+            self.assertFalse(hasattr(item,old),old)
 
     def test_auto_reads_the_whole_batch_again_on_a_temporary_cpu_backend(self):
         item,events,batches=self.worker();images=['first','long','third']
@@ -42,17 +53,21 @@ class CapacityTests(unittest.TestCase):
         item,events,_=self.worker()
         item.read_many(['long'])
         self.assertEqual(item.read_many(['short']),['gpu'])
-        self.assertEqual(item.info['execution']['device'],'dml','the session device does not change')
+        self.assertEqual(item.health()['execution']['device'],'gpu','the session device does not change')
+        self.assertFalse(item.health()['execution']['gpuLost'])
 
     def test_each_batch_reports_the_device_that_read_it(self):
         item,_,_=self.worker()
         results,info=item.read_many_with_info(['long'])
         self.assertEqual(results,['cpu'])
         self.assertEqual(info['execution']['device'],'cpu')
+        self.assertFalse(info['execution']['gpuLost'])
         self.assertTrue(info.get('fallbackReason'),'a reason comes with the CPU reading')
+        self.assertEqual(set(info),{'ready','error','model','name','revision','pipelineFingerprint','requestedDevice','execution','fallbackReason','license'})
         results,info=item.read_many_with_info(['short'])
         self.assertEqual(results,['gpu'])
-        self.assertEqual(info['execution']['device'],'dml')
+        self.assertEqual(info['execution']['device'],'gpu')
+        self.assertFalse(info['execution']['gpuLost'])
         self.assertFalse(info.get('fallbackReason'))
 
     def test_the_reported_info_is_a_copy_of_that_batch(self):
@@ -68,7 +83,7 @@ class CapacityTests(unittest.TestCase):
 
     def test_a_cpu_backend_that_cannot_open_fails_only_that_request(self):
         item,events,_=self.worker(fail=True)
-        with self.assertRaises(Exception):item.read_many(['long'])
+        with self.assertRaises(BackendUnavailable):item.read_many(['long'])
         self.assertIsNone(item.failure,'the session is not broken')
         self.assertEqual(item.read_many(['short']),['gpu'])
         self.assertNotIn('gpu-closed',events)
@@ -79,14 +94,17 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(results,['cpu']*3)
         self.assertEqual(batches,[images])
         self.assertEqual(info['execution']['device'],'cpu')
+        self.assertTrue(info['execution']['gpuLost'])
         self.assertTrue(info.get('fallbackReason'))
-        self.assertEqual(events,['cpu-opened','gpu-closed'])
+        self.assertEqual(events,['gpu-closed','cpu-opened'])
         results2,info2=item.read_many_with_info(['short'])
         self.assertEqual(results2,['cpu'])
         self.assertEqual(batches,[images,['short']])
-        self.assertEqual(events,['cpu-opened','gpu-closed'])
+        self.assertEqual(events,['gpu-closed','cpu-opened'])
         self.assertEqual(info2['execution']['device'],'cpu')
+        self.assertTrue(info2['execution']['gpuLost'])
         self.assertEqual(item.health()['execution']['device'],'cpu')
+        self.assertTrue(item.health()['execution']['gpuLost'])
         self.assertTrue(item.health().get('fallbackReason'))
 
     def test_manual_gpu_propagates_backend_unavailable_without_opening_cpu(self):
@@ -94,12 +112,18 @@ class CapacityTests(unittest.TestCase):
         with self.assertRaises(BackendUnavailable):item.read_many(['lost'])
         self.assertEqual(events,[]);self.assertEqual(batches,[])
 
-    def test_auto_keeps_gpu_when_cpu_fallback_cannot_open(self):
-        item,events,_=self.worker('auto',fail=True,unavailable=True)
-        with self.assertRaises(RuntimeError):item.read_many(['lost'])
-        self.assertNotIn('gpu-closed',events)
-        self.assertEqual(item.read_many(['short']),['gpu'])
-        self.assertIn('gpu-read',events)
+    def test_auto_closes_gpu_and_reports_unready_when_cpu_fallback_cannot_open(self):
+        item,events,_=self.worker('auto',fail=True,unavailable=True,cpu_succeeds_after=2)
+        with self.assertRaises(BackendUnavailable):item.read_many(['lost'])
+        self.assertIn('gpu-closed',events)
+        self.assertEqual(item.engine.state,DeviceState(None,None,True))
+        health=item.health()
+        self.assertFalse(health['ready'])
+        self.assertIsNone(health['pipelineFingerprint'])
+        self.assertEqual(health['execution'],{'backend':None,'device':'cpu','adapter':None,'precision':'float32','gpuLost':True})
+        self.assertTrue(health['fallbackReason'])
+        self.assertEqual(item.read_many(['short']),['cpu'])
+        self.assertTrue(item.health()['ready'])
 
 
 class ReaderTests(unittest.TestCase):

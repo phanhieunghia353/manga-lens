@@ -128,10 +128,7 @@ def open_backend(read_model, device, output):
         except OSError as error:
             log(f'Restoration: cannot list the GPUs ({error}).')
     model = read_model()
-    backend, info = select_backend(
+    return select_backend(
         'lama', device, adapters, [], ort.get_available_providers(),
         lambda candidate: LamaBackend(model, candidate, ort, Path(output) / f'{candidate.backend}-{candidate.device_index}'),
     )
-    for failed in info['fallbacks']:  # Why a better device was passed over, for the worker's log.
-        log(f"Restoration: {failed['name']} is not used: {failed['reason']}")
-    return backend, info

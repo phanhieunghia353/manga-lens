@@ -210,6 +210,7 @@ pub fn render(text: &Text) -> String {
         Text::MangaOcrRunsCpuOnly => "Manga OCR runs on the CPU only".to_owned(),
         Text::PageOverGpuLimitReadCpu { text } => format!("{text}; a page over the GPU limit is read on the CPU"),
         Text::RunningCpu2 { why } => format!("Running: CPU ({why})"),
+        Text::GpuStoppedReopenApp => "the GPU stopped working; reopen the app to try it again".to_owned(),
         Text::RunningGpuCuda => "Running: GPU (CUDA)".to_owned(),
         Text::RunningGpuDirectml => "Running: GPU (DirectML)".to_owned(),
         Text::RunningGpuVulkan => "Running: GPU (Vulkan)".to_owned(),

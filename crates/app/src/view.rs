@@ -2,6 +2,7 @@
 //! [`Draft`], and the texts of the Save bar and the status strip. No Slint
 //! types here, so every rule is unit-tested without opening a window.
 
+use serde_json::Value;
 use manga_lens_core::text::{Text, arg, say};
 use std::path::PathBuf;
 
@@ -716,6 +717,25 @@ pub fn ocr_caption(reported: &str, chosen: Device, model: Ocr) -> (String, bool)
         return (say(&Text::PageOverGpuLimitReadCpu { text: arg(&text) }), attention);
     }
     (text, attention)
+}
+
+/// What a Python worker's `execution` report says it runs on, as [`stage_caption`]
+/// reads it: the backend of a GPU when it is known, otherwise the device.
+#[must_use]
+pub fn running_on(execution: Option<&Value>) -> String {
+    let text = |key| execution.and_then(|execution| execution.get(key)).and_then(Value::as_str).unwrap_or_default();
+    let on = match (text("device"), text("backend")) {
+        ("gpu", "directml") => "directml",
+        ("gpu", "cuda-native") => "cuda",
+        (device, _) => device,
+    };
+    on.to_owned()
+}
+
+/// The caption of a worker whose GPU failed while the app was open.
+#[must_use]
+pub fn lost_gpu_caption() -> (String, bool) {
+    (say(&Text::RunningCpu2 { why: arg(&say(&Text::GpuStoppedReopenApp)) }), true)
 }
 
 /// The background restoration caption: it has a GPU path on every machine.

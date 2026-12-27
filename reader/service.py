@@ -338,23 +338,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(403, {'error': 'Local module requests only.'})
         if self.path != '/health':
             return self.send_json(404, {'error': 'Not found.'})
+        # Read once: a GPU lost meanwhile must not show two devices in one answer.
+        ocr = self.reader.ocr_info() if self.reader.component in ('ocr', 'all') else None
         layouts = ['boxes', 'vertical-columns'] + (['text-lines'] if importlib.util.find_spec('cv2') else [])
         return self.send_json(
             200,
             {
                 'contractVersion': '1',
-                'ready': not bool(getattr(self.reader.ocr, 'failure', None)),
+                'ready': ocr is None or ocr.get('ready', True),
                 'postprocessRevision': POSTPROCESS_REVISION,
                 'ocrRevision': 'ink-block-v2',
                 'ocrLayouts': layouts,
                 'languages': ['ja'],
                 'device': self.reader.device,
                 'execution': (
-                    self.reader.ocr_info()['execution']
+                    ocr['execution']
                     if self.reader.component == 'ocr'
                     else {'backend': 'pytorch', 'device': self.reader.device}
                 ),
-                'ocr': self.reader.ocr_info() if self.reader.component in ('ocr', 'all') else None,
+                'ocr': ocr,
                 'models': {
                     key: {'repo': data['repo'], 'revision': data['revision']}
                     for key, data in self.reader.models.items()

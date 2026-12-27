@@ -30,7 +30,7 @@ use manga_lens_core::preferences::{self, Store};
 use manga_lens_core::save::{self, ConsentAsk, Plan, PrepareError, Prepared, Recovery, Request, Row, Runtime, RuntimeError, SaveError, StepState, Target, Verify};
 use manga_lens_core::server;
 use manga_lens_core::settings::{Draft, Issue, Settings};
-use manga_lens_core::workers::{Bundled, RESTORER_DEVICE, Supervisor, WorkerError, WorkerId};
+use manga_lens_core::workers::{Bundled, Supervisor, WorkerError, WorkerId};
 use manga_lens_ui::AppWindow;
 use serde_json::Value;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
@@ -174,6 +174,8 @@ struct Core {
     budget: Arc<Budget>,
     api_client: Result<Arc<ApiClient>, Arc<ApiOff>>,
     pairing: Arc<Pairing>,
+    /// [`LostGpu::bits`] when the captions were last redrawn for a lost GPU.
+    shown_lost_gpu: u8,
 }
 
 struct HostImpl {
@@ -645,6 +647,7 @@ async fn start(
         budget: Arc::clone(&budget),
         api_client: api_client.clone(),
         pairing: Arc::clone(&pairing),
+        shown_lost_gpu: 0,
     };
     core.show_startup(key_status, note, shown_usage);
     // After `show_startup` posted `show_saved`: the UI runs them in order.
@@ -775,8 +778,15 @@ impl Core {
         after
     }
 
+    /// Whether starting the saved configuration loads the workers.
+    fn loads_workers(&self) -> bool {
+        self.target.as_ref().is_some_and(|target| {
+            target.settings.translator.is_some() || (self.api_problem.is_none() && target.api.as_ref().is_some_and(|api| api.enabled))
+        })
+    }
+
     fn show_startup(&self, key_status: KeyStatus, note: Option<(Msg, bool)>, usage: Usage) {
-        let captions = Captions::waiting(self.target.as_ref().map(|target| &target.settings));
+        let captions = Captions::waiting(self.loads_workers());
         let first_run = self.target.is_none();
         let client_error = self.api_client.as_ref().err().map(Arc::clone);
         let state = Arc::clone(&self.state);
@@ -975,6 +985,7 @@ impl Core {
             running,
             bundle: self.bundle.clone(),
             translator,
+            lost_gpu: self.supervisor.lost_gpu(),
         }));
         self.show_runtime_captions();
     }
@@ -990,7 +1001,7 @@ impl Core {
     fn show_runtime_captions(&self) {
         let active = self.pipeline.config();
         let captions = active.as_deref().map_or_else(
-            || Captions::waiting(self.target.as_ref().map(|target| &target.settings)),
+            || Captions::waiting(self.target.as_ref().is_some_and(|target| target.settings.translator.is_some())),
             |active| self.captions(active),
         );
         let is_api = active.is_some_and(|active| matches!(&active.translator, ActiveTranslator::Api(_)));
@@ -1006,22 +1017,26 @@ impl Core {
     fn captions(&self, active: &Active) -> Captions {
         let settings = &active.settings;
         let health = |id| self.supervisor.process(id).map_or(Value::Null, |process| process.health().clone());
-        let reported = |id, pointer| health(id).pointer(pointer).and_then(Value::as_str).unwrap_or_default().to_owned();
+        let reported = |id, pointer| view::running_on(health(id).pointer(pointer));
+        // Under Tự động only: a GPU chosen by hand stops the page instead.
+        let stage = |id, caption: &dyn Fn() -> (String, bool)| {
+            if active.lost_gpu.lost(id) { Caption::capture(view::lost_gpu_caption) } else { Caption::capture(caption) }
+        };
         let caption = match &active.translator {
             ActiveTranslator::Local { translator, .. } => view::TranslatorCaption::Local { device: self.supervisor.translator_device(), chosen: translator.options.device },
             ActiveTranslator::Api(api) => view::TranslatorCaption::Api(&api.url),
         };
         // Every caption is kept in every language (rendered once per language
         // from the same facts), so a change of interface language redraws it.
-        let detector_reported = reported(WorkerId::Detector, "/detector/execution/device");
-        let ocr_reported = reported(WorkerId::Ocr, "/ocr/execution/device");
-        let restorer_reported = reported(WorkerId::Restorer, RESTORER_DEVICE);
+        let detector_reported = reported(WorkerId::Detector, "/detector/execution");
+        let ocr_reported = reported(WorkerId::Ocr, "/ocr/execution");
+        let restorer_reported = reported(WorkerId::Restorer, "/restoration/execution");
         Captions {
             translator: Caption::capture(|| view::translator_caption(caption)),
-            detector: Caption::capture(|| view::stage_caption(&detector_reported, settings.detector.device, &view::detector_cpu_note(settings.detector.model))),
-            ocr: Caption::capture(|| view::ocr_caption(&ocr_reported, settings.ocr.device, settings.ocr.model)),
+            detector: stage(WorkerId::Detector, &|| view::stage_caption(&detector_reported, settings.detector.device, &view::detector_cpu_note(settings.detector.model))),
+            ocr: stage(WorkerId::Ocr, &|| view::ocr_caption(&ocr_reported, settings.ocr.device, settings.ocr.model)),
             restoration: if settings.restoration {
-                Caption::capture(|| view::restorer_caption(&restorer_reported, settings.restorer_device))
+                stage(WorkerId::Restorer, &|| view::restorer_caption(&restorer_reported, settings.restorer_device))
             } else {
                 Caption::default()
             },
@@ -1205,7 +1220,7 @@ impl RuntimeCore for Core {
     fn summary(&self) -> CoreSummary {
         CoreSummary {
             saved_api: self.target.as_ref().and_then(|target| target.api.clone()),
-            has_local_translator: self.target.as_ref().is_some_and(|target| target.settings.translator.is_some()),
+            loads_workers: self.loads_workers(),
             should_start: self.target.is_some() || self.api_problem.is_some(),
         }
     }
@@ -1229,6 +1244,18 @@ impl RuntimeCore for Core {
         let dead = self.supervisor.exited()?;
         self.suspend_pipeline();
         Some(dead)
+    }
+
+    fn refresh_runtime(&mut self) {
+        let Some(active) = self.pipeline.config() else {
+            return;
+        };
+        // Read before drawing: a GPU lost meanwhile is seen at the next tick.
+        let lost = active.lost_gpu.bits();
+        if lost != self.shown_lost_gpu {
+            self.shown_lost_gpu = lost;
+            self.show_runtime_captions();
+        }
     }
 
     fn show_runtime(&self) {
@@ -1352,8 +1379,8 @@ impl Host for HostImpl {
         });
     }
 
-    fn relabel_loading(&mut self, has_local_translator: bool) {
-        let captions = if has_local_translator { Captions::reloading() } else { Captions::waiting(None) };
+    fn relabel_loading(&mut self, loads_workers: bool) {
+        let captions = Captions::waiting(loads_workers);
         let state = Arc::clone(&self.state);
         self.ui.update(move |app| window::show_running(app, &state, &captions));
     }

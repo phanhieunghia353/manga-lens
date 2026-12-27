@@ -119,6 +119,7 @@ enum CoreEvent {
     SaveStart { tag: u32, cancelled: bool, shutdown_cancelled: bool },
     SaveEnd { tag: u32, cancelled: bool, shutdown_cancelled: bool },
     CheckExited(Option<WorkerId>),
+    RefreshRuntime,
     ShowRuntime { english: bool },
     Stop,
 }
@@ -179,7 +180,7 @@ impl FakeCore {
         let core = Self {
             summary: CoreSummary {
                 saved_api: None,
-                has_local_translator: false,
+                loads_workers: false,
                 should_start,
             },
             trace: Arc::clone(&trace),
@@ -308,6 +309,10 @@ impl RuntimeCore for FakeCore {
         dead
     }
 
+    fn refresh_runtime(&mut self) {
+        self.record(CoreEvent::RefreshRuntime);
+    }
+
     fn show_runtime(&self) {
         self.record(CoreEvent::ShowRuntime { english: (i18n::current() == i18n::Lang::En) });
     }
@@ -330,7 +335,7 @@ enum HostEvent {
     ApplyInterface(Interface),
     ShowSaveSteps(Vec<(String, Option<StepState>)>),
     RelabelSaving { english: bool },
-    RelabelLoading { english: bool, has_local_translator: bool },
+    RelabelLoading { english: bool, loads_workers: bool },
     Alarm { message: String, recovery: AlarmRecovery },
     ApiCheckStarted { saved_api: Option<ApiState> },
     ApiCheckAborted { message: String },
@@ -442,8 +447,8 @@ impl Host for FakeHost {
         self.record(HostEvent::RelabelSaving { english: (i18n::current() == i18n::Lang::En) });
     }
 
-    fn relabel_loading(&mut self, has_local_translator: bool) {
-        self.record(HostEvent::RelabelLoading { english: (i18n::current() == i18n::Lang::En), has_local_translator });
+    fn relabel_loading(&mut self, loads_workers: bool) {
+        self.record(HostEvent::RelabelLoading { english: (i18n::current() == i18n::Lang::En), loads_workers });
     }
 
     fn alarm(&mut self, message: Msg, recovery: AlarmRecovery) {
@@ -1211,7 +1216,7 @@ async fn interface_change_during_initial_load_reaches_window_once() {
     let applied_interface = changes.borrow_and_update().preferences.interface;
 
     let (mut core, core_trace, core_notify) = FakeCore::new(true);
-    core.summary.has_local_translator = true;
+    core.summary.loads_workers = true;
     let (load_tx, load_rx) = oneshot::channel();
     core.start_behaviors.push_back(StartBehavior::WaitGate {
         gate: load_rx,
@@ -1237,7 +1242,7 @@ async fn interface_change_during_initial_load_reaches_window_once() {
     wait_host(&host_trace, &host_notify, "relabel_loading during initial load", |t| {
         t.events.contains(&HostEvent::RelabelLoading {
             english: true,
-            has_local_translator: true,
+            loads_workers: true,
         })
     })
     .await;
@@ -3007,5 +3012,180 @@ async fn held_gguf_carries_save_outcome_and_unheld_uses_not_saving() {
     })
     .await;
 
+    stop_engine(&tx, handle).await;
+}
+
+/// Every 1 s tick calls `refresh_runtime` while the core is idle and no worker has exited.
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn tick_calls_refresh_runtime_when_idle_and_no_worker_exited() {
+    let (_dir, store) = temp_store();
+    let mut changes = store.subscribe();
+    let applied_interface = changes.borrow_and_update().preferences.interface;
+
+    let (core, core_trace, core_notify) = FakeCore::new(false);
+    let (host, _host_trace, _host_notify) = FakeHost::new();
+
+    let (tx, _shutdown, handle) = spawn_engine(
+        core,
+        host,
+        store,
+        PreferencesWatch { changes, applied_interface },
+    );
+
+    for n in 1..=3 {
+        tokio::time::advance(Duration::from_secs(1)).await;
+        wait_core(&core_trace, &core_notify, "refresh_runtime tick", |t| {
+            t.events.iter().filter(|e| matches!(e, CoreEvent::RefreshRuntime)).count() >= n
+        })
+        .await;
+    }
+
+    stop_engine(&tx, handle).await;
+}
+
+/// A 1 s tick skips `refresh_runtime` when `check_exited` reports a dead worker, and resumes once clear.
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn tick_skips_refresh_runtime_when_worker_exited() {
+    let (_dir, store) = temp_store();
+    let mut changes = store.subscribe();
+    let applied_interface = changes.borrow_and_update().preferences.interface;
+
+    let (mut core, core_trace, core_notify) = FakeCore::new(false);
+    core.next_exited = Some(WorkerId::Ocr);
+    let (host, host_trace, host_notify) = FakeHost::new();
+
+    let (tx, _shutdown, handle) = spawn_engine(
+        core,
+        host,
+        store,
+        PreferencesWatch { changes, applied_interface },
+    );
+
+    tokio::time::advance(Duration::from_secs(1)).await;
+    wait_host(&host_trace, &host_notify, "OCR alarm on tick", |t| {
+        t.events.iter().any(|e| matches!(e, HostEvent::Alarm { recovery: AlarmRecovery::Restart, .. }))
+    })
+    .await;
+
+    assert!(
+        !core_trace
+            .lock()
+            .unwrap()
+            .events
+            .iter()
+            .any(|e| matches!(e, CoreEvent::RefreshRuntime)),
+        "refresh_runtime must not run on the tick that saw a dead worker"
+    );
+
+    tokio::time::advance(Duration::from_secs(1)).await;
+    wait_core(&core_trace, &core_notify, "refresh_runtime on next clear tick", |t| {
+        t.events.contains(&CoreEvent::RefreshRuntime)
+    })
+    .await;
+
+    stop_engine(&tx, handle).await;
+}
+
+/// `refresh_runtime` is never called while `start_runtime` or `save` owns the core.
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn tick_never_calls_refresh_runtime_while_start_or_save_owns_core() {
+    let (_dir, store) = temp_store();
+    let mut changes = store.subscribe();
+    let applied_interface = changes.borrow_and_update().preferences.interface;
+
+    let (mut core, core_trace, core_notify) = FakeCore::new(true);
+    let (load_tx, load_rx) = oneshot::channel();
+    let (save_tx, save_rx) = oneshot::channel();
+    core.start_behaviors.push_back(StartBehavior::WaitGate {
+        gate: load_rx,
+        panic_after_gate: false,
+        set_exited: None,
+    });
+    core.save_behaviors.push_back(SaveBehavior::WaitGate { gate: save_rx });
+    let (host, host_trace, host_notify) = FakeHost::new();
+
+    let (tx, _shutdown, handle) = spawn_engine(
+        core,
+        host,
+        store,
+        PreferencesWatch { changes, applied_interface },
+    );
+
+    wait_core(&core_trace, &core_notify, "initial start entered", |t| {
+        t.events.contains(&CoreEvent::StartRuntimeStart)
+    })
+    .await;
+
+    for _ in 0..3 {
+        tokio::time::advance(Duration::from_secs(1)).await;
+    }
+    wait_host(&host_trace, &host_notify, "ticks during start", |t| {
+        t.events.iter().filter(|e| matches!(e, HostEvent::SyncPairing)).count() >= 3
+    })
+    .await;
+    assert!(
+        !core_trace
+            .lock()
+            .unwrap()
+            .events
+            .iter()
+            .any(|e| matches!(e, CoreEvent::RefreshRuntime)),
+        "refresh_runtime must not run while start owns the core"
+    );
+
+    load_tx.send(()).ok();
+    wait_core(&core_trace, &core_notify, "initial start ended", |t| {
+        t.events.contains(&CoreEvent::StartRuntimeEnd)
+    })
+    .await;
+
+    tx.send(Command::Save {
+        draft: draft_with_tag(1),
+        key: None,
+        consent: None,
+        cancel: CancellationToken::new(),
+    })
+    .unwrap();
+    wait_core(&core_trace, &core_notify, "save entered", |t| {
+        t.events.iter().any(|e| matches!(e, CoreEvent::SaveStart { tag: 1, .. }))
+    })
+    .await;
+
+    let refresh_before_save_ticks = core_trace
+        .lock()
+        .unwrap()
+        .events
+        .iter()
+        .filter(|e| matches!(e, CoreEvent::RefreshRuntime))
+        .count();
+    let sync_before_save = host_trace
+        .lock()
+        .unwrap()
+        .events
+        .iter()
+        .filter(|e| matches!(e, HostEvent::SyncPairing))
+        .count();
+
+    for _ in 0..3 {
+        tokio::time::advance(Duration::from_secs(1)).await;
+    }
+    wait_host(&host_trace, &host_notify, "ticks during save", |t| {
+        t.events.iter().filter(|e| matches!(e, HostEvent::SyncPairing)).count() >= sync_before_save + 3
+    })
+    .await;
+
+    let refresh_during_save = core_trace
+        .lock()
+        .unwrap()
+        .events
+        .iter()
+        .filter(|e| matches!(e, CoreEvent::RefreshRuntime))
+        .count();
+    assert_eq!(
+        refresh_during_save, refresh_before_save_ticks,
+        "refresh_runtime must not run while Save owns the core"
+    );
+
+    save_tx.send(()).ok();
     stop_engine(&tx, handle).await;
 }

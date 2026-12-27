@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import uuid
+from ocr_device_selection import BackendUnavailable
 
 PROVIDERS = {
     'cpu': 'CPUExecutionProvider',
@@ -167,5 +168,9 @@ def profile_evidence(events, requested):
 
 
 def finish_profile(session, backend):
-    path = Path(session.end_profiling())
-    return path, profile_evidence(json.loads(path.read_text(encoding='utf-8')), PROVIDERS[backend])
+    try:
+        path = Path(session.end_profiling())
+        events = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError, RuntimeError) as error:
+        raise BackendUnavailable(f'{backend}: no profile of the test run: {error}') from error
+    return path, profile_evidence(events, PROVIDERS[backend])

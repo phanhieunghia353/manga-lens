@@ -206,16 +206,18 @@ component SettingRow inherits HorizontalLayout {
     in property <string> title;
     in property <string> caption;
     in property <Tone> tone: Tone.normal;
-    // Model rows: a fixed 200 px label column so every picker starts on the same
-    // line and fills the rest. Other rows: the text takes the free width and the
-    // controls keep their natural size on the right.
+    // Model rows: a fixed label column so every picker starts on the same line and
+    // fills the rest; narrower in a small window, where picker and device need the
+    // width. Other rows: the text takes the free width and the controls keep their
+    // natural size on the right.
     in property <bool> fill: false;
+    property <length> label-width: root.fill && Viewport.width < 880px ? 150px : 200px;
     padding-top: Theme.space-md + Theme.space-xxs;
     padding-bottom: self.padding-top;
     spacing: Theme.space-lg;
     VerticalLayout {
-        min-width: 200px;
-        max-width: root.fill ? 200px : 100000px;
+        min-width: root.label-width;
+        max-width: root.fill ? root.label-width : 100000px;
         horizontal-stretch: root.fill ? 0 : 1;
         alignment: center;
         spacing: Theme.space-xxs;
