@@ -15,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** `--browser <exe> --app <Manga-Lens-Local> --out <folder> [--gguf <file>] [--images <folder>]` */
 export function options() {
-  const { values } = parseArgs({ options: { browser: { type: 'string' }, app: { type: 'string' }, out: { type: 'string' }, gguf: { type: 'string' }, images: { type: 'string' } } });
+  const { values } = parseArgs({ options: { browser: { type: 'string' }, app: { type: 'string' }, out: { type: 'string' }, gguf: { type: 'string' }, images: { type: 'string' }, fault: { type: 'string' } } });
   for (const name of ['browser', 'app', 'out']) if (!values[name]) throw new Error(`--${name} is required (see tests/qa/README.md)`);
   // The browser resolves its profile and extension folders from its own
   // folder, not from here: every path is made absolute.
@@ -27,6 +27,7 @@ export function options() {
     appData: path.join(local, 'app'),
     extension: path.join(local, 'app', 'dist', 'chromium'),
     out: path.resolve(values.out),
+    fault: values.fault,
     gguf: values.gguf && path.resolve(values.gguf),
     images: values.images && path.resolve(values.images)
   };

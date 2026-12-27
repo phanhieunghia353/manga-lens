@@ -39,8 +39,9 @@ const MODULE_TIMEOUT: Duration = Duration::from_secs(180);
 const MODULE_LIMIT: usize = 2_000_000;
 const DETECT_LIMIT: usize = 18_000_000;
 const RESTORE_LIMIT: usize = 18_000_000;
-/// The error of `reader/restorer.py` when a GPU chosen by hand stops working.
-const RESTORER_GPU_LOST: &str = "restorer-gpu-failed";
+/// What an image worker answers when a GPU chosen by hand stops working (`GPU_FAILED`
+/// in `reader/ocr_device_selection.py`).
+const GPU_FAILED: &str = "gpu-failed";
 const MAX_WARNING: usize = 500;
 #[must_use]
 pub fn no_text() -> Msg {
@@ -575,7 +576,7 @@ impl ImagePipeline {
     async fn module(&self, worker: WorkerId, port: u16, path: &str, body: &impl Serialize, limit: usize, stop: &CancellationToken) -> Result<Value, Msg> {
         let target = PostTarget { worker, port, path, limit, timeout: MODULE_TIMEOUT };
         self.client.post(&target, body, stop).await.map_err(|error| match &error {
-            HttpError::Status { message: Some(code), .. } if code == RESTORER_GPU_LOST => Msg::text(&Text::RestorerGpuFailed),
+            HttpError::Status { status: 500, message: Some(code) } if code == GPU_FAILED => Msg::capture(|| say(&Text::GpuFailed { name: arg(&worker.name()) })),
             _ => Msg::capture(|| format!("{}: {error}", worker.name())),
         })
     }
@@ -2815,19 +2816,27 @@ mod tests {
         assert!(!run.cached_entry);
     }
 
-    // HTTP 500 from the restorer maps restorer-gpu-failed to RestorerGpuFailed and formats other errors.
+    // HTTP 500 from the restorer maps gpu-failed to Text::GpuFailed and formats other errors.
     #[tokio::test]
     async fn restorer_http_500_maps_gpu_failed_and_formats_other_errors() {
         let gpu_lost = run_with_devices_restorer(
             restorer_active(Device::Auto, Actual::Gpu),
             device_detector_reply("cpu", true),
             device_ocr_reply("cpu", None),
-            vec![(StatusCode::INTERNAL_SERVER_ERROR, json!({"error": RESTORER_GPU_LOST}))],
+            vec![(StatusCode::INTERNAL_SERVER_ERROR, json!({"error": "gpu-failed"}))],
             false,
         )
         .await;
         assert_eq!(gpu_lost.snapshot.status, Status::Error);
-        assert_eq!(gpu_lost.snapshot.error.as_ref().map(Msg::get), Some(say(&Text::RestorerGpuFailed).as_str()));
+        let gpu_err = gpu_lost.snapshot.error.as_ref().unwrap();
+        let expected_gpu = Msg::capture(|| say(&Text::GpuFailed { name: arg(&WorkerId::Restorer.name()) }));
+        assert_eq!(gpu_err, &expected_gpu);
+        for lang in [crate::i18n::Lang::Vi, crate::i18n::Lang::En] {
+            let shown = gpu_err.in_lang(lang);
+            let stage = crate::i18n::render_in(lang, || WorkerId::Restorer.name());
+            assert!(shown.contains(&stage), "{lang:?}: {shown}");
+            assert!(shown.contains("GPU"), "{lang:?}: {shown}");
+        }
         assert!(!gpu_lost.cached_entry);
 
         let other = run_with_devices_restorer(
@@ -2839,8 +2848,8 @@ mod tests {
         )
         .await;
         assert_eq!(other.snapshot.status, Status::Error);
-        let expected = format!("{}: HTTP 500: out of memory", WorkerId::Restorer.name());
-        assert_eq!(other.snapshot.error.as_ref().map(Msg::get), Some(expected.as_str()));
+        let expected = Msg::capture(|| format!("{}: HTTP 500: out of memory", WorkerId::Restorer.name()));
+        assert_eq!(other.snapshot.error.as_ref(), Some(&expected));
         assert!(!other.cached_entry);
     }
 

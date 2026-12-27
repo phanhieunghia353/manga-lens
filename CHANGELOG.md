@@ -2,6 +2,13 @@
 
 Changes that matter to people who use Manga Lens. Versions follow `major.minor.patch`: a patch fixes, a minor adds.
 
+## 0.26.2 (December 2026)
+
+- **A failing GPU no longer paints black patches on the page:** background restoration now checks every answer of the GPU against the picture. Under Automatic, a GPU that gives a wrong picture loses the page to the CPU.
+- **Automatic switches to the CPU for every kind of GPU error** in text detection and text reading, such as running out of memory. Before, some errors stopped the page.
+- **If you chose the GPU yourself and it stops working**, the message says that it is the GPU, in which step, and what to choose, in the language of the app.
+- Thin strokes in very large text areas are no longer left out when the background is restored.
+
 ## 0.26.1 (December 2026)
 
 - **A GPU that gives wrong numbers is noticed:** when the app starts, text detection and text reading must recognize a small test picture on the GPU, and unusable results count as a GPU failure. When a GPU finds no text on a page, it has to recognize the test picture again before the app believes it. Before, such a GPU could make a page look as if it had no text.

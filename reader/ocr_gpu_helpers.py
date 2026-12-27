@@ -171,6 +171,6 @@ def finish_profile(session, backend):
     try:
         path = Path(session.end_profiling())
         events = json.loads(path.read_text(encoding='utf-8'))
-    except (OSError, ValueError, RuntimeError) as error:
+    except Exception as error:  # ONNX Runtime's own errors share no base class.
         raise BackendUnavailable(f'{backend}: no profile of the test run: {error}') from error
     return path, profile_evidence(events, PROVIDERS[backend])

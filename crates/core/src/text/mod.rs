@@ -718,8 +718,8 @@ pub enum Text {
     CouldNotActivateApiTranslationConfiguration,
     /// `"Translating {count} passages…"`
     TranslatingPassages { count: String },
-    /// `"Background restoration: the GPU stopped working. Choose Automatic or CPU for it in the app, or try again."`
-    RestorerGpuFailed,
+    /// `"{name}: the GPU stopped working. Choose Automatic or CPU for it in the app, or try again."`
+    GpuFailed { name: String },
     /// `"{name} ran on the CPU instead of the chosen GPU. Choose Automatic or CPU in the app to continue."`
     RanCpuInsteadChosenGpuChoose { name: String },
     /// `"Could not confirm that {name} ran on the GPU. Choose Automatic or CPU in the app, or try again."`

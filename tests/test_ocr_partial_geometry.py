@@ -466,7 +466,6 @@ def onnx_nar(rows, backend_name='cpu', run_error=None):
         return [np.asarray([queue.pop(0)], np.int64)]
 
     backend._session = lambda shape: types.SimpleNamespace(run=run)
-    backend.runtime_errors = ()
     backend.lock, backend.closed = threading.RLock(), False
     return backend
 

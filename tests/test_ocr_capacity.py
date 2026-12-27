@@ -7,8 +7,9 @@ from PIL import Image
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'reader'))
 from ocr_backend import OnnxOCR
 from ocr_runtime import CatalogOCR
-from ocr_device_selection import BackendUnavailable,DeviceCandidate,DeviceEngine,DeviceState
+from ocr_device_selection import BackendUnavailable,DeviceCandidate,DeviceEngine,DeviceState,GpuLost
 from ocr_graph import CapacityExceeded
+from seeing_fakes import VOCAB,CharSpotSession,black_square,charspot_preprocess
 
 # Capacity fallback:
 # a batch over the GPU limit is read again on a temporary CPU backend for that request only;
@@ -125,7 +126,8 @@ class CapacityTests(unittest.TestCase):
 
     def test_manual_gpu_propagates_backend_unavailable_without_opening_cpu(self):
         item,events,batches,_=self.worker('gpu',unavailable=True)
-        with self.assertRaises(BackendUnavailable):item.read_many(['lost'])
+        with self.assertRaises(GpuLost) as ctx:item.read_many(['lost'])
+        self.assertEqual(str(ctx.exception),'gpu-failed')
         self.assertEqual(events,[]);self.assertEqual(batches,[])
 
     def test_auto_closes_gpu_and_reports_unready_when_cpu_fallback_cannot_open(self):
@@ -142,16 +144,8 @@ class CapacityTests(unittest.TestCase):
         self.assertTrue(item.health()['ready'])
 
     def test_capacity_exceeded_on_test_picture_keeps_gpu_under_auto_and_errors_under_manual_gpu(self):
-        vocab=['王','あ']
-        def reply(text='',overflow=False):
-            if overflow:
-                return (np.zeros((4,),np.int64),np.zeros((4,),np.int64),np.zeros((4,4),np.float32),np.zeros((4,),np.float32),np.array(0,np.int64),np.array(True),np.array(0,np.int64))
-            if not text:
-                return (np.zeros((4,),np.int64),np.zeros((4,),np.int64),np.zeros((4,4),np.float32),np.zeros((4,),np.float32),np.array(0,np.int64),np.array(False),np.array(0,np.int64))
-            return (np.array([vocab.index(text),0,0,0],np.int64),np.array([0,0,0,0],np.int64),np.zeros((4,4),np.float32),np.ones((4,),np.float32),np.array(1,np.int64),np.array(False),np.array(1,np.int64))
-
-        def make_gpu(replies):
-            q=list(replies)
+        def make_gpu():
+            session=CharSpotSession('overflow')
             gpu=OnnxOCR.__new__(OnnxOCR)
             gpu.candidate=GPU_CANDIDATE
             gpu.lock=threading.RLock()
@@ -159,21 +153,22 @@ class CapacityTests(unittest.TestCase):
             gpu.profiling=False
             gpu.cache_size=4
             gpu.fingerprint='gpu-fp'
-            gpu.sessions=OrderedDict({(256,512):SimpleNamespace(run=lambda _n,_i:q.pop(0))})
-            gpu.builds=[];gpu.profiles=[];gpu.runtime_errors=()
+            gpu.sessions=OrderedDict({(256,512):session})
+            gpu.builds=[];gpu.profiles=[]
             gpu.assets=SimpleNamespace(
-                model='charspot-small',vocab=vocab,
+                model='charspot-small',vocab=VOCAB,
                 manifest={'candidateCapacity':4,'characterCapacity':4},
                 core=SimpleNamespace(
-                    preprocess=lambda img:(np.zeros((3,img.height,img.width),np.float32),(1.0,1.0)),
-                    result=lambda sel,ids,*_a:{'text':''.join(vocab[int(ids[i])] for i in sel),'chars':[]},
+                    preprocess=charspot_preprocess,
+                    result=lambda sel,ids,*_a:{'text':''.join(VOCAB[int(ids[i])] for i in sel),'chars':[]},
                 ),
             )
-            return gpu
+            return gpu,session
 
-        crop=Image.new('RGB',(64,64),'white')
+        white_crop=Image.new('RGB',(64,64),'white')
+        a_crop=black_square()
         events=[]
-        gpu_auto=make_gpu([reply(''),reply(overflow=True),reply('あ')])
+        gpu_auto,auto_session=make_gpu()
         def opener_auto(device):
             if device=='cpu':
                 events.append('cpu-opened')
@@ -186,7 +181,7 @@ class CapacityTests(unittest.TestCase):
         item.assets=SimpleNamespace(model='charspot-small',source={'name':'CharSpot small','revision':'r1','license':'MIT'})
         item.engine=DeviceEngine('OCR','auto',opener_auto,cpu_backend='cpu')
 
-        results,info=item.read_many_with_info([crop])
+        results,info=item.read_many_with_info([white_crop])
         self.assertEqual(results,[{'text':'cpu'}])
         self.assertEqual(info['execution']['device'],'cpu')
         self.assertFalse(info['execution']['gpuLost'])
@@ -195,11 +190,12 @@ class CapacityTests(unittest.TestCase):
         self.assertEqual(item.health()['execution']['device'],'gpu')
         self.assertFalse(item.health()['execution']['gpuLost'])
 
-        next_results,next_info=item.read_many_with_info([crop])
+        next_results,next_info=item.read_many_with_info([a_crop])
         self.assertEqual(next_results,[{'text':'あ','chars':[]}])
         self.assertEqual(next_info['execution']['device'],'gpu')
+        self.assertEqual(auto_session.seen,[[''],['王'],['あ']])
 
-        gpu_manual=make_gpu([reply(''),reply(overflow=True)])
+        gpu_manual,manual_session=make_gpu()
         manual_events=[]
         def opener_manual(device):
             if device=='cpu':
@@ -210,9 +206,10 @@ class CapacityTests(unittest.TestCase):
         manual.assets=item.assets
         manual.engine=DeviceEngine('OCR','gpu',opener_manual,cpu_backend='cpu')
         with self.assertRaisesRegex(ValueError,'GPU') as ctx:
-            manual.read_many_with_info([crop])
+            manual.read_many_with_info([white_crop])
         self.assertNotIsInstance(ctx.exception,BackendUnavailable)
         self.assertEqual(manual_events,[])
+        self.assertEqual(manual_session.seen,[[''],['王']])
 
 
 class ReaderTests(unittest.TestCase):

@@ -22,8 +22,9 @@ use uuid::Uuid;
 use crate::fsx;
 
 /// Part of every key. Changing it drops every entry written before.
-/// Bump when the cached schema or device-keying rules change.
-pub const CACHE_SCHEMA_VERSION: &str = "modules-v12-rust";
+/// Bump when the cached schema or device-keying rules change, or when old pages
+/// may hold a fault that is fixed now.
+pub const CACHE_SCHEMA_VERSION: &str = "modules-v13-rust";
 pub const MAX_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_ENTRIES: usize = 100;
 pub const TTL: Duration = Duration::from_hours(24);
@@ -294,7 +295,7 @@ mod tests {
     fn keys_include_the_schema_version() {
         let key = Key::new(&("image", "vi")).unwrap();
         // Schema version includes device keying and per-language warnings.
-        let expected = hex::encode(Sha256::digest(br#"["modules-v12-rust",["image","vi"]]"#));
+        let expected = hex::encode(Sha256::digest(br#"["modules-v13-rust",["image","vi"]]"#));
         assert_eq!(key.as_str(), expected);
     }
 

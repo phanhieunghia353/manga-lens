@@ -10,7 +10,8 @@ from PIL import Image
 from service import Handler, WorkerServer, decode_image, require_secret
 from asset_paths import restorer_path
 import mask_limits
-from restorer import GpuLost, Restorer, restoration_regions
+from ocr_device_selection import GpuLost
+from restorer import Restorer, restoration_regions
 
 
 class CTDHandler(Handler):

@@ -1,5 +1,6 @@
 """Tests for ocr_device_selection: log, DeviceState, and DeviceEngine."""
 from dataclasses import FrozenInstanceError, fields, is_dataclass
+import gc
 import io
 from pathlib import Path
 import sys
@@ -7,9 +8,14 @@ import threading
 from types import SimpleNamespace
 import unittest
 from unittest import mock
+import weakref
 
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'reader'))
 
+import ocr_backend
 import ocr_device_selection as ods
 from ocr_device_selection import (
     BackendSelectionError,
@@ -20,9 +26,13 @@ from ocr_device_selection import (
     log,
 )
 from ocr_graph import CapacityExceeded
+import ocr_runtime
+from ocr_runtime import CatalogOCR
+from seeing_fakes import black_square, see
 
 
 GPU_CANDIDATE = DeviceCandidate('directml', 0, 'intel', 'Intel GPU', 'dxgi:0')
+CUDA_CANDIDATE = DeviceCandidate('cuda-native', 0, 'nvidia', 'NVIDIA GPU', 'cuda:0')
 CPU_CANDIDATE = DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu')
 
 
@@ -188,7 +198,7 @@ class DeviceEngineTests(unittest.TestCase):
 
                 engine = DeviceEngine('OCR', pref, opener)
                 initial_state = engine.state
-                with self.assertRaises(BackendUnavailable):
+                with self.assertRaises(ods.GpuLost if pref == 'gpu' else BackendUnavailable):
                     engine.run(lambda _b: (_ for _ in ()).throw(BackendUnavailable('lost')))
                 self.assertEqual(events, [f'open-{pref}'])
                 self.assertEqual(engine.state, initial_state)
@@ -449,6 +459,385 @@ class DeviceEngineTests(unittest.TestCase):
             self.assertTrue(execution['gpuLost'])
         self.assertEqual(events.count('open-cpu'), 1)
         self.assertEqual(events.count('close-gpu'), 1)
+
+    def test_auto_leaves_failing_cuda_gpu_just_like_directml(self):
+        def run_gpu_loss(gpu_candidate):
+            events = []
+            gpu = _make_backend(gpu_candidate, events, 'gpu')
+            cpu = _make_backend(CPU_CANDIDATE, events, 'cpu')
+            gpu_info = {'fallbacks': [], 'fallbackReason': None}
+            cpu_info = {'fallbacks': [], 'fallbackReason': None}
+
+            def opener(device):
+                events.append(f'open-{device}')
+                if device == 'auto':
+                    return gpu, gpu_info
+                if device == 'cpu':
+                    return cpu, cpu_info
+                raise AssertionError(f'unexpected device {device}')
+
+            def work(backend, item):
+                events.append(f'work-{backend.candidate.backend}')
+                if backend.candidate.backend != 'cpu':
+                    raise BackendUnavailable(f'{backend.candidate.backend} lost on {item}')
+                return f'{backend.candidate.backend}:{item}'
+
+            stderr = io.StringIO()
+            with mock.patch('sys.stderr', stderr):
+                engine = DeviceEngine('OCR', 'auto', opener, cpu_backend='onnxruntime')
+                before_exec = engine.execution()
+                before_reason = engine.fallback_reason()
+                result1, state1 = engine.run(lambda b: work(b, 'page-1'))
+                result2, state2 = engine.run(lambda b: work(b, 'page-2'))
+            return {
+                'before_exec': before_exec,
+                'before_reason': before_reason,
+                'result1': result1,
+                'result2': result2,
+                'state1_lost': state1.lost,
+                'state2_same': state2 == state1,
+                'after_exec': engine.execution(),
+                'after_reason': engine.fallback_reason(),
+                'events': events,
+                'stderr': stderr.getvalue(),
+                'backend_is_cpu': engine.state.backend is cpu,
+            }
+
+        cuda = run_gpu_loss(CUDA_CANDIDATE)
+        dml = run_gpu_loss(GPU_CANDIDATE)
+
+        self.assertEqual(cuda['before_exec']['backend'], 'cuda-native')
+        self.assertEqual(cuda['before_exec']['device'], 'gpu')
+        self.assertFalse(cuda['before_exec']['gpuLost'])
+        self.assertIsNone(cuda['before_reason'])
+
+        self.assertEqual(cuda['result1'], 'cpu:page-1')
+        self.assertEqual(cuda['result2'], 'cpu:page-2')
+        self.assertTrue(cuda['state1_lost'])
+        self.assertTrue(cuda['state2_same'])
+        self.assertTrue(cuda['backend_is_cpu'])
+        self.assertEqual(
+            cuda['events'],
+            ['open-auto', 'work-cuda-native', 'close-gpu', 'open-cpu', 'work-cpu', 'work-cpu'],
+        )
+        self.assertEqual(cuda['after_exec'], dml['after_exec'])
+        self.assertEqual(cuda['after_reason'], dml['after_reason'])
+        self.assertEqual(cuda['after_reason'], ods.GPU_LOST)
+        self.assertIn('cuda-native', cuda['stderr'])
+
+        explicit_events = []
+        explicit_cuda = _make_backend(CUDA_CANDIDATE, explicit_events, 'cuda')
+        explicit_engine = DeviceEngine(
+            'OCR',
+            'gpu',
+            lambda d: (explicit_events.append(f'open-{d}') or (explicit_cuda, {'fallbacks': [], 'fallbackReason': None})),
+        )
+        with self.assertRaises(ods.GpuLost):
+            explicit_engine.run(lambda _b: (_ for _ in ()).throw(BackendUnavailable('cuda lost')))
+        self.assertEqual(explicit_events, ['open-gpu'])
+        self.assertIs(explicit_engine.state.backend, explicit_cuda)
+        self.assertFalse(explicit_engine.state.lost)
+
+    def test_failed_gpu_backend_and_traceback_session_released_without_gc(self):
+        class _FailingSession:
+            def run(self, text):
+                raise BackendUnavailable(f'gpu failed on {text}')
+
+        class _GpuBackend:
+            def __init__(self, candidate):
+                self.candidate = candidate
+                self.session = _FailingSession()
+
+            def run(self, text):
+                session = self.session
+                return session.run(text)
+
+            def close(self):
+                self.session = None
+
+        class _CpuBackend:
+            def __init__(self, candidate, on_run):
+                self.candidate = candidate
+                self._on_run = on_run
+
+            def run(self, text):
+                self._on_run()
+                return f'cpu:{text}'
+
+            def close(self):
+                pass
+
+        refs = {}
+        session_alive_at_cpu_open = []
+        alive_during_cpu_work = []
+
+        def opener(device):
+            if device == 'auto':
+                backend = _GpuBackend(GPU_CANDIDATE)
+                refs['backend'] = weakref.ref(backend)
+                refs['session'] = weakref.ref(backend.session)
+                return backend, {'fallbacks': [], 'fallbackReason': None}
+            if device == 'cpu':
+                session_alive_at_cpu_open.append(refs['session']() is not None)
+                return _CpuBackend(
+                    CPU_CANDIDATE,
+                    lambda: alive_during_cpu_work.append(
+                        (refs['backend']() is not None, refs['session']() is not None)
+                    ),
+                ), {'fallbacks': [], 'fallbackReason': None}
+            raise AssertionError(f'unexpected device {device}')
+
+        was_gc_enabled = gc.isenabled()
+        gc.disable()
+        try:
+            with mock.patch('sys.stderr', io.StringIO()):
+                engine = DeviceEngine('OCR', 'auto', opener, cpu_backend='onnxruntime')
+                self.assertIsNotNone(refs['backend']())
+                self.assertIsNotNone(refs['session']())
+
+                result, state = engine.run(lambda b: b.run('page-1'))
+
+            self.assertEqual(result, 'cpu:page-1')
+            self.assertTrue(state.lost)
+            self.assertEqual(engine.execution()['device'], 'cpu')
+            self.assertEqual(session_alive_at_cpu_open, [False])
+            self.assertEqual(alive_during_cpu_work, [(False, False)])
+            self.assertIsNone(refs['backend']())
+            self.assertIsNone(refs['session']())
+        finally:
+            if was_gc_enabled:
+                gc.enable()
+
+    def test_cuda_preflight_failure_using_directml_reports_gpu_directml_not_lost(self):
+        events = []
+        dml_adapter = {
+            'index': 0,
+            'vendor': 'intel',
+            'name': 'Intel GPU',
+            'software': False,
+            'luid': '00000000:00000000',
+            'dedicatedVideoBytes': 4 << 30,
+        }
+        cuda_device = {'index': 0, 'vendor': 'nvidia', 'name': 'NVIDIA GPU', 'uuid': 'cuda-0'}
+        hardware = {
+            'adapters': [dml_adapter],
+            'cudaDevices': [cuda_device],
+            'providers': ['DmlExecutionProvider', 'CPUExecutionProvider'],
+            'notes': [],
+        }
+
+        class _FailingCudaBackend:
+            def __init__(self, assets, candidate):
+                self.assets = assets
+                self.candidate = candidate
+                self.closed = False
+                events.append(('open', candidate.backend))
+
+            def preflight(self):
+                events.append(('preflight', self.candidate.backend))
+                raise BackendUnavailable('cuda preflight failed')
+
+            def close(self):
+                self.closed = True
+                events.append(('close', self.candidate.backend))
+
+        class _WorkingDirectMLBackend:
+            def __init__(self, assets, candidate, ort, output, *, threads=8, cache_size=4):
+                self.assets = assets
+                self.candidate = candidate
+                self.closed = False
+                self.fingerprint = 'dml-fp'
+                events.append(('open', candidate.backend))
+
+            def preflight(self):
+                events.append(('preflight', self.candidate.backend))
+
+            def read_many(self, images):
+                return [{'text': see(image.convert('RGB'))} for image in images]
+
+            def close(self):
+                self.closed = True
+                events.append(('close', self.candidate.backend))
+
+        fake_ort = SimpleNamespace(
+            __file__=str(ocr_runtime.ROOT / '.runtime/reader-venv/Lib/site-packages/_fake_ort_init.py'),
+            __version__='1.24.4',
+            get_available_providers=lambda: list(hardware['providers']),
+        )
+        fake_assets = SimpleNamespace(
+            model='nar-r16',
+            source={'name': 'NAR R16', 'revision': 'r1', 'license': 'NonCommercial'},
+        )
+        settings = {'schemaVersion': 1, 'model': 'nar-r16', 'device': 'auto'}
+
+        with (
+            mock.patch.dict(sys.modules, {'onnxruntime': fake_ort}),
+            mock.patch.object(ocr_runtime, 'OcrAssets', lambda _model: fake_assets),
+            mock.patch.object(ocr_backend, 'discover_hardware', lambda _ort: hardware),
+            mock.patch.object(ocr_backend, 'NativeCudaOCR', _FailingCudaBackend),
+            mock.patch.object(ocr_backend, 'OnnxOCR', _WorkingDirectMLBackend),
+            mock.patch('sys.stderr', io.StringIO()),
+        ):
+            worker = CatalogOCR(settings)
+            health = worker.health()
+            self.assertTrue(health['ready'])
+            self.assertEqual(health['execution']['device'], 'gpu')
+            self.assertEqual(health['execution']['backend'], 'directml')
+            self.assertFalse(health['execution']['gpuLost'])
+            self.assertIsNone(health['fallbackReason'])
+            self.assertEqual(worker.engine.state.info['execution']['device'], 'gpu')
+            self.assertEqual(worker.engine.state.info['execution']['backend'], 'directml')
+
+            results, info = worker.read_many_with_info([black_square()])
+            self.assertEqual(results, [{'text': 'あ'}])
+            self.assertEqual(info['execution']['device'], 'gpu')
+            self.assertEqual(info['execution']['backend'], 'directml')
+            self.assertFalse(info['execution']['gpuLost'])
+            self.assertIsNone(info['fallbackReason'])
+
+            worker.close()
+
+        self.assertEqual(
+            events,
+            [
+                ('open', 'cuda-native'),
+                ('preflight', 'cuda-native'),
+                ('close', 'cuda-native'),
+                ('open', 'directml'),
+                ('preflight', 'directml'),
+                ('close', 'directml'),
+            ],
+        )
+
+    def test_gpu_lost_on_explicit_gpu_and_error_types_for_all_devices(self):
+        """explicit 'gpu' turns BackendUnavailable into GpuLost('gpu-failed') and retries the same GPU;
+        auto-without-cpu and 'cpu' raise BackendUnavailable; CapacityExceeded passes through for all devices."""
+        self.assertTrue(hasattr(ods, 'GpuLost'), 'GpuLost must be defined in ocr_device_selection')
+        GpuLost = ods.GpuLost
+        self.assertTrue(issubclass(GpuLost, RuntimeError))
+        self.assertFalse(issubclass(GpuLost, BackendUnavailable))
+
+        class _InputBackend:
+            def __init__(self, candidate, events):
+                self.candidate = candidate
+                self._events = events
+                self.seen = []
+                self.closed = False
+
+            def run(self, item):
+                self.seen.append(item)
+                if item == 'gpu-broken':
+                    raise BackendUnavailable(f'{self.candidate.backend} lost on {item}')
+                if item == 'oversized':
+                    raise CapacityExceeded(f'{self.candidate.backend} capacity exceeded')
+                return f'{self.candidate.backend}:{item}'
+
+            def close(self):
+                self.closed = True
+                self._events.append(f'close-{self.candidate.backend}')
+
+        # 1) device='gpu': BackendUnavailable -> GpuLost('gpu-failed'), logs reason, nothing else opened, retries same GPU
+        for candidate in (GPU_CANDIDATE, CUDA_CANDIDATE):
+            with self.subTest(case='explicit_gpu', backend=candidate.backend):
+                events = []
+                gpu = _InputBackend(candidate, events)
+                info = {'fallbacks': [], 'fallbackReason': None}
+
+                def opener(device, b=gpu, ev=events, i=info):
+                    ev.append(f'open-{device}')
+                    return b, i
+
+                engine = DeviceEngine('OCR', 'gpu', opener)
+                stderr = io.StringIO()
+                with mock.patch('sys.stderr', stderr):
+                    with self.assertRaises(GpuLost) as ctx:
+                        engine.run(lambda b: b.run('gpu-broken'))
+                self.assertIs(type(ctx.exception), GpuLost)
+                self.assertNotIsInstance(ctx.exception, BackendUnavailable)
+                self.assertEqual(str(ctx.exception), 'gpu-failed')
+                self.assertIn(f'{candidate.backend} lost on gpu-broken', stderr.getvalue())
+                self.assertEqual(events, ['open-gpu'])
+                self.assertFalse(gpu.closed)
+                self.assertIs(engine.state.backend, gpu)
+                self.assertFalse(engine.state.lost)
+
+                # Next call tries the same GPU again
+                result, state = engine.run(lambda b: b.run('ok-page'))
+                self.assertEqual(result, f'{candidate.backend}:ok-page')
+                self.assertIs(state.backend, gpu)
+                self.assertFalse(state.lost)
+                self.assertEqual(events, ['open-gpu'])
+                self.assertEqual(gpu.seen, ['gpu-broken', 'ok-page'])
+
+                # A later failure still tries the same GPU and raises GpuLost('gpu-failed')
+                with mock.patch('sys.stderr', io.StringIO()):
+                    with self.assertRaises(GpuLost) as ctx2:
+                        engine.run(lambda b: b.run('gpu-broken'))
+                self.assertEqual(str(ctx2.exception), 'gpu-failed')
+                self.assertEqual(events, ['open-gpu'])
+                self.assertEqual(gpu.seen, ['gpu-broken', 'ok-page', 'gpu-broken'])
+
+        # 2) device='auto' whose CPU cannot be opened -> BackendUnavailable, not GpuLost
+        with self.subTest(case='auto_cpu_open_fails'):
+            events = []
+            gpu = _InputBackend(GPU_CANDIDATE, events)
+
+            def opener(device):
+                events.append(f'open-{device}')
+                if device == 'auto':
+                    return gpu, {'fallbacks': [], 'fallbackReason': None}
+                raise RuntimeError('cpu cannot open')
+
+            engine = DeviceEngine('OCR', 'auto', opener)
+            with mock.patch('sys.stderr', io.StringIO()), self.assertRaises(BackendUnavailable) as ctx:
+                engine.run(lambda b: b.run('gpu-broken'))
+            self.assertNotIsInstance(ctx.exception, GpuLost)
+            self.assertTrue(gpu.closed)
+            self.assertEqual(events, ['open-auto', 'close-directml', 'open-cpu'])
+            self.assertEqual(engine.state, DeviceState(None, None, True))
+
+        # 3) device='cpu' that fails -> BackendUnavailable, not GpuLost
+        with self.subTest(case='cpu_fails'):
+            events = []
+            cpu = _InputBackend(CPU_CANDIDATE, events)
+            engine = DeviceEngine(
+                'OCR',
+                'cpu',
+                lambda d: (events.append(f'open-{d}') or (cpu, {'fallbacks': [], 'fallbackReason': None})),
+            )
+            with mock.patch('sys.stderr', io.StringIO()), self.assertRaises(BackendUnavailable) as ctx:
+                engine.run(lambda b: b.run('gpu-broken'))
+            self.assertNotIsInstance(ctx.exception, GpuLost)
+            self.assertFalse(cpu.closed)
+            self.assertEqual(events, ['open-cpu'])
+            self.assertIs(engine.state.backend, cpu)
+            self.assertFalse(engine.state.lost)
+
+        # 4) CapacityExceeded passes through unchanged for every device
+        for pref, candidate in (('auto', GPU_CANDIDATE), ('gpu', GPU_CANDIDATE), ('cpu', CPU_CANDIDATE)):
+            with self.subTest(case='capacity_exceeded', pref=pref):
+                events = []
+                backend = _InputBackend(candidate, events)
+                engine = DeviceEngine(
+                    'OCR',
+                    pref,
+                    lambda d, b=backend, ev=events: (
+                        ev.append(f'open-{d}') or (b, {'fallbacks': [], 'fallbackReason': None})
+                    ),
+                )
+                with self.assertRaises(CapacityExceeded) as ctx:
+                    engine.run(lambda b: b.run('oversized'))
+                self.assertIs(type(ctx.exception), CapacityExceeded)
+                self.assertNotIsInstance(ctx.exception, GpuLost)
+                self.assertNotIsInstance(ctx.exception, BackendUnavailable)
+                self.assertEqual(events, [f'open-{pref}'])
+                self.assertFalse(backend.closed)
+                self.assertIs(engine.state.backend, backend)
+                self.assertFalse(engine.state.lost)
+
+                res, state = engine.run(lambda b: b.run('ok-page'))
+                self.assertEqual(res, f'{candidate.backend}:ok-page')
+                self.assertIs(state.backend, backend)
 
 
 if __name__ == '__main__':

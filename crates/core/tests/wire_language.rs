@@ -103,7 +103,7 @@ fn failed_job_snapshot_wire_renders_label_and_error_in_requested_language() {
 #[test]
 fn page_result_with_msg_warnings_round_trips_and_rejects_invalid_shapes() {
     i18n::set(Lang::Vi);
-    assert_eq!(CACHE_SCHEMA_VERSION, "modules-v12-rust");
+    assert_eq!(CACHE_SCHEMA_VERSION, "modules-v13-rust");
 
     let catalog_warning = Msg::text(&Text::TextDetectionFoundNoTextYou);
     let worker_warning = Msg::capture(|| "Worker warning".to_owned());

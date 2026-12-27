@@ -1,7 +1,6 @@
 """App-owned CPU/DirectML/native-CUDA OCR adapters. Assets come only from the bundled catalog."""
 from collections import OrderedDict
 import hashlib
-import importlib
 import json
 from pathlib import Path
 import sys
@@ -48,7 +47,7 @@ def discover_hardware(ort):
             else:
                 notes.append('Có NVIDIA nhưng worker chưa có runtime CUDA khả dụng.')
                 log('CUDA is not used: this PyTorch has no CUDA.')
-        except (ImportError, OSError, RuntimeError) as error:
+        except Exception as error:  # Whatever a GPU library raises, the other devices remain.
             notes.append('Không nạp/thăm dò được CUDA trong worker: ' + type(error).__name__ + ': ' + str(error))
             log(f'CUDA is not used: {type(error).__name__}: {error}')
     return {'adapters': adapters, 'cudaDevices': cuda_devices,
@@ -99,11 +98,6 @@ class OnnxOCR:
         self.sessions, self.builds, self.profiles = OrderedDict(), [], []
         self.lock, self.closed = threading.RLock(), False
         self.profiling = True
-        state = importlib.import_module('onnxruntime.capi.onnxruntime_pybind11_state')
-        self.runtime_errors = tuple(
-            getattr(state, name)
-            for name in ('Fail', 'InvalidArgument', 'InvalidGraph', 'NotImplemented', 'RuntimeException', 'EPFail')
-        )
 
     def _retire(self, session):
         if self.profiling:
@@ -141,7 +135,7 @@ class OnnxOCR:
                 allow_cpu_nodes=False,
                 shape_overrides={'height': shape[0], 'width': shape[1]} if shape else None,
             )
-        except (ValueError, RuntimeError, *self.runtime_errors) as error:  # ValueError: the provider is gone.
+        except Exception as error:  # ONNX Runtime's own errors share no base class.
             raise BackendUnavailable(f'{self.candidate.backend}: {type(error).__name__}: {error}') from error
         self.builds.append({'shape': shape, 'ms': (time.perf_counter() - begin) * 1000})
         self.sessions[shape] = session
@@ -170,13 +164,10 @@ class OnnxOCR:
                 k: v.astype(np.bool_) if k == 'V' else v.astype(np.int64) if k != 'P' else v
                 for k, v in values.items()
             }
+        session = self._session(shape)
         try:
-            session = self._session(shape)
             prediction = session.run(None, inputs)
-            del session
-        except BackendUnavailable:
-            raise
-        except (RuntimeError, *self.runtime_errors) as error:
+        except Exception as error:
             raise BackendUnavailable(f'{self.candidate.backend}: {type(error).__name__}: {error}') from error
         try:
             return self._decode(prediction, factors), shape
@@ -308,7 +299,7 @@ class NativeCudaOCR:
                 self.api.synchronize(self.api.device)
             except CapacityExceeded:
                 raise
-            except (RuntimeError, ValueError) as error:  # The GPU was lost, ran out of memory, or gave bad numbers.
+            except Exception as error:  # The GPU was lost, ran out of memory, or gave bad numbers.
                 raise BackendUnavailable(f'cuda-native: {type(error).__name__}: {error}') from error
             if not charspot:
                 ids = np.asarray(results)
@@ -366,7 +357,7 @@ def open_ocr(assets, preference, ort, output, *, threads=8, hardware=None):
         if candidate.backend == 'cuda-native':
             try:
                 return NativeCudaOCR(assets, candidate)
-            except (ImportError, RuntimeError) as error:
+            except (ImportError, OSError, MemoryError, RuntimeError) as error:  # A ValueError: changed files.
                 raise BackendUnavailable('CUDA runtime/model unavailable: ' + str(error)) from error
         return OnnxOCR(
             assets,

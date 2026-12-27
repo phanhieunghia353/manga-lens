@@ -8,7 +8,8 @@
 #   choose <combo> <item>        open a combo box and click a list item (posted mouse messages)
 #   scroll down|up [count]       post mouse-wheel notches to the window
 # The app exposes only what its page draws: scroll to a control before press / set.
-#   texts                        every element name, joined with " | "
+#   texts                        every element name once, joined with " | "
+#   captions                     what each step runs on, one line a step, also when two are the same
 #   wait <pattern> <seconds>     until an element named like it exists
 #   shot <file.png>              a picture of the window
 #   close                        close the window and wait for the process to end
@@ -169,6 +170,7 @@ public static class QaWheel {
         "scrolled $Arg x $notches"
     }
     'texts' { Texts (Shown (Window)) }
+    'captions' { (All (Shown (Window))) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '^[^|]{3,20}: (CPU|GPU)( |$)' } }
     'wait' {
         $window = Shown (Window)
         for ($i = 0; $i -lt [int]$Arg2 * 2; $i++) {

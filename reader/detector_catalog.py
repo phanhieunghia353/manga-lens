@@ -1,7 +1,6 @@
 """Pinned app-owned text detectors: PP-OCRv6 small (default) or CTD. One active detector per worker."""
 import base64
 import hashlib
-import importlib
 import json
 import math
 from pathlib import Path
@@ -128,11 +127,6 @@ class PPBackend:
             ).eval()
         elif candidate.backend != 'directml':
             raise ValueError('Unsupported PP backend')
-        state = importlib.import_module('onnxruntime.capi.onnxruntime_pybind11_state')
-        self.runtime_errors = tuple(
-            getattr(state, n)
-            for n in ('Fail', 'InvalidArgument', 'InvalidGraph', 'NotImplemented', 'RuntimeException', 'EPFail')
-        )
         self.evidence = None
 
     def _open_session(self, profile_prefix):
@@ -143,7 +137,7 @@ class PPBackend:
                 self.ort, self.assets.graph, 'directml', profile_prefix,
                 device_id=self.candidate.device_index, threads=4, allow_cpu_nodes=False,
             )
-        except (ValueError, RuntimeError, *self.runtime_errors) as error:
+        except Exception as error:  # ONNX Runtime's own errors share no base class.
             raise BackendUnavailable(f'directml: {type(error).__name__}: {error}') from error
 
     def check(self):
@@ -157,9 +151,10 @@ class PPBackend:
             if self.model is not None:
                 outputs = self.model(**batch)
             else:
+                inputs = {'pixel_values': batch['pixel_values'].numpy()}
                 try:
-                    prediction = self.session.run(None, {'pixel_values': batch['pixel_values'].numpy()})[0]
-                except (RuntimeError, *self.runtime_errors) as error:
+                    prediction = self.session.run(None, inputs)[0]
+                except Exception as error:
                     raise BackendUnavailable(f'directml: {type(error).__name__}: {error}') from error
                 # Probabilities. Broken numbers (NaN) would pass as a page without text.
                 if not ((prediction >= -.01) & (prediction <= 1.01)).all():

@@ -357,7 +357,7 @@ pub fn render(text: &Text) -> String {
         Text::CouldNotReserveTokensApiRequest => "Không giữ trước được token cho yêu cầu API.".to_owned(),
         Text::CouldNotActivateApiTranslationConfiguration => "Không kích hoạt được cấu hình dịch API.".to_owned(),
         Text::TranslatingPassages { count } => format!("Đang dịch {count} đoạn văn bản…"),
-        Text::RestorerGpuFailed => "Phục hồi nền: GPU ngừng hoạt động. Chọn Tự động hoặc CPU cho phần này trong app, hoặc thử lại.".to_owned(),
+        Text::GpuFailed { name } => format!("{name}: GPU ngừng hoạt động. Chọn Tự động hoặc CPU cho phần này trong app, hoặc thử lại."),
         Text::RanCpuInsteadChosenGpuChoose { name } => format!("{name} đã chạy trên CPU thay vì GPU đã chọn. Chọn Tự động hoặc CPU trong app nếu muốn tiếp tục."),
         Text::CouldNotConfirmRanGpuChoose { name } => format!("Không xác nhận được {name} đã chạy trên GPU. Chọn Tự động hoặc CPU trong app hoặc thử lại."),
         Text::CouldNotConfirmDeviceUsedPage { name } => format!("{name} không xác nhận được thiết bị xử lý cho trang này, nên kết quả không được lưu cache."),

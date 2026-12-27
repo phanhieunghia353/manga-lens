@@ -17,6 +17,7 @@ import warnings
 from regions import deduplicate, group_vertical_columns, recognition_boxes, normalized_region, POSTPROCESS_REVISION
 from line_crops import validate_text_lines
 from asset_paths import references
+from ocr_device_selection import GpuLost
 import pinned
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -394,6 +395,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, result)
         except (ValueError, KeyError, TypeError, Image.DecompressionBombError) as error:
             self.send_json(400, {'error': str(error)})
+        except GpuLost as error:
+            self.send_json(500, {'error': str(error)})  # A code the app turns into advice.
         except Exception:
             self.send_json(500, {'error': 'Bộ đọc ảnh gặp lỗi. Kiểm tra runtime và mô hình.'})
 

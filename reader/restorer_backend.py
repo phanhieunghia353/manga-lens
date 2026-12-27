@@ -44,6 +44,7 @@ class LamaBackend:
             raise ValueError('Unsupported restoration backend')
         self.model, self.candidate, self.ort, self.output = model, candidate, ort, Path(output)
         self.session = None
+        self.black = False  # Some answer since the last `confirm` painted only black.
 
     def run(self, image, mask):
         try:
@@ -52,6 +53,11 @@ class LamaBackend:
             raise BackendUnavailable(f'{self.candidate.backend}: {type(error).__name__}: {error}') from error
         if prediction.shape != image.shape or not np.isfinite(prediction).all():
             raise BackendUnavailable(f'{self.candidate.backend}: unusable restoration output.')
+        # The graph hands back what is outside the mask as it got it. (1.5: one level, and rounding.)
+        if (np.abs(prediction - image) * (mask == 0)).max() > 1.5 / 255:
+            raise BackendUnavailable(f'{self.candidate.backend}: the restoration changed the picture outside the text.')
+        erased = prediction[np.broadcast_to(mask > 0, prediction.shape)]
+        self.black = self.black or (erased.size > 0 and erased.max() < .5 / 255)
         return prediction
 
     def predict(self, pixels, mask):
@@ -74,9 +80,25 @@ class LamaBackend:
                     result[top:bottom, left:right] += part * down[:, None, None] * across[None, :, None]
         return np.rint(np.clip(result * 255, 0, 255)).astype(np.uint8)
 
+    def check(self):
+        """The device must turn a black square inside a grey picture into grey."""
+        side = 64 if self.candidate.backend == 'cpu' else WINDOW
+        grey, square = np.full((side, side, 3), 128, np.uint8), np.zeros((side, side), np.uint8)
+        square[side // 4:side // 2, side // 4:side // 2] = 1
+        grey[square > 0] = 0
+        if np.abs(self.predict(grey, square).astype(int) - 128).max() > 16:
+            raise BackendUnavailable(f'{self.candidate.backend}: wrong restoration of the test picture.')
+
+    def confirm(self):
+        """Ends a page. A GPU that broke may paint black without an error, so black
+        counts only while the device still redraws the known picture."""
+        black, self.black = self.black, False
+        if black and self.candidate.backend != 'cpu':
+            self.check()
+
     def preflight(self):
-        """Opens the session and redraws a grey square inside a grey picture. On a
-        GPU every node must have run there, and the picture must still be grey."""
+        """Opens the session and tries it on the known picture. On a GPU every node
+        must have run there."""
         try:
             self._open_and_try()
         except BackendUnavailable:
@@ -100,17 +122,12 @@ class LamaBackend:
             plan_memory_reuse=gpu,  # Sizes unknown in advance: planning takes 5 s and saves nothing.
         )
         self.model = None  # The session holds its own copy of the weights.
-        side = WINDOW if gpu else 64
-        probe, square = np.full((side, side, 3), 128, np.uint8), np.zeros((side, side), np.uint8)
-        square[side // 4:side // 2, side // 4:side // 2] = 1
-        redrawn = self.predict(probe, square)
+        self.check()
         if gpu:
             path, evidence = finish_profile(self.session, 'directml')
             path.unlink(missing_ok=True)
             if evidence['execution'] != 'gpu-provider-observed':
                 raise BackendUnavailable('DirectML did not run the whole LaMa graph (' + evidence['execution'] + ').')
-        if np.abs(redrawn.astype(int) - 128).max() > 16:
-            raise BackendUnavailable(f'{self.candidate.backend}: wrong restoration of the test picture.')
 
     def close(self):
         self.session = self.model = None

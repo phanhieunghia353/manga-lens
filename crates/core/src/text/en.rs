@@ -356,7 +356,7 @@ pub fn render(text: &Text) -> String {
         Text::CouldNotReserveTokensApiRequest => "Could not reserve tokens for the API request.".to_owned(),
         Text::CouldNotActivateApiTranslationConfiguration => "Could not activate the API translation configuration.".to_owned(),
         Text::TranslatingPassages { count } => format!("Translating {count} passages…"),
-        Text::RestorerGpuFailed => "Background restoration: the GPU stopped working. Choose Automatic or CPU for it in the app, or try again.".to_owned(),
+        Text::GpuFailed { name } => format!("{name}: the GPU stopped working. Choose Automatic or CPU for it in the app, or try again."),
         Text::RanCpuInsteadChosenGpuChoose { name } => format!("{name} ran on the CPU instead of the chosen GPU. Choose Automatic or CPU in the app to continue."),
         Text::CouldNotConfirmRanGpuChoose { name } => format!("Could not confirm that {name} ran on the GPU. Choose Automatic or CPU in the app, or try again."),
         Text::CouldNotConfirmDeviceUsedPage { name } => format!("{name} could not confirm the device used for this page, so the result was not cached."),

@@ -45,6 +45,9 @@ def _stub_restorer():
         def predict(self, pixels, mask):
             return pixels
 
+        def confirm(self):
+            pass  # Nothing here paints black.
+
         def close(self):
             pass
 

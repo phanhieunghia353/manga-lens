@@ -14,11 +14,17 @@ def log(message):
         pass
 
 
+# The app turns this code into advice in its own language (crates/core/src/pipeline.rs).
+GPU_FAILED = 'gpu-failed'
 GPU_LOST = 'GPU ngừng hoạt động; dùng CPU tới lần mở app sau.'
 
 
 class BackendUnavailable(RuntimeError):
     """Expected hardware/runtime incompatibility; Auto may try its next candidate."""
+
+
+class GpuLost(RuntimeError):
+    """A GPU chosen by hand stopped working; nothing else may take its place."""
 
 
 class BackendSelectionError(BackendUnavailable):
@@ -131,7 +137,9 @@ class DeviceEngine:
             return work(self.state.backend), self.state
         except BackendUnavailable as error:
             log(f'{self.name}: {self.state.backend.candidate.backend} failed: {error}')
-            if self.device != 'auto' or self.state.backend.candidate.backend == 'cpu':
+            if self.device == 'gpu':
+                raise GpuLost(GPU_FAILED) from error
+            if self.state.backend.candidate.backend == 'cpu':
                 raise
         # Outside `except`: the traceback would keep the GPU session and its memory.
         self._use_cpu()

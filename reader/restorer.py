@@ -12,7 +12,7 @@ from asset_paths import restorer_path
 from line_crops import validate_text_lines
 from regions import recognition_boxes
 import pinned
-from ocr_device_selection import BackendUnavailable, DeviceEngine
+from ocr_device_selection import DeviceEngine
 from restorer_backend import MAX_SIDE, open_backend
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,10 +104,6 @@ def removal_mask(size, probability, regions, keep=()):
     return result
 
 
-class GpuLost(RuntimeError):
-    """A GPU chosen by hand stopped working; nothing else may take its place."""
-
-
 def read_model(lock):
     """The pinned graph, as the very bytes that were checked."""
     expected_path = ROOT / '.runtime/restorer' / lock['file']
@@ -157,15 +153,10 @@ class Restorer:
         if len(wanted) > MAX_PATCHES:
             raise ValueError('Too many separate text areas to restore on one page.')
         with self.lock:
-            try:
-                # One device makes every patch of a page.
-                patches, state = self.engine.run(
-                    lambda backend: self._patches(backend, rgb, mask, labels, stats, wanted)
-                )
-            except BackendUnavailable as error:
-                if self.device == 'gpu':
-                    raise GpuLost('restorer-gpu-failed') from error
-                raise
+            # One device makes every patch of a page.
+            patches, state = self.engine.run(
+                lambda backend: self._patches(backend, rgb, mask, labels, stats, wanted)
+            )
         return {
             'method': self.revision,
             'patches': patches,
@@ -188,11 +179,9 @@ class Restorer:
             ratio = min(1., MAX_SIDE / max(crop.shape[:2]))
             target = (max(8, round(crop.shape[1] * ratio)), max(8, round(crop.shape[0] * ratio)))
             pixels = cv2.resize(crop, target)
-            selected = cv2.resize(
-                (mask[y0:y1, x0:x1] > 0).astype(np.uint8),
-                target,
-                interpolation=cv2.INTER_NEAREST,
-            )
+            # A model pixel that covers any pixel to erase is erased: no thin stroke is lost.
+            erased = (mask[y0:y1, x0:x1] > 0).astype(np.float32)
+            selected = (cv2.resize(erased, target, interpolation=cv2.INTER_AREA) > 0).astype(np.uint8)
             prediction = cv2.resize(backend.predict(pixels, selected), (crop.shape[1], crop.shape[0]))
             rgba = np.dstack([prediction, glyphs * 255])
             rgba[glyphs == 0, :3] = 0  # Do not retain hidden background pixels.
@@ -211,4 +200,6 @@ class Restorer:
                 ],
                 'image': 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii'),
             })
+        if patches:
+            backend.confirm()
         return patches

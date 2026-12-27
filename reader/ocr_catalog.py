@@ -4,6 +4,8 @@ import importlib
 import json
 from pathlib import Path
 import sys
+
+from ocr_device_selection import BackendUnavailable
 import pinned
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -100,11 +102,23 @@ def native_backend(assets, index):
         or not Path(module.__file__).resolve().is_relative_to(assets.folder)
     ):
         raise ValueError('Sai nguồn backend CUDA.')
-    obj = (
-        module.CudaBackend(assets.folder, precision='fp32', device=device)
-        if assets.model == 'charspot-small'
-        else module.CudaBackend(assets.folder, device=device, fp16=False, threads=1, compile=False)
-    )
+    metadata = {
+        'runtime': 'cuda',
+        'device': device,
+        'torchVersion': torch.__version__,
+        'precision': 'float32',
+        'sourceRevision': assets.source['revision'],
+        'authorBackendSha256': digest(Path(module.__file__)),
+    }
+    try:
+        metadata['name'] = torch.cuda.get_device_name(index)
+        obj = (
+            module.CudaBackend(assets.folder, precision='fp32', device=device)
+            if assets.model == 'charspot-small'
+            else module.CudaBackend(assets.folder, device=device, fp16=False, threads=1, compile=False)
+        )
+    except Exception as error:  # Whatever the library raises: our own files were checked above.
+        raise BackendUnavailable(f'cuda-native: {type(error).__name__}: {error}') from error
 
     class Device:
         def __init__(self):
@@ -113,13 +127,4 @@ def native_backend(assets, index):
         def synchronize(self, *_):
             torch.cuda.synchronize(device)
 
-    metadata = {
-        'runtime': 'cuda',
-        'device': device,
-        'name': torch.cuda.get_device_name(index),
-        'torchVersion': torch.__version__,
-        'precision': 'float32',
-        'sourceRevision': assets.source['revision'],
-        'authorBackendSha256': digest(Path(module.__file__)),
-    }
     return obj, Device(), metadata

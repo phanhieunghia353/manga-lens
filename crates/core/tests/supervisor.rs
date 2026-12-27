@@ -144,6 +144,25 @@ async fn starts_every_worker_verifies_and_stops_them_all() {
     }
 }
 
+/// Jobs and the window share one record of lost GPUs; a new start tries every GPU again,
+/// and a job of the run before cannot mark it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lost_gpu_is_known_everywhere_until_the_next_start() {
+    let fakes = Arc::new(Fakes::new());
+    let (mut supervisor, _, _) = supervisor(&fakes);
+    let settings = fakes.settings(Detector::Ctd);
+    supervisor.start(&settings, &CancellationToken::new()).await.unwrap();
+    let of_the_job = supervisor.lost_gpu();
+    of_the_job.mark(WorkerId::Ocr);
+    assert!(supervisor.lost_gpu().lost(WorkerId::Ocr));
+    supervisor.stop().await.unwrap();
+    supervisor.start(&settings, &CancellationToken::new()).await.unwrap();
+    assert_eq!(supervisor.lost_gpu().bits(), 0);
+    of_the_job.mark(WorkerId::Detector);
+    assert_eq!(supervisor.lost_gpu().bits(), 0);
+    supervisor.stop().await.unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn workers_refuse_requests_without_this_runs_secret() {
     let fakes = Arc::new(Fakes::new());

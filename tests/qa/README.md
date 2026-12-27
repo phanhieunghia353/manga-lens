@@ -12,6 +12,8 @@ Các luồng kiểm chạy trên **đúng thư mục `Manga-Lens-Local` giải n
 | `patterns.mjs` | 24 kiểu trang đặt ảnh (`site-patterns.mjs`: ảnh trong liên kết inline, ảnh nhỏ đổi ảnh lớn, `display: contents`, ảnh tải muộn, lớp chống lưu ảnh, canvas, hộp xem ảnh có nền tối, hộp `<dialog>`, iframe, shadow DOM, khung cuộn…) trên **Edge và Firefox**: nút Dịch hiện khi rê chuột, "Dịch ảnh đang thấy" lấy đúng ảnh trang đang hiện và bỏ ảnh bị giấu hay bị che. **Không cần app, và không được có Manga Lens nào đang mở** (extension thử sẽ tự tìm app và xin ghép đôi; script từ chối chạy khi thấy app). Chạy trên bản sao của extension với shadow root mở để đọc lớp phủ | `app\dist` của ZIP (`--dist`) |
 | `firefox.mjs` | Firefox với app thật: ghép đôi bằng mã trên trang chào, "Dịch ảnh đang thấy" dịch xong một trang và một trang nằm trong liên kết inline `overflow: hidden` | Bất kỳ trạng thái nào |
 | `api.mjs` | Dịch bằng API của bạn với API giả trên 127.0.0.1, xác nhận trước khi gửi, thương lượng định dạng JSON, dịch tới PNG, nút Kiểm tra kết nối (sửa form giữa lần kiểm), trần token, từ chối và quay lại GGUF | **Giải nén riêng**, chưa mở lần nào |
+| `models.py` | Model thật trên GPU của máy, không mở app: tìm chữ, đọc chữ (NAR; CharSpot trên cả 8 cỡ khung), phục hồi nền; rồi từng GPU "chạy không lỗi nhưng trả về rỗng": Tự động phải chuyển sang CPU và làm đúng, GPU chọn tay phải báo lỗi. Máy không có GPU dùng được: in `SKIP`, mã thoát 3, **không tính là đạt** | Bất kỳ trạng thái nào |
+| `gpu.mjs` | GPU hỏng khi app đang mở, `--fault error` (báo lỗi thiết bị) và `--fault silent` (trả về rỗng, không báo lỗi): trang vẫn dịch xong, ba dòng thiết bị trong app tự đổi, log ghi lý do | **Giải nén riêng** trong thư mục tên `qa-…`: luồng sửa code Python của bản đó để làm hỏng GPU |
 
 `languages.mjs`, `translate.mjs` và `api.mjs` tự chuẩn bị: đóng hướng dẫn nếu còn, đưa app về tiếng Việt, chọn GGUF và nạp model nếu chưa có, ghép đôi trình duyệt tạm qua trang chào.
 
@@ -41,9 +43,13 @@ $firefox = 'C:\Program Files\Mozilla Firefox\firefox.exe'
 node tests\qa\patterns.mjs --browser $edge --firefox $firefox --dist "$app\app\dist" --out .runtime\qa-run\patterns
 node tests\qa\firefox.mjs --browser $firefox --app $app --gguf $gguf --images .runtime\qa-images --out .runtime\qa-run\firefox
 node tests\qa\api.mjs --browser $edge --app .runtime\qa-api\app\Manga-Lens-Local --gguf $gguf --images .runtime\qa-images --out .runtime\qa-api\api
+& "$app\runtimes\python\python.exe" -B -X utf8 tests\qa\models.py --app $app --out .runtime\qa-run\models
+$gpu = '.runtime\qa-gpu\app\Manga-Lens-Local'
+node tests\qa\gpu.mjs --fault error --browser $edge --app $gpu --gguf $gguf --images .runtime\qa-images --out .runtime\qa-gpu\error
+node tests\qa\gpu.mjs --fault silent --browser $edge --app $gpu --gguf $gguf --images .runtime\qa-images --out .runtime\qa-gpu\silent
 ```
 
-Chạy `guide.mjs` trước, khi thư mục còn mới. Các luồng còn lại có thể dùng cùng thư mục đó, riêng `api.mjs` cần bản giải nén riêng từ ZIP đang kiểm để hộp đồng ý báo đúng một trình duyệt đã ghép đôi. Mỗi luồng mất khoảng 3–6 phút trên máy kiểm (nạp model khoảng 45 giây, mỗi trang dịch 30–50 giây).
+Chạy `guide.mjs` trước, khi thư mục còn mới. Các luồng còn lại có thể dùng cùng thư mục đó, riêng `api.mjs` cần bản giải nén riêng từ ZIP đang kiểm để hộp đồng ý báo đúng một trình duyệt đã ghép đôi, và `gpu.mjs` cần một bản riêng rồi bỏ đi (nó sửa bản đó). `models.py` mất khoảng 50 giây. Mỗi luồng mất khoảng 3–6 phút trên máy kiểm (nạp model khoảng 45 giây, mỗi trang dịch 30–50 giây).
 
 ## Đọc kết quả
 

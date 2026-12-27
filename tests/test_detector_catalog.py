@@ -1,5 +1,8 @@
 """Detector catalog contract: settings, integrity and region limits. No model is loaded."""
+import base64
 import contextlib
+import hashlib
+import io
 import json
 from pathlib import Path
 import sys
@@ -9,13 +12,14 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
+import cv2
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'reader'))
-from detector_catalog import PPAssets, PPBackend, PPDetector, check_boxes, selection, split_large_regions, validate_settings, MAX_LINES_PER_REGION
-from ocr_device_selection import BackendUnavailable, DeviceCandidate, DeviceEngine, DeviceState
+from detector_catalog import PPAssets, PPBackend, PPDetector, TEST_PAGE_BOX, check_boxes, load_detector, selection, split_large_regions, validate_settings, MAX_LINES_PER_REGION
+from ocr_device_selection import BackendUnavailable, DeviceCandidate, DeviceEngine, DeviceState, GpuLost
 import ocr_gpu_helpers
 import pp_layout
 
@@ -91,6 +95,31 @@ class DetectorCatalogTests(unittest.TestCase):
             (folder/'model.safetensors.bak').write_bytes(b'extra')
             with self.assertRaises(ValueError):
                 PPAssets(root)
+
+    def test_ctd_runs_on_cpu_only_and_reports_fallback_reason_only_for_auto(self):
+        class _FakeCTDAdapter:
+            def health(self):
+                return {'service': 'manga-lens-ctd', 'ready': True, 'revision': 'ctd-rev-1'}
+
+            def detect(self, image, include_mask=False):
+                return {'regions': []}
+
+        fake_module = SimpleNamespace(CTDAdapter=_FakeCTDAdapter)
+        with mock.patch.dict(sys.modules, {'ctd_adapter': fake_module}):
+            auto_detector = load_detector({'schemaVersion': 1, 'model': 'ctd', 'device': 'auto'})
+            auto_health = auto_detector.health()
+            self.assertEqual(auto_health['detector']['model'], 'ctd')
+            self.assertEqual(auto_health['detector']['requestedDevice'], 'auto')
+            self.assertEqual(auto_health['detector']['execution'], {'backend': 'opencv-dnn', 'device': 'cpu'})
+            self.assertIsInstance(auto_health['detector']['fallbackReason'], str)
+            self.assertTrue(auto_health['detector']['fallbackReason'].strip())
+
+            cpu_detector = load_detector({'schemaVersion': 1, 'model': 'ctd', 'device': 'cpu'})
+            cpu_health = cpu_detector.health()
+            self.assertEqual(cpu_health['detector']['model'], 'ctd')
+            self.assertEqual(cpu_health['detector']['requestedDevice'], 'cpu')
+            self.assertEqual(cpu_health['detector']['execution'], {'backend': 'opencv-dnn', 'device': 'cpu'})
+            self.assertIsNone(cpu_health['detector']['fallbackReason'])
 
 
 class PPDetectorFallbackTests(unittest.TestCase):
@@ -182,8 +211,9 @@ class PPDetectorFallbackTests(unittest.TestCase):
     def test_gpu_mode_propagates_backend_unavailable_without_opening_cpu(self):
         detector, events = self._pp_detector('gpu', fail_on_call=1)
         image = Image.new('RGB', (16, 16), 'white')
-        with self.assertRaises(BackendUnavailable):
+        with self.assertRaises(GpuLost) as ctx:
             detector.detect(image)
+        self.assertEqual(str(ctx.exception), 'gpu-failed')
         self.assertNotIn('cpu-opened', events)
 
     def test_earlier_gpu_result_keeps_gpu_execution_after_fallback(self):
@@ -266,7 +296,6 @@ class PPDetectorFallbackTests(unittest.TestCase):
         backend.output = Path(tmpdir)
         backend.model = None
         backend.session = None
-        backend.runtime_errors = ()
         backend.evidence = None
         backend.torch = SimpleNamespace(
             inference_mode=contextlib.nullcontext,
@@ -474,7 +503,6 @@ class PPBackendValidationTests(unittest.TestCase):
             else DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu')
         )
         b.torch = torch
-        b.runtime_errors = ()
         b.assets = SimpleNamespace(entry={'postprocess': {}})
         b.processor = mock.MagicMock(return_value={
             'pixel_values': torch.zeros((1, 3, 8, 8), dtype=torch.float32),
@@ -519,6 +547,153 @@ class PPBackendValidationTests(unittest.TestCase):
         cpu_out = np.array([[[float('nan'), -5.0, 99.0, float('inf')]]], dtype=np.float32)
         self._pp_backend('cpu', output_array=cpu_out).polygons(image)
 
+    def test_directml_rejects_nan_or_out_of_unit_value_at_any_detection_or_column(self):
+        image = Image.new('RGB', (16, 16), 'white')
+        base = np.full((1, 5, 6), 0.5, dtype=np.float32)
+
+        def make_backend(arr):
+            post_calls = []
+
+            def fake_processor(*, images, return_tensors):
+                px = np.asarray(images.convert('RGB'), dtype=np.float32).transpose(2, 0, 1)[None]
+                return {
+                    'pixel_values': SimpleNamespace(numpy=lambda px=px: px),
+                    'target_sizes': [(images.height, images.width)],
+                }
+
+            def fake_post_process(outputs, target_sizes=None, **kwargs):
+                post_calls.append(outputs.last_hidden_state.copy())
+                return [{
+                    'boxes': np.asarray([[[10, 10], [20, 10], [20, 20], [10, 20]]], np.float32),
+                    'scores': np.asarray([float(outputs.last_hidden_state[0, 0, 0])], np.float32),
+                }]
+
+            fake_processor.post_process_object_detection = fake_post_process
+            backend = PPBackend.__new__(PPBackend)
+            backend.candidate = DeviceCandidate('directml', 0, 'intel', 'Intel GPU', 'dxgi:0')
+            backend.model = None
+            backend.torch = SimpleNamespace(
+                inference_mode=contextlib.nullcontext,
+                from_numpy=lambda data: data.copy(),
+            )
+            backend.assets = SimpleNamespace(entry={'postprocess': {}})
+            backend.processor = fake_processor
+            backend.session = SimpleNamespace(
+                run=lambda _names, feeds: [arr.copy()] if 'pixel_values' in feeds else []
+            )
+            return backend, post_calls
+
+        ok_backend, ok_post = make_backend(base)
+        ok_result = ok_backend.polygons(image)
+        self.assertEqual(len(ok_post), 1)
+        self.assertEqual(len(ok_result['boxes']), 1)
+
+        for row in (0, 2, 4):
+            for col in (0, 5):
+                for bad in (float('nan'), -0.02, 1.02, float('inf'), float('-inf')):
+                    with self.subTest(row=row, col=col, bad=bad):
+                        arr = base.copy()
+                        arr[0, row, col] = bad
+                        backend, post_calls = make_backend(arr)
+                        with self.assertRaises(BackendUnavailable):
+                            backend.polygons(image)
+                        self.assertEqual(post_calls, [])
+
+    def test_nonsquare_page_boxes_use_page_coordinates(self):
+        def fake_processor(*, images, return_tensors):
+            arr = np.asarray(images.convert('RGB'), dtype=np.float32) / 255.0
+            return {
+                'pixel_values': SimpleNamespace(numpy=lambda a=arr: a[None, ...]),
+                'target_sizes': [(images.height, images.width)],
+            }
+
+        def fake_post_process(outputs, target_sizes=None, **kwargs):
+            h, w = (1.0, 1.0) if target_sizes is None else (float(target_sizes[0][0]), float(target_sizes[0][1]))
+            raw = np.asarray(outputs.last_hidden_state[0], dtype=np.float32)
+            boxes = [
+                [[u0 * w, v0 * h], [u1 * w, v0 * h], [u1 * w, v1 * h], [u0 * w, v1 * h]]
+                for u0, v0, u1, v1 in raw
+            ]
+            return [{
+                'boxes': np.asarray(boxes, dtype=np.float32).reshape(-1, 4, 2),
+                'scores': np.full((len(boxes),), 0.95, dtype=np.float32),
+            }]
+
+        fake_processor.post_process_object_detection = fake_post_process
+
+        def fake_run(_names, feeds):
+            pixels = feeds['pixel_values'][0]
+            h, w = pixels.shape[:2]
+            ys, xs = np.where(pixels.min(axis=-1) < 0.5)
+            box = [xs.min() / w, ys.min() / h, (xs.max() + 1) / w, (ys.max() + 1) / h]
+            return [np.asarray([[box]], dtype=np.float32)]
+
+        gpu_backend = PPBackend.__new__(PPBackend)
+        gpu_backend.candidate = DeviceCandidate('directml', 0, 'intel', 'Intel GPU', 'dxgi:0')
+        gpu_backend.model = None
+        gpu_backend.torch = SimpleNamespace(
+            inference_mode=contextlib.nullcontext,
+            from_numpy=lambda arr: arr.copy(),
+        )
+        gpu_backend.assets = SimpleNamespace(entry={'postprocess': {}})
+        gpu_backend.processor = fake_processor
+        gpu_backend.session = SimpleNamespace(run=fake_run)
+
+        cpu_backend = PPBackend.__new__(PPBackend)
+        cpu_backend.candidate = DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu')
+        cpu_backend.session = None
+        cpu_backend.torch = gpu_backend.torch
+        cpu_backend.assets = gpu_backend.assets
+        cpu_backend.processor = fake_processor
+        cpu_backend.model = lambda pixel_values, **_kw: SimpleNamespace(
+            last_hidden_state=fake_run(None, {'pixel_values': pixel_values.numpy()})[0]
+        )
+
+        detector = PPDetector.__new__(PPDetector)
+        detector.settings = {'schemaVersion': 1, 'model': 'ppocrv6-small', 'device': 'gpu'}
+        detector.lock = threading.Lock()
+        detector.layout = pp_layout
+        detector.assets = SimpleNamespace(
+            entry={
+                'revision': 'rev-1',
+                'layoutRevision': 'pp-layout-mask-v3',
+                'name': 'PP-OCRv6 small',
+                'license': 'Apache-2.0',
+            }
+        )
+        detector.engine = DeviceEngine(
+            'Detector',
+            'gpu',
+            lambda _device: (gpu_backend, {'fallbacks': [], 'fallbackReason': None}),
+            cpu_backend='pytorch',
+        )
+
+        u0, v0, u1, v1 = 0.625, 0.5, 0.75, 0.875
+        for width, height in ((600, 1200), (1200, 600)):
+            with self.subTest(size=(width, height)):
+                x0, y0, x1, y1 = int(u0 * width), int(v0 * height), int(u1 * width), int(v1 * height)
+                arr = np.full((height, width, 3), 255, dtype=np.uint8)
+                arr[y0:y1, x0:x1] = 0
+                image = Image.fromarray(arr)
+                expected_quad = np.asarray([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dtype=np.float32)
+
+                for backend in (gpu_backend, cpu_backend):
+                    found = backend.polygons(image)
+                    self.assertEqual(found['boxes'].shape, (1, 4, 2))
+                    np.testing.assert_allclose(found['boxes'][0], expected_quad, atol=1e-4)
+
+                result = detector.detect(image)
+                self.assertEqual(result['execution']['device'], 'gpu')
+                self.assertEqual(len(result['regions']), 1)
+                region = result['regions'][0]
+                self.assertEqual(region['box'], [625.0, 500.0, 125.0, 375.0])
+                self.assertEqual(len(region['textLines']), 1)
+                np.testing.assert_allclose(
+                    region['textLines'][0]['polygon'],
+                    [[625.0, 500.0], [750.0, 500.0], [750.0, 875.0], [625.0, 875.0]],
+                    atol=1e-4,
+                )
+
 
 class CheckBoxesTests(unittest.TestCase):
     def _quad(self, x0, y0, x1, y1):
@@ -541,6 +716,39 @@ class CheckBoxesTests(unittest.TestCase):
         ):
             with self.subTest(bad=bad), self.assertRaises(BackendUnavailable):
                 check_boxes(np.asarray([bad], dtype=np.float32))
+
+    def test_check_boxes_requires_each_side_within_16px_of_test_page_box(self):
+        x0, y0, x1, y1 = TEST_PAGE_BOX
+        for dx0, dy0, dx1, dy1 in (
+            (-16, -16, -16, -16),
+            (16, 16, 16, 16),
+            (-16, -16, 16, 16),
+            (16, 16, -16, -16),
+            (-16, 16, 16, -16),
+            (16, -16, -16, 16),
+        ):
+            with self.subTest(accepted=(dx0, dy0, dx1, dy1)):
+                quad = self._quad(x0 + dx0, y0 + dy0, x1 + dx1, y1 + dy1)
+                check_boxes(np.asarray([quad], dtype=np.float32))
+
+        for side in range(4):
+            for delta in (-17, 17):
+                shifted = list(TEST_PAGE_BOX)
+                shifted[side] += delta
+                with self.subTest(one_side_off=(side, delta)), self.assertRaises(BackendUnavailable):
+                    check_boxes(np.asarray([self._quad(*shifted)], dtype=np.float32))
+
+        for offsets in (
+            (-17, 0, 17, 0),
+            (17, 0, -17, 0),
+            (0, -17, 0, 17),
+            (0, 17, 0, -17),
+            (17, -17, 0, 0),
+            (0, 0, -17, 17),
+        ):
+            shifted = [base + off for base, off in zip(TEST_PAGE_BOX, offsets)]
+            with self.subTest(opposite_sides=offsets), self.assertRaises(BackendUnavailable):
+                check_boxes(np.asarray([self._quad(*shifted)], dtype=np.float32))
 
 
 class PPDetectorSilentAndInvalidTests(unittest.TestCase):
@@ -639,8 +847,9 @@ class PPDetectorSilentAndInvalidTests(unittest.TestCase):
 
             with self.subTest(mode='gpu', case=label):
                 detector, calls = self._make('gpu', payload, check_fails=True)
-                with self.assertRaises(BackendUnavailable):
+                with self.assertRaises(GpuLost) as ctx:
                     detector.detect(image)
+                self.assertEqual(str(ctx.exception), 'gpu-failed')
                 self.assertEqual(calls, ['gpu.polygons', 'gpu.check'])
 
     def test_usable_line_or_cpu_never_calls_check(self):
@@ -690,8 +899,9 @@ class PPDetectorSilentAndInvalidTests(unittest.TestCase):
 
             with self.subTest(mode='gpu', case=label):
                 detector, calls = self._make('gpu', payload)
-                with self.assertRaises(BackendUnavailable):
+                with self.assertRaises(GpuLost) as ctx:
                     detector.detect(image)
+                self.assertEqual(str(ctx.exception), 'gpu-failed')
                 self.assertEqual(calls, ['gpu.polygons'])
 
             with self.subTest(mode='cpu', case=label):
@@ -700,6 +910,152 @@ class PPDetectorSilentAndInvalidTests(unittest.TestCase):
                     detector.detect(image)
                 self.assertNotIsInstance(ctx.exception, BackendUnavailable)
                 self.assertEqual(calls, ['cpu.polygons'])
+
+    def test_mismatched_box_and_score_counts_refused_in_both_directions_on_gpu(self):
+        image = Image.new('RGB', (400, 400), 'white')
+        cases = (
+            ('zero_boxes_one_score', {
+                'boxes': np.zeros((0, 4, 2), dtype=np.float32),
+                'scores': np.asarray([0.9], dtype=np.float32),
+            }),
+            ('fewer_boxes_than_scores', {
+                'boxes': np.asarray([self.GOOD], dtype=np.float32),
+                'scores': np.asarray([0.9, 0.8], dtype=np.float32),
+            }),
+            ('fewer_scores_than_boxes', {
+                'boxes': np.asarray([self.GOOD, self.GOOD], dtype=np.float32),
+                'scores': np.asarray([0.9], dtype=np.float32),
+            }),
+            ('one_box_zero_scores', {
+                'boxes': np.asarray([self.GOOD], dtype=np.float32),
+                'scores': np.zeros((0,), dtype=np.float32),
+            }),
+        )
+        for label, payload in cases:
+            with self.subTest(mode='gpu', case=label):
+                detector, calls = self._make('gpu', payload)
+                with self.assertRaises(GpuLost) as ctx:
+                    detector.detect(image)
+                self.assertEqual(str(ctx.exception), 'gpu-failed')
+                self.assertEqual(calls, ['gpu.polygons'])
+
+            with self.subTest(mode='auto', case=label):
+                detector, calls = self._make('auto', payload)
+                result = detector.detect(image)
+                self.assertEqual(result['execution']['device'], 'cpu')
+                self.assertTrue(result['execution']['gpuLost'])
+                self.assertEqual(len(result['regions']), 1)
+                self.assertEqual(calls, ['gpu.polygons', 'gpu.close', 'cpu.polygons'])
+
+    def test_zero_area_edge_boxes_dropped_anywhere_keeping_usable_lines(self):
+        arr = np.full((400, 400, 3), 255, dtype=np.uint8)
+        for x0, y0, x1, y1 in ((40, 40, 80, 200), (280, 180, 320, 340)):
+            arr[y0:y1, x0:x0 + 6] = 0
+            arr[y0:y1, x1 - 6:x1] = 0
+            arr[y0:y0 + 6, x0:x1] = 0
+            arr[y1 - 6:y1, x0:x1] = 0
+        image = Image.fromarray(arr)
+
+        def detected_bars(img):
+            gray = np.asarray(img.convert('L'))
+            count, _labels, stats, _ = cv2.connectedComponentsWithStats((gray < 128).astype(np.uint8))
+            boxes = []
+            for idx in range(1, count):
+                x, y, w, h, _ = stats[idx]
+                boxes.append([
+                    [float(x), float(y)],
+                    [float(x + w), float(y)],
+                    [float(x + w), float(y + h)],
+                    [float(x), float(y + h)],
+                ])
+            return boxes
+
+        flat_cases = (
+            ('clamped_right_edge', lambda img: [
+                [img.width + 5.0, 20.0], [img.width + 10.0, 20.0],
+                [img.width + 10.0, 80.0], [img.width + 5.0, 80.0],
+            ]),
+            ('clamped_top_edge', lambda img: [
+                [20.0, -5.0], [80.0, -5.0], [80.0, 0.0], [20.0, 0.0],
+            ]),
+            ('bottom_edge_sliver', lambda img: [
+                [80.0, img.height - 0.4], [320.0, img.height - 0.4],
+                [320.0, img.height + 0.2], [80.0, img.height + 0.2],
+            ]),
+        )
+        expected_polygons = (
+            [[100.0, 100.0], [200.0, 100.0], [200.0, 500.0], [100.0, 500.0]],
+            [[700.0, 450.0], [800.0, 450.0], [800.0, 850.0], [700.0, 850.0]],
+        )
+        expected_boxes = (
+            [100.0, 100.0, 100.0, 400.0],
+            [700.0, 450.0, 100.0, 400.0],
+        )
+
+        for label, make_flat in flat_cases:
+            for pos in (0, 1, 2):
+                with self.subTest(flat=label, position=pos):
+                    detector, calls = self._make('gpu', {}, check_fails=True)
+
+                    def gpu_polygons(img, pos=pos, make_flat=make_flat, calls=calls):
+                        calls.append('gpu.polygons')
+                        boxes = detected_bars(img)
+                        boxes.insert(pos, make_flat(img))
+                        return {
+                            'boxes': np.asarray(boxes, dtype=np.float32),
+                            'scores': np.full((len(boxes),), 0.9, dtype=np.float32),
+                        }
+
+                    detector.engine.state.backend.polygons = gpu_polygons
+                    result = detector.detect(image)
+                    self.assertEqual(result['execution']['device'], 'gpu')
+                    self.assertEqual(calls, ['gpu.polygons'])
+                    self.assertEqual(len(result['regions']), 2)
+                    for region, want_box, want_poly in zip(result['regions'], expected_boxes, expected_polygons):
+                        self.assertEqual(region['box'], want_box)
+                        self.assertEqual(len(region['textLines']), 1)
+                        np.testing.assert_allclose(region['textLines'][0]['polygon'], want_poly, atol=1e-4)
+
+    def test_returned_mask_matches_nonsquare_page_size_and_ink_location(self):
+        for width, height in ((600, 300), (300, 600)):
+            with self.subTest(size=(width, height)):
+                arr = np.full((height, width, 3), 255, dtype=np.uint8)
+                x0, y0, x1, y1 = width - 90, 20, width - 30, 140
+                arr[y0 + 10:y0 + 16, x0 + 8:x1 - 8] = 0
+                arr[y0 + 57:y0 + 63, x0 + 12:x1 - 12] = 0
+                arr[y1 - 16:y1 - 10, x0 + 8:x1 - 8] = 0
+                arr[y0 + 10:y1 - 10, x0 + 27:x0 + 33] = 0
+                ink = arr.min(axis=-1) < 128
+                image = Image.fromarray(arr)
+
+                def gpu_polygons(img):
+                    gray = np.asarray(img.convert('L'))
+                    ys, xs = np.where(gray < 128)
+                    bx0, by0 = max(0.0, float(xs.min()) - 6), max(0.0, float(ys.min()) - 6)
+                    bx1, by1 = min(float(img.width), float(xs.max()) + 7), min(float(img.height), float(ys.max()) + 7)
+                    return {
+                        'boxes': np.asarray([[[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]]], dtype=np.float32),
+                        'scores': np.asarray([0.95], dtype=np.float32),
+                    }
+
+                detector, _ = self._make('gpu', {}, check_fails=True)
+                detector.engine.state.backend.polygons = gpu_polygons
+                result = detector.detect(image, include_mask=True)
+
+                seg = result['segmentation']
+                self.assertTrue(seg['available'])
+                self.assertEqual((seg['width'], seg['height']), (width, height))
+                self.assertIn('pngBase64', seg)
+
+                mask_img = Image.open(io.BytesIO(base64.b64decode(seg['pngBase64'])))
+                self.assertEqual(mask_img.size, (width, height))
+                mask = np.asarray(mask_img)
+                self.assertEqual(mask.shape, (height, width))
+                self.assertEqual(seg['foregroundPixels'], int((mask >= 128).sum()))
+                self.assertEqual(seg['sha256'], hashlib.sha256(mask.tobytes()).hexdigest())
+                self.assertTrue((mask[ink] >= 128).all())
+                self.assertGreater(int((mask[:height // 2, width // 2:] >= 128).sum()), 0)
+                self.assertEqual(int((mask[height // 2:, :width // 2] > 0).sum()), 0)
 
 
 if __name__ == '__main__':
