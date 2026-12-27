@@ -34,6 +34,7 @@ fn active(running: Running, translator_device: Actual) -> Active {
             detector: Stage { model: Detector::PpOcrV6Small, device: Device::Auto },
             ocr: Stage { model: Ocr::MangaOcr, device: Device::Auto },
             restoration: false,
+            restorer_device: Device::Auto,
         },
         running,
         bundle: "test-bundle".to_owned(),
@@ -57,13 +58,13 @@ fn request() -> PageRequest {
 
 #[test]
 fn a_known_device_everywhere_gives_a_cache_key() {
-    let running = Running { detector: Actual::Gpu, ocr: Actual::Cpu, translator: Some(Actual::Gpu) };
+    let running = Running { detector: Actual::Gpu, ocr: Actual::Cpu, restorer: None, translator: Some(Actual::Gpu) };
     assert!(pipeline().cache_key(&Arc::new(active(running, Actual::Gpu)), &request()).is_some());
 }
 
 #[test]
 fn an_unknown_device_anywhere_gives_no_cache_key() {
-    let known = Running { detector: Actual::Gpu, ocr: Actual::Cpu, translator: Some(Actual::Gpu) };
+    let known = Running { detector: Actual::Gpu, ocr: Actual::Cpu, restorer: None, translator: Some(Actual::Gpu) };
     let cases = [
         ("translator", Running { translator: Some(Actual::Unknown), ..known }, Actual::Unknown),
         ("ocr", Running { ocr: Actual::Unknown, ..known }, Actual::Gpu),

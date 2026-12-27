@@ -12,7 +12,7 @@ def bundle(root,app,libraries,python):
     load=lambda name:json.loads((reader/name).read_text('utf-8'))
     ctd,ocr,lama,llm=(load(name+'-lock.json') for name in ['ctd','ocr','restorer','translator'])
     source=root/'.runtime';ocr_folder='model-cache/models--'+ocr['repo'].replace('/','--')+'/snapshots/'+ocr['revision']
-    assets=[('ctd/comictextdetector.onnx',ctd['modelSha256'],None),('ctd/source.zip',ctd['sourceSha256'],None),('restorer/big-lama.pt',lama['sha256'],None),('translator/llama-vulkan.zip',llm['runtime']['sha256'],None),('translator/LICENSE-llama.cpp',llm['runtime']['licenseSha256'],None)]
+    assets=[('ctd/comictextdetector.onnx',ctd['modelSha256'],None),('ctd/source.zip',ctd['sourceSha256'],None),('restorer/lama.onnx',lama['sha256'],None),('translator/llama-vulkan.zip',llm['runtime']['sha256'],None),('translator/LICENSE-llama.cpp',llm['runtime']['licenseSha256'],None)]
     assets += [(ocr_folder+'/'+f['name'],f.get('sha256'),f.get('gitSha1')) for f in ocr['files']]
     for relative,sha,git_sha in assets:
         file=source/relative

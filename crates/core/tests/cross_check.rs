@@ -50,6 +50,7 @@ fn write_projections_for_the_python_readers() {
         detector: Stage { model: Detector::Ctd, device: Device::Cpu },
         ocr: Stage { model: Ocr::NarR16, device: Device::Gpu },
         restoration: true,
+        restorer_device: Device::Auto,
     };
     projection::write(&layout, &projection::render(&layout, &settings).expect("render")).expect("write");
 }

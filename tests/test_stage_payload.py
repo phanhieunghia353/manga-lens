@@ -144,7 +144,7 @@ class BuiltPayload(unittest.TestCase):
             'ctd/comictextdetector.onnx': b'ctd-onnx',
             'ctd/source.zip': b'ctd-zip',
             'ctd/vendor/LICENSE': b'GPL-3.0',
-            'restorer/big-lama.pt': b'lama-pt',
+            'restorer/lama.onnx': b'lama-onnx',
             'translator/LICENSE-llama.cpp': b'llama-license',
             'translator/llama/llama-server.exe': b'exe',
             'model-cache/models--org--model/snapshots/rev1/config.json': b'{"ocr": 1}',
@@ -187,7 +187,7 @@ class BuiltPayload(unittest.TestCase):
                     'gitSha1': stage.git_blob_sha1(runtime_files['model-cache/models--org--model/snapshots/rev1/config.json']),
                 }],
             },
-            'restorer-lock.json': {'sha256': hashes['restorer/big-lama.pt']},
+            'restorer-lock.json': {'sha256': hashes['restorer/lama.onnx']},
             'translator-lock.json': {
                 'runtime': {
                     'sha256': 'a' * 64,

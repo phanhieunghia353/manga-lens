@@ -32,37 +32,41 @@ class RestorationTests(unittest.TestCase):
 
 
 
-class _StubTensor:
-    def __init__(self, array):
-        self._array = array
+def _stub_restorer():
+    from ocr_device_selection import DeviceCandidate
+    from restorer import Restorer
 
-    def float(self):
-        return _StubTensor(self._array.astype(np.float32))
+    candidate = DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu')
 
-    def unsqueeze(self, dim):
-        return _StubTensor(np.expand_dims(self._array, axis=dim))
+    class _Backend:
+        def __init__(self):
+            self.candidate = candidate
 
-    def __truediv__(self, value):
-        return _StubTensor(self._array / value)
+        def predict(self, pixels, mask):
+            return pixels
 
-    def __getitem__(self, item):
-        return _StubTensor(self._array[item])
+        def close(self):
+            pass
 
-    def permute(self, *axes):
-        return _StubTensor(np.transpose(self._array, axes))
+    class _Restorer(Restorer):
+        def _open(self, device):
+            info = {
+                'model': 'lama',
+                'requestedDevice': device,
+                'selected': candidate.as_dict(),
+                'fallbacks': [],
+                'fallbackToCPU': False,
+                'fallbackReason': None,
+            }
+            return _Backend(), info
 
-    def numpy(self):
-        return self._array
+    return _Restorer('cpu')
 
 
 class RestorationSkippedRegionTests(unittest.TestCase):
     def test_omitted_skipped_region_is_unmasked_and_patch_alpha_zero(self):
         import base64
-        import contextlib
         import io
-        import threading
-        from types import SimpleNamespace
-        from restorer import Restorer
 
         image = Image.new('RGB', (160, 100), 'white')
         probability = np.zeros((100, 160), np.uint8)
@@ -78,14 +82,7 @@ class RestorationSkippedRegionTests(unittest.TestCase):
         self.assertEqual(int(mask[20:40, 10:30].sum()), 0)
         self.assertGreater(int(mask[20:40, 45:65].sum()), 0)
 
-        restorer = Restorer.__new__(Restorer)
-        restorer.lock = threading.Lock()
-        restorer.revision = 'stub'
-        restorer.torch = SimpleNamespace(
-            inference_mode=contextlib.nullcontext,
-            from_numpy=lambda arr: _StubTensor(arr),
-        )
-        restorer.model = lambda a, b: a
+        restorer = _stub_restorer()
 
         result = restorer.restore(image, probability, [r2])
         self.assertTrue(result['patches'])
@@ -136,15 +133,7 @@ class KeptRegionTests(unittest.TestCase):
         self.assertGreater(int(mask[20:40, 50:65].sum()), 0)
 
     def test_restore_passes_the_regions_to_keep_to_the_mask(self):
-        import contextlib
-        import threading
-        from types import SimpleNamespace
-        from restorer import Restorer
-        restorer = Restorer.__new__(Restorer)
-        restorer.lock = threading.Lock()
-        restorer.revision = 'stub'
-        restorer.torch = SimpleNamespace(inference_mode=contextlib.nullcontext, from_numpy=lambda arr: _StubTensor(arr))
-        restorer.model = lambda a, b: a
+        restorer = _stub_restorer()
         image = Image.new('RGB', (160, 100), 'white')
         kept = restorer.restore(image, self.probability(), [self.ERASED], [self.SKIPPED])
         erased = restorer.restore(image, self.probability(), [self.ERASED])
@@ -177,15 +166,7 @@ class KeptRegionLimitTests(unittest.TestCase):
               'textLines': [{'id': 'l2', 'polygon': [[180, 210], [260, 210], [260, 360], [180, 360]]}]}
 
     def restorer(self):
-        import contextlib
-        import threading
-        from types import SimpleNamespace
-        from restorer import Restorer
-        restorer = Restorer.__new__(Restorer)
-        restorer.lock = threading.Lock()
-        restorer.revision = 'stub'
-        restorer.torch = SimpleNamespace(inference_mode=contextlib.nullcontext, from_numpy=lambda arr: _StubTensor(arr))
-        restorer.model = lambda a, b: a
+        restorer = _stub_restorer()
         return restorer
 
     def test_kept_text_covering_every_line_to_erase_restores_nothing_without_failing(self):
@@ -227,7 +208,6 @@ class RestorerPinningTests(unittest.TestCase):
         import hashlib
         import json
         import tempfile
-        import types
         from unittest import mock
         import asset_paths
         import restorer
@@ -236,34 +216,28 @@ class RestorerPinningTests(unittest.TestCase):
         other_bytes = b'custom-lama-model'
         lock = {
             'model': 'LaMa big',
+            'file': 'lama.onnx',
             'sha256': hashlib.sha256(pinned_bytes).hexdigest(),
             'bytes': len(pinned_bytes),
-            'revision': 'lama-mask-v2-adaptive',
+            'revision': 'lama-test',
         }
-        fake_torch = types.ModuleType('torch')
-        fake_torch.set_num_threads = mock.MagicMock()
-        fake_torch.jit = types.SimpleNamespace(
-            load=mock.MagicMock(return_value=types.SimpleNamespace(eval=lambda: 'fake-model'))
-        )
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'reader').mkdir()
             (root / 'reader/restorer-lock.json').write_text(json.dumps(lock), encoding='utf-8')
-            model_path = root / '.runtime/restorer/big-lama.pt'
+            model_path = root / '.runtime/restorer/lama.onnx'
             model_path.parent.mkdir(parents=True)
             model_path.write_bytes(pinned_bytes)
 
             with (
-                mock.patch.dict(sys.modules, {'torch': fake_torch}),
                 mock.patch.object(restorer, 'ROOT', root),
                 mock.patch.object(asset_paths, 'ROOT', root),
                 mock.patch.object(restorer, 'restorer_path', return_value=model_path),
                 mock.patch.object(asset_paths, 'restorer_path', return_value=model_path),
                 mock.patch.object(asset_paths, 'references', return_value=None),
             ):
-                instance = restorer.Restorer()
-                self.assertEqual(instance.revision, lock['revision'])
+                self.assertEqual(restorer.read_model(lock), pinned_bytes)
 
             model_path.write_bytes(other_bytes)
             assets = {
@@ -276,7 +250,6 @@ class RestorerPinningTests(unittest.TestCase):
                 }],
             }
             with (
-                mock.patch.dict(sys.modules, {'torch': fake_torch}),
                 mock.patch.object(restorer, 'ROOT', root),
                 mock.patch.object(asset_paths, 'ROOT', root),
                 mock.patch.object(restorer, 'restorer_path', return_value=model_path),
@@ -284,7 +257,7 @@ class RestorerPinningTests(unittest.TestCase):
                 mock.patch.object(asset_paths, 'references', return_value=assets),
             ):
                 with self.assertRaises(ValueError):
-                    restorer.Restorer()
+                    restorer.read_model(lock)
 
 
 if __name__=='__main__':unittest.main()

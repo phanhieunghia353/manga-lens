@@ -28,8 +28,12 @@ def report_cut(count):
 
 
 def discover_hardware(ort):
-    adapters = dxgi_adapters()
     cuda_devices, notes = [], []
+    try:
+        adapters = dxgi_adapters()
+    except OSError as error:  # No GPU to offer: Tự động uses the CPU, a GPU chosen by hand is refused.
+        adapters = []
+        notes.append(f'Không liệt kê được GPU: {error}')
     # Avoid importing the much larger Torch runtime for Intel/AMD ONNX workers.
     if any(a['vendor'] == 'nvidia' and not a['software'] for a in adapters):
         try:
@@ -100,7 +104,7 @@ class OnnxOCR:
                 allow_cpu_nodes=False,
                 shape_overrides={'height': shape[0], 'width': shape[1]} if shape else None,
             )
-        except self.runtime_errors as error:
+        except (RuntimeError, *self.runtime_errors) as error:
             raise BackendUnavailable(f'{self.candidate.backend}: {type(error).__name__}: {error}') from error
         self.builds.append({'shape': shape, 'ms': (time.perf_counter() - begin) * 1000})
         self.sessions[shape] = session
@@ -229,10 +233,15 @@ class NativeCudaOCR:
                 raise ValueError('Invalid OCR batch')
             if not images:
                 return []
-            if self.assets.model == 'charspot-small':
-                results = self.obj.read_many(images)
-            else:
-                ids = np.asarray(self.obj.ids([np.array(image.convert('RGB')) for image in images]))
+            charspot = self.assets.model == 'charspot-small'
+            crops = images if charspot else [np.array(image.convert('RGB')) for image in images]
+            try:
+                results = self.obj.read_many(crops) if charspot else self.obj.ids(crops)
+                self.api.synchronize(self.api.device)
+            except RuntimeError as error:  # The GPU was lost, or its memory ran out.
+                raise BackendUnavailable(f'cuda-native: {type(error).__name__}: {error}') from error
+            if not charspot:
+                ids = np.asarray(results)
                 # As the ONNX path: one row of 161 ids per crop, each a vocabulary id or end of text.
                 if (ids.shape != (len(images), 161) or not np.issubdtype(ids.dtype, np.integer)
                         or np.any(ids < 0) or np.any(ids > self.assets.vocab.eos)):
@@ -241,7 +250,6 @@ class NativeCudaOCR:
                     {'text': text, 'ids': values.tolist(), 'cut': not np.any(values == self.assets.vocab.eos)}
                     for text, values in zip(self.assets.vocab.decode(ids), ids)
                 ]
-            self.api.synchronize(self.api.device)
             if len(results) != len(images):
                 raise ValueError('Native OCR result count mismatch')
             if self.assets.model == 'nar-r16':

@@ -13,7 +13,7 @@ use manga_lens_core::i18n::{self, Msg};
 use manga_lens_core::identity::Actual;
 use manga_lens_core::language::Language;
 use manga_lens_core::preferences::{Interface, READABLE, Theme};
-use manga_lens_core::settings::{Change, Changes, Detector, Device, Draft, Field, Issue, Ocr, Stage, TranslatorOptions};
+use manga_lens_core::settings::{Changes, Detector, Device, Draft, Field, Issue, Ocr, Stage, TranslatorOptions};
 use manga_lens_core::workers::{Load, TranslatorDevice, WorkerId};
 
 /// Segment order of every device control: Tự động, CPU, GPU.
@@ -21,7 +21,7 @@ pub const DEVICES: [Device; 3] = [Device::Auto, Device::Cpu, Device::Gpu];
 /// Order of the detector list.
 pub const DETECTORS: [Detector; 2] = [Detector::PpOcrV6Small, Detector::Ctd];
 /// Order of the OCR list.
-pub const OCRS: [Ocr; 3] = [Ocr::MangaOcr, Ocr::CharSpotSmall, Ocr::NarR16];
+pub const OCRS: [Ocr; 3] = [Ocr::NarR16, Ocr::CharSpotSmall, Ocr::MangaOcr];
 /// Segment order of the two translation modes.
 const MODES: [Mode; 2] = [Mode::Local, Mode::Api];
 /// Form codes for an unchanged, replaced or removed key.
@@ -50,6 +50,7 @@ pub struct Form {
     pub ocr: i32,
     pub ocr_device: i32,
     pub restoration: bool,
+    pub restorer_device: i32,
     pub context_size: String,
     pub max_tokens: String,
     pub temperature: String,
@@ -102,6 +103,7 @@ impl Form {
             ocr: index_of(&OCRS, &draft.ocr.model),
             ocr_device: index_of(&DEVICES, &draft.ocr.device),
             restoration: draft.restoration,
+            restorer_device: index_of(&DEVICES, &draft.restorer_device),
             context_size: options.context_size.to_string(),
             max_tokens: options.max_tokens.to_string(),
             temperature: show_decimal(options.temperature),
@@ -192,6 +194,7 @@ impl Form {
             },
             ocr: Stage { model: at(&OCRS, self.ocr).unwrap_or(fallback.ocr.model), device: at(&DEVICES, self.ocr_device).unwrap_or(fallback.ocr.device) },
             restoration: self.restoration,
+            restorer_device: at(&DEVICES, self.restorer_device).unwrap_or(fallback.restorer_device),
         };
         let mut issues = draft.issues();
         // A field that did not parse reports that, not a range problem about the old value.
@@ -284,7 +287,7 @@ pub fn save_bar(mode: Mode, changes: Changes, issues: &[Issue], first_run: bool,
     if changes.ocr() {
         parts.push(say(&Text::TextReading));
     }
-    if changes.contains(Change::Restoration) {
+    if changes.restorer() {
         parts.push(say(&Text::BackgroundRestoration));
     }
     let detail = if mode == Mode::Api
@@ -292,7 +295,7 @@ pub fn save_bar(mode: Mode, changes: Changes, issues: &[Issue], first_run: bool,
         && saved_api
         && !changes.detector()
         && !changes.ocr()
-        && !changes.contains(Change::Restoration)
+        && !changes.restorer()
     {
         say(&Text::TestsApiConnectionThenSavesImage)
     } else if mode == Mode::Api && changes.translator() {
@@ -689,12 +692,12 @@ pub fn detector_cpu_note(model: Detector) -> (String, bool) {
     }
 }
 
-/// Why an OCR model runs on the CPU. Manga OCR reaches a GPU only through
-/// `PyTorch` CUDA (`reader/service.py`), so only on NVIDIA cards.
+/// Why an OCR model runs on the CPU, and whether that needs the user's
+/// attention. Manga OCR runs there by design ([`Ocr::supports_gpu`]).
 #[must_use]
 pub fn ocr_cpu_note(model: Ocr) -> (String, bool) {
     match model {
-        Ocr::MangaOcr => (say(&Text::MangaOcrCanUseNvidiaGpus), true),
+        Ocr::MangaOcr => (say(&Text::MangaOcrRunsCpuOnly), false),
         Ocr::CharSpotSmall | Ocr::NarR16 => (say(&Text::NoUsableGpu), true),
     }
 }
@@ -715,7 +718,13 @@ pub fn ocr_caption(reported: &str, chosen: Device, model: Ocr) -> (String, bool)
     (text, attention)
 }
 
-/// What a detector or OCR worker really runs on (its health report) and
+/// The background restoration caption: it has a GPU path on every machine.
+#[must_use]
+pub fn restorer_caption(reported: &str, chosen: Device) -> (String, bool) {
+    stage_caption(reported, chosen, &(say(&Text::NoUsableGpu), true))
+}
+
+/// What a detector, OCR or restoration worker really runs on (its health report) and
 /// whether that needs attention: "Tự động" that ended on the CPU says why
 /// (a CPU fallback under Tự động is announced).
 #[must_use]
@@ -782,6 +791,8 @@ pub fn download_text(name: &str, done: u64, total: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    use manga_lens_core::settings::Change;
+
     use super::*;
 
     fn guide(gguf: &str, loads: &[Load]) -> GuideModel {
@@ -844,6 +855,7 @@ mod tests {
         draft.detector = Stage { model: Detector::Ctd, device: Device::Cpu };
         draft.ocr = Stage { model: Ocr::NarR16, device: Device::Gpu };
         draft.restoration = false;
+        draft.restorer_device = Device::Gpu;
         let form = Form::from_draft(&draft);
         assert_eq!(form.temperature, "0,25");
         let (back, issues) = form.to_draft(draft.gguf.clone(), &saved());
@@ -1003,7 +1015,7 @@ mod tests {
         let empty = save_bar(Mode::Local, Changes::between(None, &Draft::default()), &Draft::default().issues(), true, false, 0, false);
         assert_eq!(empty.changes, 0, "first run without a GGUF shows no Save bar");
         let first = save_bar(Mode::Local, Changes::between(None, &saved()), &saved().issues(), true, false, 0, false);
-        assert_eq!((first.changes, first.label.as_str(), first.blocked.as_str()), (10, "Lưu và nạp model", ""));
+        assert_eq!((first.changes, first.label.as_str(), first.blocked.as_str()), (11, "Lưu và nạp model", ""));
         assert_eq!((first.summary.as_str(), first.detail.as_str()), ("Chưa lưu cấu hình", "Nạp các model đã chọn rồi thử trước khi dùng."));
 
         let api_only = Changes::default().with(Change::ApiModel);
@@ -1050,8 +1062,9 @@ mod tests {
 
     #[test]
     fn a_cpu_fallback_under_auto_says_why() {
+        // Manga OCR has no GPU path in the app: CPU is what was chosen.
         let manga_ocr = || ocr_cpu_note(Ocr::MangaOcr);
-        assert_eq!(stage_caption("cpu", Device::Auto, &manga_ocr()), ("Đang chạy: CPU (Manga OCR chỉ dùng được GPU NVIDIA)".to_owned(), true));
+        assert_eq!(stage_caption("cpu", Device::Auto, &manga_ocr()), ("Đang chạy: CPU (Manga OCR chỉ chạy CPU)".to_owned(), false));
         assert_eq!(stage_caption("cpu", Device::Cpu, &manga_ocr()), ("Đang chạy: CPU".to_owned(), false));
         assert_eq!(stage_caption("cuda:0", Device::Auto, &manga_ocr()), ("Đang chạy: GPU (CUDA)".to_owned(), false));
         assert_eq!(stage_caption("cpu", Device::Auto, &ocr_cpu_note(Ocr::NarR16)), ("Đang chạy: CPU (không có GPU dùng được)".to_owned(), true));

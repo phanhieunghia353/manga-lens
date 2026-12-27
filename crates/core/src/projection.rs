@@ -182,7 +182,7 @@ fn model_assets(layout: &Layout) -> Result<Vec<u8>, ProjectionError> {
     let restorer: RestorerLock = lock(layout, "restorer-lock.json")?;
     let ocr: OcrLock = lock(layout, "ocr-lock.json")?;
     let runtime = layout.runtime();
-    let restorer_path = runtime.join("restorer").join("big-lama.pt");
+    let restorer_path = runtime.join("restorer").join("lama.onnx");
     let snapshot = runtime
         .join("model-cache")
         .join(format!("models--{}", ocr.repo.replace('/', "--")))
@@ -280,9 +280,9 @@ pub(crate) mod tests {
         assert_eq!(assets["ctd"]["modelSha256"], "1a86ace74961413cbd650002e7bb4dcec4980ffa21b2f19b86933372071d718f");
         assert!(path(&assets["reader"]["ocr"]["path"]).ends_with("models--kha-white--manga-ocr-base/snapshots/aa6573bd10b0d446cbf622e29c3e084914df9741"));
         assert!(assets["reader"]["ocr"].get("weights").is_none() && assets["reader"]["ocr"].get("customWeights").is_none());
-        assert_eq!(path(&assets["restorerPath"]), runtime.join("restorer/big-lama.pt"));
+        assert_eq!(path(&assets["restorerPath"]), runtime.join("restorer/lama.onnx"));
         assert_eq!(assets["files"][0]["role"], "restorer");
-        assert_eq!(assets["files"][0]["bytes"], 205_669_692);
+        assert_eq!(assets["files"][0]["bytes"], 204_933_199);
     }
 
     #[test]

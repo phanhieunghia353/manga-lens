@@ -720,13 +720,14 @@ fn catalogs(app: &AppWindow) {
         Choice { title: text("CTD"), caption: text(&say(&Text::OneEarlierVersionsCpuOnly)), enabled: true },
     ]));
     app.set_ocr_options(list(vec![
-        Choice { title: text("Manga OCR"), caption: text(&say(&Text::DefaultUsesGpuNvidiaCardsOnly)), enabled: true },
+        Choice { title: text("NAR R16"), caption: text(&say(&Text::DefaultMostAccurateWeightsNon)), enabled: true },
         Choice { title: text("CharSpot small"), caption: text(&say(&Text::FastLightSuitsCpuWeightsNon)), enabled: true },
-        Choice { title: text("NAR R16"), caption: text(&say(&Text::MoreAccurateWithGpuWeightsNon)), enabled: true },
+        Choice { title: text("Manga OCR"), caption: text(&say(&Text::DefaultEarlierVersionsCpuOnly)), enabled: true },
     ]));
     app.set_translator_devices(devices(true));
     app.set_detector_devices(devices(true));
     app.set_ocr_devices(devices(true));
+    app.set_restorer_devices(devices(true));
 }
 
 /// Everything that does not change while the app runs.
@@ -955,6 +956,7 @@ fn read_form(app: &AppWindow) -> Form {
         ocr: ocr.choice,
         ocr_device: ocr.device,
         restoration: app.get_restoration(),
+        restorer_device: app.get_restorer_device(),
         context_size: app.get_context_size().to_string(),
         max_tokens: app.get_max_tokens().to_string(),
         temperature: app.get_temperature().to_string(),
@@ -976,6 +978,7 @@ fn show_draft(app: &AppWindow, draft: &Draft) {
     app.set_detector(keep(app.get_detector(), form.detector, form.detector_device));
     app.set_ocr(keep(app.get_ocr(), form.ocr, form.ocr_device));
     app.set_restoration(form.restoration);
+    app.set_restorer_device(form.restorer_device);
     app.set_context_size(text(&form.context_size));
     app.set_max_tokens(text(&form.max_tokens));
     app.set_temperature(text(&form.temperature));
@@ -1290,9 +1293,9 @@ fn refresh_form(app: &AppWindow, state: &SharedState, field_issues: FieldIssues)
     if draft.mode == Mode::Api && app.get_api_key_error().is_empty() {
         app.set_api_key_error(text(&address.unreadable_note(app, &draft)));
     }
-    // CTD runs on the CPU only: its GPU choice is off rather than an error.
+    // CTD and Manga OCR run on the CPU only: their GPU choice is off rather than an error.
     app.set_detector_devices(devices(draft.detector.model.supports_gpu()));
-    let detector_issue = view::message(&issues, Field::DetectorDevice);
+    app.set_ocr_devices(devices(draft.ocr.model.supports_gpu()));
     // Every edit counts, in either tab: one left in the hidden tab holds Save
     // (an issue above) instead of being dropped when Save writes the other.
     let mut changes = Changes::between(saved.as_ref(), &draft);
@@ -1313,7 +1316,7 @@ fn refresh_form(app: &AppWindow, state: &SharedState, field_issues: FieldIssues)
     app.set_save_detail(text(&bar.detail));
     app.set_save_blocked(text(&bar.blocked));
     app.set_save_label(text(&bar.label));
-    show_captions(app, state, &detector_issue);
+    show_captions(app, state, &issues);
     show_gguf(app, state);
     show_guide(app);
 }
@@ -1504,45 +1507,65 @@ pub fn show_api_translator_chip(app: &AppWindow, caption: Option<&Msg>) {
 }
 
 /// Single writer of stage `actual`/`tone` and `restoration-actual` in
-/// production code: renders [`Shared::captions`] with any `DetectorDevice`
-/// form issue overriding the detector row.
-pub fn show_captions(app: &AppWindow, state: &SharedState, detector_issue: &str) {
+/// production code: renders [`Shared::captions`], with a device issue of the
+/// form taking the place of its row's caption.
+pub fn show_captions(app: &AppWindow, state: &SharedState, issues: &[Issue]) {
     let captions = shared(state).captions.clone();
     let tone = |caution: bool| if caution { Tone::Caution } else { Tone::Normal };
-    app.set_translator(StageSetting { actual: text(captions.translator.get()), tone: tone(captions.translator_caution), ..app.get_translator() });
-    let (detector_actual, detector_tone) = if detector_issue.is_empty() {
-        (captions.detector.get().to_owned(), tone(captions.detector_caution))
-    } else {
-        (detector_issue.to_owned(), Tone::Alarm)
+    app.set_translator(StageSetting { actual: text(captions.translator.text.get()), tone: tone(captions.translator.caution), ..app.get_translator() });
+    let row = |field: Field, caption: &Caption, current: StageSetting| {
+        let issue = view::message(issues, field);
+        if issue.is_empty() {
+            StageSetting { actual: text(caption.text.get()), tone: tone(caption.caution), ..current }
+        } else {
+            StageSetting { actual: text(&issue), tone: Tone::Alarm, ..current }
+        }
     };
-    app.set_detector(StageSetting { actual: text(&detector_actual), tone: detector_tone, ..app.get_detector() });
-    app.set_ocr(StageSetting { actual: text(captions.ocr.get()), tone: tone(captions.ocr_caution), ..app.get_ocr() });
-    app.set_restoration_actual(text(captions.restoration.get()));
+    app.set_detector(row(Field::DetectorDevice, &captions.detector, app.get_detector()));
+    app.set_ocr(row(Field::OcrDevice, &captions.ocr, app.get_ocr()));
+    app.set_restoration_actual(text(captions.restoration.text.get()));
+    app.set_restoration_tone(tone(captions.restoration.caution));
 }
 
 /// What each stage really runs, from the worker health of a started runtime.
 /// Stores `captions` in [`Shared::captions`] and draws through [`show_captions`]
-/// so an active `DetectorDevice` form alarm is never overwritten.
+/// so an active device alarm of the form is never overwritten.
 pub fn show_running(app: &AppWindow, state: &SharedState, captions: &Captions) {
     shared(state).captions = captions.clone();
     let (_, issues) = draft(app, state);
-    let detector_issue = view::message(&issues, Field::DetectorDevice);
-    show_captions(app, state, &detector_issue);
+    show_captions(app, state, &issues);
 }
 
-/// The "what is running" line of each row, in every language: drawn again in
-/// the new language when the interface language changes.
+/// One "what is running" line, in every language: drawn again in the new
+/// language when the interface language changes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Caption {
+    pub text: Msg,
+    /// "Tự động" ended on the CPU where a GPU was possible, or the device
+    /// could not be read.
+    pub caution: bool,
+}
+
+impl Caption {
+    /// Runs `render` once per language, from the same facts each time.
+    pub fn capture(render: impl Fn() -> (String, bool)) -> Self {
+        Self { text: Msg::capture(|| render().0), caution: render().1 }
+    }
+}
+
+impl From<Msg> for Caption {
+    fn from(text: Msg) -> Self {
+        Self { text, caution: false }
+    }
+}
+
+/// The caption of each row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Captions {
-    pub translator: Msg,
-    /// "Tự động" ended on the CPU, or the device could not be read.
-    pub translator_caution: bool,
-    pub detector: Msg,
-    /// "Tự động" ended on the CPU where a GPU was possible.
-    pub detector_caution: bool,
-    pub ocr: Msg,
-    pub ocr_caution: bool,
-    pub restoration: Msg,
+    pub translator: Caption,
+    pub detector: Caption,
+    pub ocr: Caption,
+    pub restoration: Caption,
 }
 
 impl Captions {
@@ -1563,15 +1586,8 @@ impl Captions {
     }
 
     fn with(line: &Text) -> Self {
-        Self {
-            translator: Msg::empty(),
-            translator_caution: false,
-            detector: Msg::text(line),
-            detector_caution: false,
-            ocr: Msg::text(line),
-            ocr_caution: false,
-            restoration: Msg::text(&Text::RunsCpu),
-        }
+        let line = Caption::from(Msg::text(line));
+        Self { translator: Caption::default(), detector: line.clone(), ocr: line.clone(), restoration: line }
     }
 }
 

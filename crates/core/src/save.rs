@@ -449,7 +449,7 @@ fn prepare_api(request: Request<'_>, draft: &Draft, changes: Changes, cancel: &C
     let Request { saved, key, consent, key_status, api_unavailable, workers_ready, previous_stale, .. } = request;
     let url = ApiUrl::parse(&draft.api.url);
     let mut issues = draft.api.issues_for_url(url.as_ref());
-    issues.extend(draft.detector_issue());
+    issues.extend(draft.device_issues());
     if !issues.is_empty() {
         return Err(PrepareError::Draft(issues));
     }
@@ -595,6 +595,7 @@ fn ready(meta: PlanMeta<'_>, draft: &Draft, changes: Changes, translator: Option
         detector: draft.detector,
         ocr: draft.ocr,
         restoration: draft.restoration,
+        restorer_device: draft.restorer_device,
     };
     Prepared::Ready(Plan {
         previous: meta.saved.cloned(),
@@ -1635,6 +1636,7 @@ mod tests {
             detector: Stage { model: detector, device: Device::Auto },
             ocr: Stage { model: Ocr::MangaOcr, device: Device::Auto },
             restoration: true,
+            restorer_device: Device::Auto,
             ..Draft::default()
         }
     }
@@ -1656,6 +1658,16 @@ mod tests {
 
     fn local_plan(saved: Option<&Target>, draft: &Draft) -> Plan {
         ready_plan(local_request(saved, draft))
+    }
+
+    #[test]
+    fn a_save_writes_the_restoration_device_the_user_chose() {
+        let (_folder, layout) = layout();
+        let gguf = Builder::llama(8192).write(layout.root(), "model.gguf");
+        for device in [Device::Auto, Device::Cpu, Device::Gpu] {
+            let wanted = Draft { restorer_device: device, ..draft(&gguf, Detector::Ctd) };
+            assert_eq!(local_plan(None, &wanted).next.settings.restorer_device, device);
+        }
     }
 
     async fn save(layout: &Layout, saved: Option<&Target>, draft: &Draft, runtime: &mut Fake) -> Result<Target, SaveError> {
@@ -2126,7 +2138,7 @@ mod tests {
         draft.api.provider = Provider::DeepSeek;
         draft.api.key = KeyIntent::Replace;
         draft.detector.model = Detector::Ctd;
-        draft.ocr.model = Ocr::NarR16;
+        draft.ocr.model = Ocr::CharSpotSmall;
         draft.restoration = false;
         ready_plan(api_request(Some(saved), &draft, Some("new-key"), Some(OTHER_HTTPS), true))
     }

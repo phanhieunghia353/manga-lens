@@ -30,7 +30,7 @@ use manga_lens_core::preferences::{self, Store};
 use manga_lens_core::save::{self, ConsentAsk, Plan, PrepareError, Prepared, Recovery, Request, Row, Runtime, RuntimeError, SaveError, StepState, Target, Verify};
 use manga_lens_core::server;
 use manga_lens_core::settings::{Draft, Issue, Settings};
-use manga_lens_core::workers::{Bundled, Supervisor, WorkerError, WorkerId};
+use manga_lens_core::workers::{Bundled, RESTORER_DEVICE, Supervisor, WorkerError, WorkerId};
 use manga_lens_ui::AppWindow;
 use serde_json::Value;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
@@ -43,7 +43,7 @@ pub use schedule::{
 };
 
 use crate::view;
-use crate::window::{self, AfterSave, Captions, DownloadLine, DownloadRequest, HeldGguf, SharedState, shared};
+use crate::window::{self, AfterSave, Caption, Captions, DownloadLine, DownloadRequest, HeldGguf, SharedState, shared};
 
 /// Requests sent by the desktop window to the engine.
 pub enum Command {
@@ -998,7 +998,7 @@ impl Core {
         self.ui.update(move |app| {
             window::show_running(app, &state, &captions);
             if is_api {
-                window::show_api_translator_chip(app, Some(&captions.translator));
+                window::show_api_translator_chip(app, Some(&captions.translator.text));
             }
         });
     }
@@ -1015,16 +1015,16 @@ impl Core {
         // from the same facts), so a change of interface language redraws it.
         let detector_reported = reported(WorkerId::Detector, "/detector/execution/device");
         let ocr_reported = reported(WorkerId::Ocr, "/ocr/execution/device");
-        let detector_caption = || view::stage_caption(&detector_reported, settings.detector.device, &view::detector_cpu_note(settings.detector.model));
-        let ocr_caption = || view::ocr_caption(&ocr_reported, settings.ocr.device, settings.ocr.model);
+        let restorer_reported = reported(WorkerId::Restorer, RESTORER_DEVICE);
         Captions {
-            translator: Msg::capture(|| view::translator_caption(caption).0),
-            translator_caution: view::translator_caption(caption).1,
-            detector: Msg::capture(|| detector_caption().0),
-            detector_caution: detector_caption().1,
-            ocr: Msg::capture(|| ocr_caption().0),
-            ocr_caution: ocr_caption().1,
-            restoration: if settings.restoration { Msg::text(&Text::RunningCpu) } else { Msg::empty() },
+            translator: Caption::capture(|| view::translator_caption(caption)),
+            detector: Caption::capture(|| view::stage_caption(&detector_reported, settings.detector.device, &view::detector_cpu_note(settings.detector.model))),
+            ocr: Caption::capture(|| view::ocr_caption(&ocr_reported, settings.ocr.device, settings.ocr.model)),
+            restoration: if settings.restoration {
+                Caption::capture(|| view::restorer_caption(&restorer_reported, settings.restorer_device))
+            } else {
+                Caption::default()
+            },
         }
     }
 

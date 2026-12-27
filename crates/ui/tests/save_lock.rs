@@ -83,6 +83,7 @@ fn populate_catalogs(app: &AppWindow) {
     app.set_translator_devices(devices());
     app.set_detector_devices(devices());
     app.set_ocr_devices(devices());
+    app.set_restorer_devices(devices());
 }
 
 fn click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
@@ -170,6 +171,7 @@ fn reset_local_baseline(app: &AppWindow, counters: &Counters) {
     app.set_detector(stage(0, 0));
     app.set_ocr(stage(0, 0));
     app.set_restoration(true);
+    app.set_restorer_device(0);
     app.set_context_size(text("4096"));
     app.set_max_tokens(text("1024"));
     app.set_temperature(text("0.2"));
@@ -188,6 +190,7 @@ struct LocalPoints {
     ocr_popup_row1: (f32, f32),
     ocr_cpu: (f32, f32),
     restoration_switch: (f32, f32),
+    restorer_cpu: (f32, f32),
     advanced_toggle: (f32, f32),
     adv_context: (f32, f32),
     adv_max_tokens: (f32, f32),
@@ -201,13 +204,14 @@ fn locate_local_points(
 ) -> LocalPoints {
     let reset = || reset_local_baseline(app, counters);
 
-    // Single top-to-bottom click pass to locate all 6 direct-click controls.
+    // Single top-to-bottom click pass to locate all 7 direct-click controls.
     let mut mode_api = None;
     let mut gguf_picker = None;
     let mut translator_cpu = None;
     let mut detector_cpu = None;
     let mut ocr_cpu = None;
     let mut restoration_switch = None;
+    let mut restorer_cpu = None;
 
     scan_grid(window, 210.0, 990.0, 96.0, 440.0, reset, |x, y| {
         click(window, x, y);
@@ -228,6 +232,9 @@ fn locate_local_points(
         } else if restoration_switch.is_none() && !app.get_restoration() {
             assert!(counters.draft_changed.get() > 0, "Restoration Switch control pass");
             restoration_switch = Some((x, y));
+        } else if restorer_cpu.is_none() && app.get_restorer_device() == 1 {
+            assert!(counters.draft_changed.get() > 0, "Restoration device control pass");
+            restorer_cpu = Some((x, y));
         }
         mode_api.is_some()
             && gguf_picker.is_some()
@@ -235,6 +242,7 @@ fn locate_local_points(
             && detector_cpu.is_some()
             && ocr_cpu.is_some()
             && restoration_switch.is_some()
+            && restorer_cpu.is_some()
     });
 
     let mode_api = mode_api.expect("failed to locate Cách dịch Segmented");
@@ -243,6 +251,7 @@ fn locate_local_points(
     let detector_cpu = detector_cpu.expect("failed to locate Detector device Segmented");
     let ocr_cpu = ocr_cpu.expect("failed to locate OCR device Segmented");
     let restoration_switch = restoration_switch.expect("failed to locate Restoration Switch");
+    let restorer_cpu = restorer_cpu.expect("failed to locate Restoration device Segmented");
 
     // "Nâng cao" disclosure button stays enabled while saving (toggles `advanced-open`
     // without editing any Save field) and is used to prove the Model page layout does
@@ -356,6 +365,7 @@ fn locate_local_points(
         ocr_popup_row1,
         ocr_cpu,
         restoration_switch,
+        restorer_cpu,
         advanced_toggle,
         adv_context,
         adv_max_tokens,
@@ -437,6 +447,13 @@ fn scenario_1_pointer_model_page(
         "Restoration Switch must ignore clicks while saving"
     );
 
+    click(window, pts.restorer_cpu.0, pts.restorer_cpu.1);
+    assert_eq!(
+        app.get_restorer_device(),
+        0,
+        "Restoration device Segmented must ignore clicks while saving"
+    );
+
     click(window, pts.gguf_picker.0, pts.gguf_picker.1);
     assert_eq!(
         counters.pick_gguf.get(),
@@ -456,6 +473,14 @@ fn scenario_1_pointer_model_page(
         0,
         "draft-changed must not fire for any pointer event while saving"
     );
+
+    // With restoration off its device has no effect, so it cannot be chosen.
+    reset_local_baseline(app, counters);
+    app.set_restoration(false);
+    slint::platform::update_timers_and_animations();
+    click(window, pts.restorer_cpu.0, pts.restorer_cpu.1);
+    assert_eq!(app.get_restorer_device(), 0, "Restoration device must ignore clicks while restoration is off");
+    assert_eq!(counters.draft_changed.get(), 0);
 
     // Part B: No GGUF chosen ("Tải model mặc định" and "Chọn file GGUF có sẵn…").
     let reset_no_gguf = || {

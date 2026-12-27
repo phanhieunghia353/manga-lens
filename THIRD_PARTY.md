@@ -19,9 +19,9 @@ Manga Lens is licensed under the GNU AGPL-3.0-or-later (see [LICENSE](LICENSE)).
 
 - **PP-OCRv6 small** text detection ([PaddlePaddle/PP-OCRv6_small_det_safetensors](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_safetensors)), Apache-2.0.
 - **Comic Text Detector** ([dmMaze/comic-text-detector](https://github.com/dmMaze/comic-text-detector)) and its ONNX model from [manga-image-translator](https://github.com/zyddnys/manga-image-translator), **GNU GPL-3.0**. The upstream source at the pinned revision ships in the release (`.runtime/ctd/source.zip`); the license text is in [reader/licenses/GPL-3.0.txt](reader/licenses/GPL-3.0.txt). `reader/ctd_adapter.py` uses it unmodified through imports.
-- **Manga OCR** ([kha-white/manga-ocr-base](https://huggingface.co/kha-white/manga-ocr-base)), Apache-2.0, the default text reader.
-- **CharSpot small** ([muscgab/manga-ocr-charspot-small](https://huggingface.co/muscgab/manga-ocr-charspot-small)) and **NAR Small R16** ([muscgab/manga-ocr-nar-small](https://huggingface.co/muscgab/manga-ocr-nar-small)): code Apache-2.0, **weights CC BY-NC-SA 4.0 (non-commercial)**. Each model folder keeps its `LICENSE`, `LICENSE_MODEL` and README. ONNX graphs converted from these weights carry the same terms.
-- **LaMa** background restoration ([advimman/lama](https://github.com/advimman/lama)), Apache-2.0, TorchScript weights from [Sanster/models](https://github.com/Sanster/models/releases/tag/add_big_lama).
+- **Manga OCR** ([kha-white/manga-ocr-base](https://huggingface.co/kha-white/manga-ocr-base)), Apache-2.0, the reader without the non-commercial condition.
+- **CharSpot small** ([muscgab/manga-ocr-charspot-small](https://huggingface.co/muscgab/manga-ocr-charspot-small)) and **NAR Small R16** ([muscgab/manga-ocr-nar-small](https://huggingface.co/muscgab/manga-ocr-nar-small)): code Apache-2.0, **weights CC BY-NC-SA 4.0 (non-commercial)**. Each model folder keeps its `LICENSE`, `LICENSE_MODEL` and README. ONNX graphs converted from these weights carry the same terms. NAR is the default text reader.
+- **LaMa** background restoration ([advimman/lama](https://github.com/advimman/lama)), Apache-2.0, shipped as an ONNX graph converted from the TorchScript weights of [Sanster/models](https://github.com/Sanster/models/releases/tag/add_big_lama) with `scripts/export-lama-onnx.py`: same weights, with the Fourier transforms written as matrix products so that every GPU can run them.
 
 ## Translation model (downloaded on request)
 

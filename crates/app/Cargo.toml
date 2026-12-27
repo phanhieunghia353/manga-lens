@@ -1,6 +1,6 @@
 [package]
 name = "manga-lens-app"
-version = "0.25.29"
+version = "0.26.0"
 description = "Manga Lens desktop app"
 edition.workspace = true
 rust-version.workspace = true
@@ -32,7 +32,7 @@ slint.workspace = true
 png = { version = "0.18", optional = true }
 rfd = { version = "0.18.0", default-features = false }
 arboard = { version = "3.7.0", default-features = false }
-manga-lens-core = { version = "0.25.17", path = "../core" }
+manga-lens-core = { version = "0.26.0", path = "../core" }
 manga-lens-sys = { path = "../sys" }
 tokio = { version = "1.54.1", default-features = false, features = ["rt-multi-thread", "sync", "time", "macros"] }
 tokio-util = { version = "0.7.20", default-features = false }

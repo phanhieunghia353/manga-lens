@@ -46,7 +46,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 pub use client::{HttpError, LlamaBackend, PostTarget, SECRET_HEADER, WorkerClient};
-pub use supervisor::{Bundled, Load, MODEL_ALIAS, Observer, Plan, Supervisor, TranslatorDevice, translator_device};
+pub use supervisor::{Bundled, Load, MODEL_ALIAS, Observer, Plan, RESTORER_DEVICE, Supervisor, TranslatorDevice, translator_device};
 
 /// Environment variable read once by `reader/service.py`.
 pub const SECRET_ENV: &str = "MANGA_LENS_WORKER_SECRET";

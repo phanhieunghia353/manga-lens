@@ -31,7 +31,7 @@ use crate::langid;
 use crate::language::SourceLanguage;
 use crate::settings::{Device, Settings, Translator};
 use crate::translator::{self, SourceText, TranslateError};
-use crate::workers::{LlamaBackend, PostTarget, WorkerClient, WorkerId};
+use crate::workers::{HttpError, LlamaBackend, PostTarget, WorkerClient, WorkerId};
 
 const CONTRACT_VERSION: &str = "1";
 /// Default timeout for a module HTTP request.
@@ -39,6 +39,8 @@ const MODULE_TIMEOUT: Duration = Duration::from_secs(180);
 const MODULE_LIMIT: usize = 2_000_000;
 const DETECT_LIMIT: usize = 18_000_000;
 const RESTORE_LIMIT: usize = 18_000_000;
+/// The error of `reader/restorer.py` when a GPU chosen by hand stops working.
+const RESTORER_GPU_LOST: &str = "restorer-gpu-failed";
 const MAX_WARNING: usize = 500;
 #[must_use]
 pub fn no_text() -> Msg {
@@ -570,7 +572,10 @@ impl ImagePipeline {
     /// proof is awaited, sends nothing.
     async fn module(&self, worker: WorkerId, port: u16, path: &str, body: &impl Serialize, limit: usize, stop: &CancellationToken) -> Result<Value, Msg> {
         let target = PostTarget { worker, port, path, limit, timeout: MODULE_TIMEOUT };
-        self.client.post(&target, body, stop).await.map_err(|error| Msg::capture(|| format!("{}: {error}", worker.name())))
+        self.client.post(&target, body, stop).await.map_err(|error| match &error {
+            HttpError::Status { message: Some(code), .. } if code == RESTORER_GPU_LOST => Msg::text(&Text::RestorerGpuFailed),
+            _ => Msg::capture(|| format!("{}: {error}", worker.name())),
+        })
     }
 
     async fn translate_page(&self, active: &Active, page: &translator::Page, stages: &Stages) -> Result<Vec<String>, JobError> {
@@ -708,7 +713,7 @@ impl Pipeline for ImagePipeline {
     }
 
     fn cache_key(&self, active: &Arc<Active>, input: &PageRequest) -> Option<Key> {
-        if input.bypass_cache || active.running.detector == Actual::Unknown || active.running.ocr == Actual::Unknown {
+        if input.bypass_cache || active.running.detector == Actual::Unknown || active.running.ocr == Actual::Unknown || active.running.restorer == Some(Actual::Unknown) {
             return None;
         }
         let page = identity::Page { image_sha256: &input.image_sha256, source: input.source, target: input.target };
@@ -802,6 +807,10 @@ impl Pipeline for ImagePipeline {
                 let restored = stages
                     .run(StageId::Restore, Msg::text(&Text::RemovingOriginalTextRestoringBackground), self.module(WorkerId::Restorer, ports.restorer, "/restore", &body, RESTORE_LIMIT, stages.cancel()))
                     .await?;
+                let expected = active.running.restorer.unwrap_or(Actual::Unknown);
+                let (same_device, warning) = check_stage_device(WorkerId::Restorer, settings.restorer_device, expected, &restored, false)?;
+                cacheable &= same_device;
+                warnings.extend(warning);
                 Some(contracts::restoration(&restored).map_err(|error| Msg::capture(|| error.to_string()))?)
             } else if detected.pointer("/segmentation/maskTooLarge").and_then(Value::as_bool) == Some(true) {
                 warnings.push(mask_too_large());
@@ -1370,8 +1379,9 @@ mod tests {
                     device: Device::Cpu,
                 },
                 restoration,
+                restorer_device: Device::Auto,
             },
-            running: Running { detector: Actual::Cpu, ocr: Actual::Cpu, translator: Some(Actual::Cpu) },
+            running: Running { detector: Actual::Cpu, ocr: Actual::Cpu, restorer: restoration.then_some(Actual::Cpu), translator: Some(Actual::Cpu) },
             bundle: "test-bundle".to_owned(),
             translator: ActiveTranslator::Local {
                 translator: Translator {
@@ -1697,8 +1707,9 @@ mod tests {
                     device: Device::Cpu,
                 },
                 restoration,
+                restorer_device: Device::Auto,
             },
-            running: Running { detector: Actual::Cpu, ocr: Actual::Cpu, translator: None },
+            running: Running { detector: Actual::Cpu, ocr: Actual::Cpu, restorer: restoration.then_some(Actual::Cpu), translator: None },
             bundle: "test-bundle".to_owned(),
             translator: ActiveTranslator::Api(api),
         }
@@ -2532,6 +2543,21 @@ mod tests {
         })
     }
 
+    fn restorer_active(choice: Device, running: Actual) -> Active {
+        let mut active = local_active(true);
+        active.settings.restorer_device = choice;
+        active.running.restorer = Some(running);
+        active
+    }
+
+    fn device_restore_reply(device: Option<&str>) -> (StatusCode, Value) {
+        let (status, mut reply) = restore_two_regions_reply();
+        if let Some(device) = device {
+            reply["execution"] = json!({"device": device});
+        }
+        (status, reply)
+    }
+
     fn device_translation() -> (StatusCode, Value) {
         let content = json!({"translations": {"r1": "Xin chào bạn", "r2": "Tạm biệt bạn nhé"}}).to_string();
         (StatusCode::OK, json!({"choices": [{"message": {"content": content}}]}))
@@ -2549,13 +2575,19 @@ mod tests {
         }
     }
 
-    async fn run_with_devices(active: Active, detector_reply: Value, ocr_reply: Value, again: bool) -> DeviceRun {
+    async fn run_with_devices_restorer(
+        active: Active,
+        detector_reply: Value,
+        ocr_reply: Value,
+        restorer_replies: Vec<(StatusCode, Value)>,
+        again: bool,
+    ) -> DeviceRun {
         let client = Arc::new(WorkerClient::new(crate::workers::Secret::new(), crate::workers::Secret::new()).unwrap());
         let secret = client.secret().expose().to_owned();
         let llama_key = client.llama_key().expose().to_owned();
         let detector = WorkerStub::start_python(secret.clone(), "/detect", [(StatusCode::OK, detector_reply)]).await;
         let ocr = WorkerStub::start_python(secret.clone(), "/recognize", [(StatusCode::OK, ocr_reply)]).await;
-        let restorer = WorkerStub::start_python(secret, "/restore", []).await;
+        let restorer = WorkerStub::start_python(secret, "/restore", restorer_replies).await;
         let mut translator = WorkerStub::start_translator(llama_key, [device_translation(), device_translation(), device_translation()]).await;
         let pid = std::process::id();
         for port in [detector.port, ocr.port, restorer.port, translator.port] {
@@ -2584,6 +2616,10 @@ mod tests {
             translator_calls += 1;
         }
         DeviceRun { snapshot, cached_entry, second_cached, translator_calls }
+    }
+
+    async fn run_with_devices(active: Active, detector_reply: Value, ocr_reply: Value, again: bool) -> DeviceRun {
+        run_with_devices_restorer(active, detector_reply, ocr_reply, Vec::new(), again).await
     }
 
     const FALLBACK_REASON: &str = "Vùng chữ dài vượt giới hạn GPU; đọc lại toàn bộ yêu cầu bằng CPU để giữ đủ chữ.";
@@ -2686,6 +2722,118 @@ mod tests {
         assert!(result.warnings.len() >= 2, "expected device warning after no_text(): {:?}", result.warnings);
         assert_eq!(result.warnings[0], no_text(), "{:?}", result.warnings);
         assert!(!run.cached_entry, "a CPU detection must not be stored under the GPU key");
+    }
+
+    // Background restoration on the device of its key is cached and the next job hits it.
+    #[tokio::test]
+    async fn restorer_on_key_device_is_cached_and_hits_cache() {
+        let run = run_with_devices_restorer(
+            restorer_active(Device::Auto, Actual::Gpu),
+            device_detector_reply("cpu", true),
+            device_ocr_reply("cpu", None),
+            vec![device_restore_reply(Some("directml"))],
+            true,
+        )
+        .await;
+        assert_eq!(run.snapshot.status, Status::Done, "{:?}", run.snapshot.error);
+        assert!(run.cached_entry);
+        assert_eq!(run.second_cached, Some(true));
+    }
+
+    // Background restoration on the CPU under a GPU key keeps its patches, adds a warning,
+    // and is not stored under the GPU key.
+    #[tokio::test]
+    async fn restorer_cpu_under_gpu_key_keeps_patches_warns_and_is_not_cached() {
+        let gpu_run = run_with_devices_restorer(
+            restorer_active(Device::Auto, Actual::Gpu),
+            device_detector_reply("cpu", true),
+            device_ocr_reply("cpu", None),
+            vec![device_restore_reply(Some("directml"))],
+            false,
+        )
+        .await;
+        let cpu_run = run_with_devices_restorer(
+            restorer_active(Device::Auto, Actual::Gpu),
+            device_detector_reply("cpu", true),
+            device_ocr_reply("cpu", None),
+            vec![device_restore_reply(Some("cpu"))],
+            false,
+        )
+        .await;
+        assert_eq!(gpu_run.snapshot.status, Status::Done, "{:?}", gpu_run.snapshot.error);
+        assert_eq!(cpu_run.snapshot.status, Status::Done, "{:?}", cpu_run.snapshot.error);
+        let gpu_result = gpu_run.snapshot.result.as_ref().unwrap();
+        let cpu_result = cpu_run.snapshot.result.as_ref().unwrap();
+        assert_eq!(cpu_result.restoration.as_ref().map(|r| r.patches.len()), Some(2));
+        assert_eq!(
+            cpu_result.warnings.len(),
+            gpu_result.warnings.len() + 1,
+            "{:?} vs {:?}",
+            cpu_result.warnings,
+            gpu_result.warnings
+        );
+        assert!(!cpu_run.cached_entry, "a CPU restoration must not be stored under the GPU key");
+    }
+
+    // Background restoration chosen GPU by hand whose request ran on the CPU fails the job.
+    #[tokio::test]
+    async fn restorer_gpu_chosen_by_hand_running_on_cpu_fails_and_is_not_cached() {
+        let run = run_with_devices_restorer(
+            restorer_active(Device::Gpu, Actual::Gpu),
+            device_detector_reply("cpu", true),
+            device_ocr_reply("cpu", None),
+            vec![device_restore_reply(Some("cpu"))],
+            false,
+        )
+        .await;
+        assert_eq!(run.snapshot.status, Status::Error);
+        assert!(!run.cached_entry);
+    }
+
+    // A /restore reply without execution under Auto finishes with a warning and is not cached.
+    #[tokio::test]
+    async fn restorer_reply_without_execution_under_auto_warns_and_is_not_cached() {
+        let run = run_with_devices_restorer(
+            restorer_active(Device::Auto, Actual::Gpu),
+            device_detector_reply("cpu", true),
+            device_ocr_reply("cpu", None),
+            vec![device_restore_reply(None)],
+            false,
+        )
+        .await;
+        assert_eq!(run.snapshot.status, Status::Done, "{:?}", run.snapshot.error);
+        let result = run.snapshot.result.as_ref().unwrap();
+        assert!(!result.warnings.is_empty(), "{:?}", result.warnings);
+        assert!(!run.cached_entry);
+    }
+
+    // HTTP 500 from the restorer maps restorer-gpu-failed to RestorerGpuFailed and formats other errors.
+    #[tokio::test]
+    async fn restorer_http_500_maps_gpu_failed_and_formats_other_errors() {
+        let gpu_lost = run_with_devices_restorer(
+            restorer_active(Device::Auto, Actual::Gpu),
+            device_detector_reply("cpu", true),
+            device_ocr_reply("cpu", None),
+            vec![(StatusCode::INTERNAL_SERVER_ERROR, json!({"error": RESTORER_GPU_LOST}))],
+            false,
+        )
+        .await;
+        assert_eq!(gpu_lost.snapshot.status, Status::Error);
+        assert_eq!(gpu_lost.snapshot.error.as_ref().map(Msg::get), Some(say(&Text::RestorerGpuFailed).as_str()));
+        assert!(!gpu_lost.cached_entry);
+
+        let other = run_with_devices_restorer(
+            restorer_active(Device::Auto, Actual::Gpu),
+            device_detector_reply("cpu", true),
+            device_ocr_reply("cpu", None),
+            vec![(StatusCode::INTERNAL_SERVER_ERROR, json!({"error": "out of memory"}))],
+            false,
+        )
+        .await;
+        assert_eq!(other.snapshot.status, Status::Error);
+        let expected = format!("{}: HTTP 500: out of memory", WorkerId::Restorer.name());
+        assert_eq!(other.snapshot.error.as_ref().map(Msg::get), Some(expected.as_str()));
+        assert!(!other.cached_entry);
     }
 
     /// Cancelling a job while the detector's `/health` check is pending
@@ -2857,7 +3005,7 @@ mod tests {
         assert!(restorer.calls.try_recv().is_err(), "/restore must not be called");
         assert_eq!(
             snapshot.error.as_ref().map(Msg::get),
-            Some(format!("{}: {}", WorkerId::Detector.name(), crate::workers::HttpError::TooLarge(DETECT_LIMIT)).as_str())
+            Some(format!("{}: {}", WorkerId::Detector.name(), HttpError::TooLarge(DETECT_LIMIT)).as_str())
         );
     }
 }

@@ -70,13 +70,10 @@ fn relabel_redraws_kept_window_state_without_losing_or_resurrecting_state() {
 
     // Captions
     let captions = Captions {
-        translator: two_lang("Bộ dịch VI", "Translator EN"),
-        translator_caution: false,
-        detector: two_lang("Bộ tìm chữ VI", "Detector EN"),
-        detector_caution: false,
-        ocr: two_lang("Bộ OCR VI", "OCR EN"),
-        ocr_caution: false,
-        restoration: two_lang("Phục hồi nền VI", "Restoration EN"),
+        translator: two_lang("Bộ dịch VI", "Translator EN").into(),
+        detector: two_lang("Bộ tìm chữ VI", "Detector EN").into(),
+        ocr: two_lang("Bộ OCR VI", "OCR EN").into(),
+        restoration: two_lang("Phục hồi nền VI", "Restoration EN").into(),
     };
     window::show_running(&app, &state, &captions);
 
@@ -127,7 +124,7 @@ fn relabel_redraws_kept_window_state_without_losing_or_resurrecting_state() {
 
     // API translator chip
     i18n::set(Lang::Vi);
-    window::show_api_translator_chip(&app, Some(&captions.translator));
+    window::show_api_translator_chip(&app, Some(&captions.translator.text));
     let translator_idx = view::strip_index(WorkerId::Translator);
     assert!(app.get_api_running(), "show_api_translator_chip must set api_running true");
     assert_eq!(

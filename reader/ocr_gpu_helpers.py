@@ -82,7 +82,8 @@ def dxgi_adapters():
 
 
 def create_session(
-    ort, model, backend, profile_prefix, *, device_id=0, threads=4, allow_cpu_nodes=True, shape_overrides=None
+    ort, model, backend, profile_prefix, *, device_id=0, threads=4, allow_cpu_nodes=True, shape_overrides=None,
+    plan_memory_reuse=True,
 ):
     """Explicit provider only. Unsupported provider/session must fail, never pretend CPU is GPU."""
     if backend not in PROVIDERS:
@@ -98,6 +99,7 @@ def create_session(
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     # DirectML requires sequential execution and memory patterns disabled.
     options.enable_mem_pattern = backend != 'directml'
+    options.enable_mem_reuse = plan_memory_reuse
     for name, value in (shape_overrides or {}).items():
         if not isinstance(name, str) or not isinstance(value, int) or isinstance(value, bool) or value < 1:
             raise ValueError('Invalid graph shape specialization')
@@ -114,7 +116,8 @@ def create_session(
     providers = [(provider, provider_options)]
     if backend != 'cpu' and allow_cpu_nodes:
         providers.append('CPUExecutionProvider')
-    session = ort.InferenceSession(str(model), sess_options=options, providers=providers)
+    source = model if isinstance(model, bytes) else str(model)  # Verified bytes, or a path.
+    session = ort.InferenceSession(source, sess_options=options, providers=providers)
     if provider not in session.get_providers():
         raise RuntimeError('Session silently substituted the requested provider')
     session.disable_fallback()  # disables runtime error retry; graph partitioning remains observable.

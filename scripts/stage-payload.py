@@ -105,7 +105,7 @@ def pins(repo):
     result = {
         'ctd/comictextdetector.onnx': (ctd['modelSha256'], None),
         'ctd/source.zip': (ctd['sourceSha256'], None),
-        'restorer/big-lama.pt': (lama['sha256'], None),
+        'restorer/lama.onnx': (lama['sha256'], None),
         'translator/llama-vulkan.zip': (llm['runtime']['sha256'], None),
         'translator/LICENSE-llama.cpp': (llm['runtime']['licenseSha256'], None),
     }

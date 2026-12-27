@@ -1,7 +1,15 @@
-"""Hardware routing shared by OCR and detector workers. No model imports, downloads or device ordinals persisted."""
+"""Hardware routing shared by the OCR, detector and restoration workers. No model imports, downloads or device ordinals persisted."""
 from dataclasses import dataclass
 
-MODELS = frozenset({'charspot-small', 'nar-r16', 'ppocrv6-small'})
+MODELS = frozenset({'charspot-small', 'nar-r16', 'ppocrv6-small', 'lama'})
+
+
+def log(message):
+    """A line in the worker's log. A full or broken log must not stop the work."""
+    try:
+        print(message, flush=True)
+    except (OSError, ValueError):
+        pass
 
 
 class BackendUnavailable(RuntimeError):
@@ -11,7 +19,7 @@ class BackendUnavailable(RuntimeError):
 class BackendSelectionError(BackendUnavailable):
     def __init__(self, attempts):
         self.attempts = attempts
-        super().__init__('Không dùng được backend OCR đã yêu cầu: ' + '; '.join(a['reason'] for a in attempts))
+        super().__init__('Không dùng được thiết bị đã chọn: ' + '; '.join(a['reason'] for a in attempts))
 
 
 @dataclass(frozen=True)
@@ -30,7 +38,7 @@ class DeviceCandidate:
 def device_candidates(model, preference, adapters, cuda_devices, providers):
     """CUDA ordinals and DXGI indices are different namespaces, including on hybrid laptops."""
     if model not in MODELS or preference not in ('auto', 'cpu', 'gpu'):
-        raise ValueError('Model hoặc lựa chọn thiết bị OCR không hợp lệ.')
+        raise ValueError('Model hoặc lựa chọn thiết bị không hợp lệ.')
     cpu = DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu')
     if preference == 'cpu':
         return [cpu]

@@ -30,6 +30,7 @@ fn temp_gguf_target() -> (tempfile::TempDir, PathBuf, Target) {
             detector: Stage { model: Detector::Ctd, device: Device::Cpu },
             ocr: Stage { model: Ocr::MangaOcr, device: Device::Auto },
             restoration: true,
+            restorer_device: Device::Auto,
         },
         api: None,
     };
@@ -44,6 +45,7 @@ fn empty_local_target() -> Target {
             detector: Stage { model: Detector::Ctd, device: Device::Cpu },
             ocr: Stage { model: Ocr::MangaOcr, device: Device::Auto },
             restoration: true,
+            restorer_device: Device::Auto,
         },
         api: None,
     }

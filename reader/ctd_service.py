@@ -10,6 +10,7 @@ from PIL import Image
 from service import Handler, WorkerServer, decode_image, require_secret
 from asset_paths import restorer_path
 import mask_limits
+from restorer import GpuLost, Restorer, restoration_regions
 
 
 class CTDHandler(Handler):
@@ -30,13 +31,9 @@ class CTDHandler(Handler):
                         'contractVersion': '1',
                         'ready': True,
                         'service': 'manga-lens-restorer',
-                        'execution': {'backend': 'pytorch', 'device': 'cpu'},
                     }
                 ),
-                'restoration': {
-                    'ready': self.restorer is not None,
-                    'revision': self.restorer.revision if self.restorer else None,
-                },
+                'restoration': self.restorer.health() if self.restorer else {'ready': False, 'revision': None},
             },
             self.proof(),
         )
@@ -58,7 +55,6 @@ class CTDHandler(Handler):
             if self.path == '/restore':
                 if self.restorer is None:
                     raise ValueError('Run setup-restorer.ps1 and restart CTD.')
-                from restorer import restoration_regions
                 regions, keep = restoration_regions(data)
                 raw = base64.b64decode(data.get('mask', ''), validate=True)
                 if len(raw) > mask_limits.MAX_MASK_PNG_BYTES:
@@ -68,9 +64,7 @@ class CTDHandler(Handler):
                     if mask_image.size != image.size:
                         raise ValueError('Mask size mismatch.')
                     probability = np.asarray(mask_image.convert('L'))
-                result = self.restorer.restore(image, probability, regions, keep)
-                result['execution'] = {'backend': 'pytorch', 'device': 'cpu'}
-                return self.send_json(200, result)
+                return self.send_json(200, self.restorer.restore(image, probability, regions, keep))
             if data.get('sourceLanguage') not in ('ja', 'auto'):
                 raise ValueError('Japanese input required.')
             image = decode_image(data.get('image'))
@@ -80,6 +74,8 @@ class CTDHandler(Handler):
             self.send_json(200, result)
         except (ValueError, KeyError, TypeError) as error:
             self.send_json(400, {'error': str(error)})
+        except GpuLost as error:
+            self.send_json(500, {'error': str(error)})  # A code the app turns into advice.
         except Exception:
             self.send_json(500, {'error': 'Detector inference failed. Check its local runtime.'})
 
@@ -88,13 +84,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8772)
     parser.add_argument('--component', choices=['all', 'detector', 'restorer'], default='all')
+    parser.add_argument('--restorer-device', choices=['auto', 'cpu', 'gpu'], default='auto')
     args = parser.parse_args()
     require_secret()
     if args.component in ('all', 'detector'):
         from detector_catalog import load_detector
         CTDHandler.reader = load_detector()
     if args.component in ('all', 'restorer') and restorer_path().is_file():
-        from restorer import Restorer
-        CTDHandler.restorer = Restorer()
+        CTDHandler.restorer = Restorer(args.restorer_device)
     print(f'Detector/restorer service ready at http://127.0.0.1:{args.port}', flush=True)
     WorkerServer(('127.0.0.1', args.port), CTDHandler).serve_forever()

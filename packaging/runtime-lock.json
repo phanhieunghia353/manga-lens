@@ -10,13 +10,12 @@
   "payload": {
     "manifestSha256": "5b37f560a77fbc45407474834832ea1ce6bcd2b07c9e4d5665ea4e7834c227b7",
     "built": {
-      "version": "0.25.24",
-      "manifestSha256": "cadd68934eed241e6b73f2c38bbb78dff6f4754b3007cfd0e32e25692e427513",
+      "version": "0.26.0",
+      "manifestSha256": "0415b92a5a52c78939e73a660aa0663ea7cace42f0e5211e91e9a6c76f50b77f",
       "derivedFrom": {
-        "version": "0.25.3",
-        "zipSha256": "f8f8e9fa665e39fc40b16612ab2460a93f3f7cc0bca6ddc59df34c5d3caa3f9d",
-        "manifestSha256": "bce80978a3fee9ac5077fc5c55a318b0ac05965f60ace2556974a759ea349aed",
-        "replaced": ".runtime/translator/llama: the files of reader/translator-lock.json runtime (llama.cpp b12977)"
+        "version": "0.25.24",
+        "manifestSha256": "cadd68934eed241e6b73f2c38bbb78dff6f4754b3007cfd0e32e25692e427513",
+        "replaced": ".runtime/restorer: big-lama.pt became the file of reader/restorer-lock.json (lama.onnx)"
       }
     }
   },

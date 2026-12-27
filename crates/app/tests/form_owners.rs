@@ -138,11 +138,10 @@ fn window_form_owners_and_discard_invariants() {
 
     // (c)/(j)/(k) Captions: show_running + CTD/GPU alarm + Auto restore + Discard + other stages survive refresh.
     let captions_1 = Captions {
-        translator: Msg::capture(|| "TR-RUN".to_owned()),
-        detector: Msg::capture(|| "RUN-DET".to_owned()),
-        ocr: Msg::capture(|| "OCR-RUN".to_owned()),
-        restoration: Msg::capture(|| "REST-RUN".to_owned()),
-        ..Captions::default()
+        translator: Msg::capture(|| "TR-RUN".to_owned()).into(),
+        detector: Msg::capture(|| "RUN-DET".to_owned()).into(),
+        ocr: Msg::capture(|| "OCR-RUN".to_owned()).into(),
+        restoration: Msg::capture(|| "REST-RUN".to_owned()).into(),
     };
     window::show_running(&app, &state, &captions_1);
     assert_eq!(app.get_detector().actual.as_str(), "RUN-DET");
@@ -155,7 +154,7 @@ fn window_form_owners_and_discard_invariants() {
     assert_eq!(app.get_detector().tone, Tone::Alarm);
 
     let captions_2 = Captions {
-        detector: Msg::capture(|| "RUN-DET-2".to_owned()),
+        detector: Msg::capture(|| "RUN-DET-2".to_owned()).into(),
         ..captions_1
     };
     window::show_running(&app, &state, &captions_2);

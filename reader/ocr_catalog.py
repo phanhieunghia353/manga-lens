@@ -18,7 +18,7 @@ def selection(root=None):
     base = ROOT if root is None else Path(root)
     file = base / '.runtime/ocr/selection.json'
     if not file.exists():
-        return {'schemaVersion': 1, 'model': 'manga-ocr', 'device': 'auto'}
+        return {'schemaVersion': 1, 'model': 'nar-r16', 'device': 'auto'}
     if file.stat().st_size > 4096:
         raise ValueError('Cấu hình OCR quá lớn.')
     value = json.loads(file.read_text(encoding='utf-8-sig'))

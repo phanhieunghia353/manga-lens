@@ -19,4 +19,4 @@ def references():
 
 def restorer_path():
     value = references()
-    return Path(value['restorerPath']) if value else ROOT / '.runtime/restorer/big-lama.pt'
+    return Path(value['restorerPath']) if value else ROOT / '.runtime/restorer/lama.onnx'

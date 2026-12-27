@@ -104,6 +104,12 @@ impl Ocr {
             Self::NarR16 => "NAR Small R16",
         }
     }
+
+    /// Manga OCR runs through `PyTorch`, and the bundled one is the CPU build.
+    #[must_use]
+    pub const fn supports_gpu(self) -> bool {
+        !matches!(self, Self::MangaOcr)
+    }
 }
 
 /// A model choice for one pipeline stage.
@@ -155,6 +161,13 @@ pub struct Settings {
     pub detector: Stage<Detector>,
     pub ocr: Stage<Ocr>,
     pub restoration: bool,
+    /// Kept while `restoration` is off. Missing before 0.26, when the restorer had only the CPU.
+    #[serde(default = "automatic")]
+    pub restorer_device: Device,
+}
+
+const fn automatic() -> Device {
+    Device::Auto
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -179,6 +192,7 @@ pub struct Draft {
     pub detector: Stage<Detector>,
     pub ocr: Stage<Ocr>,
     pub restoration: bool,
+    pub restorer_device: Device,
 }
 
 impl Default for Draft {
@@ -190,8 +204,9 @@ impl Default for Draft {
             gguf: None,
             translator: TranslatorOptions::default(),
             detector: Stage { model: Detector::PpOcrV6Small, device: Device::Auto },
-            ocr: Stage { model: Ocr::MangaOcr, device: Device::Auto },
+            ocr: Stage { model: Ocr::NarR16, device: Device::Auto },
             restoration: true,
+            restorer_device: Device::Auto,
         }
     }
 }
@@ -208,6 +223,7 @@ impl Settings {
             detector: self.detector,
             ocr: self.ocr,
             restoration: self.restoration,
+            restorer_device: self.restorer_device,
         }
     }
 }
@@ -225,6 +241,7 @@ pub enum Change {
     OcrModel,
     OcrDevice,
     Restoration,
+    RestorerDevice,
     /// Translation mode.
     Mode,
     /// Canonical API address.
@@ -241,7 +258,7 @@ pub enum Change {
 
 impl Change {
     /// All fields tracked by the Save transaction.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Gguf,
         Self::TranslatorDevice,
         Self::ContextSize,
@@ -252,6 +269,7 @@ impl Change {
         Self::OcrModel,
         Self::OcrDevice,
         Self::Restoration,
+        Self::RestorerDevice,
         Self::Mode,
         Self::ApiUrl,
         Self::ApiModel,
@@ -260,7 +278,7 @@ impl Change {
         Self::ApiMaxTokens,
     ];
 
-    const fn bit(self) -> u16 {
+    const fn bit(self) -> u32 {
         match self {
             Self::Gguf => 1,
             Self::TranslatorDevice => 1 << 1,
@@ -278,6 +296,7 @@ impl Change {
             Self::ApiKey => 1 << 13,
             Self::ApiCap => 1 << 14,
             Self::ApiMaxTokens => 1 << 15,
+            Self::RestorerDevice => 1 << 16,
         }
     }
 
@@ -295,6 +314,7 @@ impl Change {
             Self::OcrModel => a.ocr.model != b.ocr.model,
             Self::OcrDevice => a.ocr.device != b.ocr.device,
             Self::Restoration => a.restoration != b.restoration,
+            Self::RestorerDevice => a.restorer_device != b.restorer_device,
             Self::Mode => a.mode != b.mode,
             Self::ApiUrl if a.api.url == b.api.url => false,
             Self::ApiUrl => match (ApiUrl::parse(&a.api.url), ApiUrl::parse(&b.api.url)) {
@@ -311,7 +331,7 @@ impl Change {
 
 /// The set of fields a draft changes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Changes(u16);
+pub struct Changes(u32);
 
 impl Changes {
     /// On first run, image stages and the chosen translator need setup.
@@ -374,6 +394,11 @@ impl Changes {
     }
 
     #[must_use]
+    pub fn restorer(self) -> bool {
+        self.any(&[Change::Restoration, Change::RestorerDevice])
+    }
+
+    #[must_use]
     pub fn ocr(self) -> bool {
         self.any(&[Change::OcrModel, Change::OcrDevice])
     }
@@ -387,6 +412,7 @@ pub enum Field {
     MaxTokens,
     Temperature,
     DetectorDevice,
+    OcrDevice,
     /// The selected translation mode.
     Mode,
     /// The API address.
@@ -444,7 +470,7 @@ impl Draft {
             Mode::Local => self.local_issues(),
             Mode::Api => self.api.issues(),
         };
-        issues.extend(self.detector_issue());
+        issues.extend(self.device_issues());
         issues
     }
 
@@ -469,11 +495,16 @@ impl Draft {
         issues
     }
 
-    pub(crate) fn detector_issue(&self) -> Option<Issue> {
-        (self.detector.device == Device::Gpu && !self.detector.model.supports_gpu()).then(|| Issue {
-            field: Field::DetectorDevice,
-            message: Msg::text(&Text::CtdRunsCpuOnlyChooseAutomatic),
-        })
+    /// GPU chosen for an image model that runs on the CPU only.
+    pub(crate) fn device_issues(&self) -> Vec<Issue> {
+        let mut issues = Vec::new();
+        if self.detector.device == Device::Gpu && !self.detector.model.supports_gpu() {
+            issues.push(Issue { field: Field::DetectorDevice, message: Msg::text(&Text::CtdRunsCpuOnlyChooseAutomatic) });
+        }
+        if self.ocr.device == Device::Gpu && !self.ocr.model.supports_gpu() {
+            issues.push(Issue { field: Field::OcrDevice, message: Msg::text(&Text::MangaOcrRunsCpuOnlyChooseAutomatic) });
+        }
+        issues
     }
 }
 
@@ -507,7 +538,8 @@ pub fn parse(bytes: &[u8], path: &Path) -> Result<Settings, SettingsError> {
         }
     }
     let draft = settings.draft();
-    let issue = if settings.translator.is_some() { draft.issues().into_iter().next() } else { draft.detector_issue() };
+    let issues = if settings.translator.is_some() { draft.issues() } else { draft.device_issues() };
+    let issue = issues.into_iter().next();
     if let Some(issue) = issue {
         return Err(invalid(path, issue.message));
     }
@@ -554,6 +586,7 @@ pub(crate) mod tests {
             detector: Stage { model: Detector::Ctd, device: Device::Cpu },
             ocr: Stage { model: Ocr::CharSpotSmall, device: Device::Gpu },
             restoration: false,
+            restorer_device: Device::Auto,
         }
     }
 
@@ -617,7 +650,7 @@ pub(crate) mod tests {
         let changes = Changes::between(Some(&saved), &draft);
         assert_eq!(changes.count(), 2);
         assert!(changes.detector() && changes.ocr() && !changes.translator());
-        assert_eq!(Changes::between(None, &draft).count(), 10);
+        assert_eq!(Changes::between(None, &draft).count(), 11);
 
         let mut edited_api = saved.clone();
         edited_api.api.max_tokens = 12000;

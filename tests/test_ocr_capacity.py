@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'reader'))
 from ocr_runtime import CatalogOCR
+from ocr_device_selection import BackendUnavailable
 from ocr_graph import CapacityExceeded
 
 # Capacity fallback:
@@ -12,7 +13,7 @@ from ocr_graph import CapacityExceeded
 GPU_INFO={'execution':{'backend':'directml','device':'dml'},'fallbackReason':None}
 
 class CapacityTests(unittest.TestCase):
-    def worker(self,mode='auto',fail=False):
+    def worker(self,mode='auto',fail=False,unavailable=False):
         item=CatalogOCR.__new__(CatalogOCR);item.lock=threading.RLock();item.failure=None
         item.settings={'device':mode};item.ort=None;item.output=Path('.')
         item.assets=SimpleNamespace(model='charspot-small',source={'name':'CharSpot small','revision':'r1','license':'MIT'})
@@ -20,6 +21,7 @@ class CapacityTests(unittest.TestCase):
         events=[];batches=[]
         def gpu_read(images):
             if any(image=='long' for image in images):raise CapacityExceeded('limit')
+            if unavailable and any(image=='lost' for image in images):raise BackendUnavailable('dml lost')
             events.append('gpu-read');return ['gpu']*len(images)
         item.backend=SimpleNamespace(candidate=SimpleNamespace(backend='directml'),fingerprint='gpu-fp',read_many=gpu_read,close=lambda:events.append('gpu-closed'))
         def open_cpu(*args):
@@ -70,6 +72,34 @@ class CapacityTests(unittest.TestCase):
         self.assertIsNone(item.failure,'the session is not broken')
         self.assertEqual(item.read_many(['short']),['gpu'])
         self.assertNotIn('gpu-closed',events)
+
+    def test_auto_switches_to_cpu_permanently_when_gpu_is_unavailable(self):
+        item,events,batches=self.worker(unavailable=True);images=['first','lost','third']
+        results,info=item.read_many_with_info(images)
+        self.assertEqual(results,['cpu']*3)
+        self.assertEqual(batches,[images])
+        self.assertEqual(info['execution']['device'],'cpu')
+        self.assertTrue(info.get('fallbackReason'))
+        self.assertEqual(events,['cpu-opened','gpu-closed'])
+        results2,info2=item.read_many_with_info(['short'])
+        self.assertEqual(results2,['cpu'])
+        self.assertEqual(batches,[images,['short']])
+        self.assertEqual(events,['cpu-opened','gpu-closed'])
+        self.assertEqual(info2['execution']['device'],'cpu')
+        self.assertEqual(item.health()['execution']['device'],'cpu')
+        self.assertTrue(item.health().get('fallbackReason'))
+
+    def test_manual_gpu_propagates_backend_unavailable_without_opening_cpu(self):
+        item,events,batches=self.worker('gpu',unavailable=True)
+        with self.assertRaises(BackendUnavailable):item.read_many(['lost'])
+        self.assertEqual(events,[]);self.assertEqual(batches,[])
+
+    def test_auto_keeps_gpu_when_cpu_fallback_cannot_open(self):
+        item,events,_=self.worker('auto',fail=True,unavailable=True)
+        with self.assertRaises(RuntimeError):item.read_many(['lost'])
+        self.assertNotIn('gpu-closed',events)
+        self.assertEqual(item.read_many(['short']),['gpu'])
+        self.assertIn('gpu-read',events)
 
 
 class ReaderTests(unittest.TestCase):

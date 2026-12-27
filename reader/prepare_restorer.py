@@ -1,11 +1,13 @@
-"""Fetch the pinned local LaMa model; no images leave the machine."""
+"""Fetch the pinned LaMa weights that scripts/export-lama-onnx.py turns into the
+model the restorer runs. No images leave the machine."""
 import json
 from pathlib import Path
 from prepare_translator import download
-ROOT=Path(__file__).resolve().parents[1]
-folder=ROOT/'.runtime/restorer'
-if __name__=='__main__':
-    folder.mkdir(parents=True,exist_ok=True)
-    lock=json.loads((ROOT/'reader/restorer-lock.json').read_text(encoding='utf-8'))
-    download(lock['url'],folder/'big-lama.pt',lock['sha256'],lock['bytes'])
-    print('Local LaMa ready. Restart the CTD engine to enable masked restoration.')
+
+ROOT = Path(__file__).resolve().parents[1]
+
+if __name__ == '__main__':
+    folder = ROOT / '.runtime/restorer-source'
+    folder.mkdir(parents=True, exist_ok=True)
+    source = json.loads((ROOT / 'reader/restorer-lock.json').read_text(encoding='utf-8'))['source']
+    download(source['url'], folder / 'big-lama.pt', source['sha256'], source['bytes'])

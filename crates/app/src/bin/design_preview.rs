@@ -131,22 +131,23 @@ fn base(app: &AppWindow) {
         Choice { title: text("CTD"), caption: text("Bộ của các bản trước. Chỉ chạy CPU."), enabled: true },
     ]));
     app.set_ocr_options(model(vec![
-        Choice { title: text("Manga OCR"), caption: text("Mặc định, ổn định trên mọi máy."), enabled: true },
+        Choice { title: text("NAR R16"), caption: text("Mặc định. Đọc đúng nhất, dùng được GPU. Trọng số chỉ dùng phi thương mại."), enabled: true },
         Choice { title: text("CharSpot small"), caption: text("Nhanh, nhẹ, hợp CPU. Trọng số chỉ dùng phi thương mại."), enabled: true },
-        Choice { title: text("NAR R16"), caption: text("Chính xác hơn khi có GPU. Trọng số chỉ dùng phi thương mại."), enabled: true },
+        Choice { title: text("Manga OCR"), caption: text("Mặc định của các bản trước. Chỉ chạy CPU."), enabled: true },
     ]));
     app.set_translator_devices(devices(true));
     app.set_detector_devices(devices(true));
     app.set_ocr_devices(devices(true));
+    app.set_restorer_devices(devices(true));
     app.set_gguf_name(text("Huihui-Qwen3.5-9B-abliterated.Q4_K_M.gguf"));
     app.set_gguf_detail(text("Qwen3.5 9B · Q4_K_M · 5,63 GB"));
     app.set_downloading(false);
     app.set_download_text(text(""));
     app.set_translator(setting(0, 0, "Đang chạy: GPU · Vulkan"));
     app.set_detector(setting(0, 0, "Đang chạy: GPU · DirectML"));
-    app.set_ocr(setting(0, 0, "Đang chạy: CPU · PyTorch"));
+    app.set_ocr(setting(0, 0, "Đang chạy: GPU · DirectML"));
     app.set_restoration(true);
-    app.set_restoration_actual(text("Đang chạy: CPU"));
+    app.set_restoration_actual(text("Đang chạy: GPU · DirectML"));
     app.set_advanced_open(false);
     app.set_context_size(text("16384"));
     app.set_max_tokens(text("4096"));
@@ -293,7 +294,7 @@ fn first_run(app: &AppWindow) {
     app.set_translator(setting(0, 0, ""));
     app.set_detector(setting(0, 0, "Nạp sau khi có model dịch"));
     app.set_ocr(setting(0, 0, "Nạp sau khi có model dịch"));
-    app.set_restoration_actual(text("Chạy CPU"));
+    app.set_restoration_actual(text("Chờ nạp"));
     app.set_stages(model(vec![
         stage("Tìm chữ", StageState::Off, ""),
         stage("Đọc chữ", StageState::Off, ""),
@@ -332,7 +333,7 @@ fn dirty(app: &AppWindow) {
     base(app);
     app.set_detector(toned(1, 1, "CTD chỉ chạy được CPU", Tone::Caution));
     app.set_detector_devices(devices(false));
-    app.set_ocr(setting(1, 0, "Đang chạy: CPU · PyTorch"));
+    app.set_ocr(setting(1, 0, "Đang chạy: GPU · DirectML"));
     app.set_changes(2);
     app.set_save_summary(text("2 thay đổi chưa lưu"));
     app.set_save_detail(text("Tìm vùng chữ → CTD · Đọc chữ → CharSpot small. Lưu sẽ dừng dịch và nạp lại model."));

@@ -62,6 +62,7 @@ impl Fakes {
             detector: Stage { model: detector, device: Device::Cpu },
             ocr: Stage { model: Ocr::MangaOcr, device: Device::Auto },
             restoration: true,
+            restorer_device: Device::Auto,
         };
         Target { settings, api: None }
     }

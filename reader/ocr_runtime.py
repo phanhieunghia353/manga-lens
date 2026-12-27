@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import threading
 from ocr_catalog import ROOT, OcrAssets, selection, digest
+from ocr_device_selection import BackendUnavailable, log
 from ocr_graph import CapacityExceeded
 
 
@@ -42,7 +43,8 @@ class CatalogOCR:
     def read_many_with_info(self, images):
         """The batch's results and the device that read them, taken under the same lock.
         A batch over the GPU limit under Tự động is read again, whole, on a CPU backend
-        opened for it alone; the GPU backend stays the session's backend."""
+        opened for it alone; the GPU backend stays the session's backend. When the GPU
+        itself fails under Tự động, the CPU takes its place until the next start."""
         with self.lock:
             if self.failure:
                 raise RuntimeError(self.failure)
@@ -53,12 +55,16 @@ class CatalogOCR:
                     raise ValueError(
                         'Vùng chữ vượt giới hạn OCR trên GPU. Chọn Tự động hoặc CPU để đọc đầy đủ, không cắt chữ.'
                     ) from None
-            try:
-                cpu, cpu_info = self.open_ocr(self.assets, 'cpu', self.ort, self.output / 'capacity-cpu')
-            except Exception:
-                raise RuntimeError(
-                    'Không nạp được CPU dự phòng cho yêu cầu này. Thử lại hoặc chọn CPU cho OCR trong app.'
-                ) from None
+            except BackendUnavailable as error:
+                if self.settings['device'] != 'auto' or self.backend.candidate.backend == 'cpu':
+                    raise
+                log(f'OCR: the GPU failed ({error}).')
+                cpu, cpu_info = self._open_cpu()
+                gpu, self.backend = self.backend, cpu
+                self.info = {**cpu_info, 'fallbackReason': 'GPU ngừng hoạt động; đọc chữ bằng CPU tới lần mở app sau.'}
+                gpu.close()
+                return self.backend.read_many(images), self._describe(self.backend, self.info)
+            cpu, cpu_info = self._open_cpu()
             try:
                 # The GPU results are discarded: the caller receives one complete CPU batch.
                 return cpu.read_many(images), self._describe(
@@ -68,6 +74,14 @@ class CatalogOCR:
                 )
             finally:
                 cpu.close()
+
+    def _open_cpu(self):
+        try:
+            return self.open_ocr(self.assets, 'cpu', self.ort, self.output / 'capacity-cpu')
+        except Exception:
+            raise RuntimeError(
+                'Không nạp được CPU dự phòng cho yêu cầu này. Thử lại hoặc chọn CPU cho OCR trong app.'
+            ) from None
 
     def read_many(self, images):
         return self.read_many_with_info(images)[0]

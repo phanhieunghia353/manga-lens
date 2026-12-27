@@ -12,6 +12,8 @@ from asset_paths import restorer_path
 from line_crops import validate_text_lines
 from regions import recognition_boxes
 import pinned
+from ocr_device_selection import BackendUnavailable, log
+from restorer_backend import MAX_SIDE, open_backend
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_PATCHES = 300  # crates/core/src/contracts.rs MAX_REGIONS
@@ -102,28 +104,66 @@ def removal_mask(size, probability, regions, keep=()):
     return result
 
 
+def execution(candidate):
+    """What /health and every page report about the device."""
+    cpu = candidate.backend == 'cpu'
+    return {
+        'backend': 'onnxruntime' if cpu else 'directml',
+        'device': 'cpu' if cpu else 'gpu',
+        'adapter': candidate.as_dict(),
+        'precision': 'float32',
+    }
+
+
+class GpuLost(RuntimeError):
+    """A GPU chosen by hand stopped working; nothing else may take its place."""
+
+
+def read_model(lock):
+    """The pinned graph, as the very bytes that were checked."""
+    expected_path = ROOT / '.runtime/restorer' / lock['file']
+    pinned.verify_same_path(ROOT, Path(restorer_path()), expected_path)
+    return pinned.verify_file(ROOT, expected_path, lock['bytes'], lock['sha256'])
+
+
 class Restorer:
-    def __init__(self):
-        import torch
-        lock = json.loads((ROOT / 'reader/restorer-lock.json').read_text(encoding='utf-8'))
-        expected_path = ROOT / '.runtime/restorer/big-lama.pt'
-        path = Path(restorer_path())
-        pinned.verify_same_path(ROOT, path, expected_path)
-        model_bytes = pinned.verify_file(ROOT, expected_path, lock['bytes'], lock['sha256'])
-        torch.set_num_threads(4)
-        self.torch = torch
-        self.revision = lock['revision']
-        # File-like loading avoids Windows C++ fopen failures on Unicode paths.
-        self.model = torch.jit.load(io.BytesIO(model_bytes), map_location='cpu').eval()
+    def __init__(self, device='auto'):
+        if device not in ('auto', 'cpu', 'gpu'):
+            raise ValueError('Invalid restoration device.')
+        self.pin = json.loads((ROOT / 'reader/restorer-lock.json').read_text(encoding='utf-8'))
+        self.revision, self.device = self.pin['revision'], device
         self.lock = threading.Lock()
+        self.backend, info = self._open(device)
+        self.fallback_reason = info['fallbackReason']
+        self.execution = execution(self.backend.candidate)
+
+    def _open(self, device):
+        return open_backend(lambda: read_model(self.pin), device, ROOT / '.runtime/restorer/diagnostics')
+
+    def _use_cpu(self):
+        """Leaves the GPU for good: what broke it (a driver reset, too little memory)
+        would break the next page too. The next start tries the GPU again."""
+        if self.backend is not None:
+            self.backend.close()
+            self.backend = None
+        self.backend, _ = self._open('cpu')
+        self.execution = execution(self.backend.candidate)
+
+    def health(self):
+        return {
+            'ready': True,
+            'revision': self.revision,
+            'requestedDevice': self.device,
+            'execution': self.execution,
+            'fallbackReason': self.fallback_reason,
+        }
 
     def restore(self, image, probability, regions, keep=()):
         if probability.shape != (image.height, image.width):
             raise ValueError('Restoration mask size differs from the image.')
         rgb = np.asarray(image.convert('RGB'))
         mask = removal_mask(image.size, probability, regions, keep)
-        ys, xs = np.nonzero(mask)
-        if not len(xs):
+        if not mask.any():
             # Text OCR could not read covers every line to erase: nothing is
             # erased, and the engine warns that no patch came back.
             if keep and removal_mask(image.size, probability, regions).any():
@@ -132,6 +172,7 @@ class Restorer:
                     'patches': [],
                     'maskedPixels': 0,
                     'imagePixels': image.width * image.height,
+                    'execution': self.execution,
                 }
             raise ValueError('No text pixels available for restoration.')
         # Connected glyph groups are processed with context at native resolution
@@ -144,53 +185,65 @@ class Restorer:
         wanted = [index for index in range(1, count) if sizes[index] >= 4]
         if len(wanted) > MAX_PATCHES:
             raise ValueError('Too many separate text areas to restore on one page.')
-        patches = []
-        with self.lock, self.torch.inference_mode():
-            for index in wanted:
-                x, y, w, h, area = stats[index]
-                margin = 64
-                x0, y0 = max(0, x - margin), max(0, y - margin)
-                x1, y1 = min(image.width, x + w + margin), min(image.height, y + h + margin)
-                crop = rgb[y0:y1, x0:x1]
-                glyphs = ((labels[y0:y1, x0:x1] == index) & (mask[y0:y1, x0:x1] > 0)).astype(np.uint8)
-                ratio = min(1., 768 / max(crop.shape[:2]))
-                target = (max(8, round(crop.shape[1] * ratio)), max(8, round(crop.shape[0] * ratio)))
-                pixels = cv2.resize(crop, target)
-                selected = cv2.resize(
-                    (mask[y0:y1, x0:x1] > 0).astype(np.uint8),
-                    target,
-                    interpolation=cv2.INTER_NEAREST,
-                )
-                ph, pw = (-pixels.shape[0]) % 8, (-pixels.shape[1]) % 8
-                pixels = np.pad(pixels, ((0, ph), (0, pw), (0, 0)), mode='reflect')
-                selected = np.pad(selected, ((0, ph), (0, pw)), mode='constant')
-                a = self.torch.from_numpy(pixels.transpose(2, 0, 1).copy()).float().unsqueeze(0) / 255
-                b = self.torch.from_numpy(selected.copy()).float()[None, None]
-                prediction = self.model(a, b)[0].permute(1, 2, 0).numpy()[:target[1], :target[0]]
-                prediction = cv2.resize(
-                    np.clip(prediction * 255, 0, 255).astype(np.uint8),
-                    (crop.shape[1], crop.shape[0]),
-                )
-                rgba = np.dstack([prediction, glyphs * 255])
-                rgba[glyphs == 0, :3] = 0  # Do not retain hidden background pixels.
-                # Trim transparent context so cache/result size follows the mask.
-                py, px = np.nonzero(glyphs)
-                bx, by, br, bb = int(px.min()), int(py.min()), int(px.max() + 1), int(py.max() + 1)
-                rgba = rgba[by:bb, bx:br]
-                buffer = io.BytesIO()
-                Image.fromarray(rgba).save(buffer, format='PNG')
-                patches.append({
-                    'box': [
-                        (x0 + bx) / image.width * 1000,
-                        (y0 + by) / image.height * 1000,
-                        (br - bx) / image.width * 1000,
-                        (bb - by) / image.height * 1000,
-                    ],
-                    'image': 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii'),
-                })
+        with self.lock:
+            if self.backend is None:  # An earlier page could not open the CPU.
+                self._use_cpu()
+            try:
+                patches = self._patches(rgb, mask, labels, stats, wanted)
+            except BackendUnavailable as error:
+                if self.execution['device'] == 'cpu':
+                    raise
+                log(f'Restoration: the GPU failed ({error}).')
+                if self.device == 'gpu':
+                    raise GpuLost('restorer-gpu-failed') from error
+                self.fallback_reason = 'The GPU failed while it was in use.'
+                self._use_cpu()
+                # The whole page again, so one device made every patch.
+                patches = self._patches(rgb, mask, labels, stats, wanted)
+            used = self.execution
         return {
             'method': self.revision,
             'patches': patches,
             'maskedPixels': int((mask > 0).sum()),
             'imagePixels': image.width * image.height,
+            'execution': used,
         }
+
+    def _patches(self, rgb, mask, labels, stats, wanted):
+        """One transparent PNG per glyph group, holding only the redrawn glyph pixels."""
+        page_height, page_width = mask.shape
+        patches = []
+        for index in wanted:
+            x, y, w, h, _ = stats[index]
+            margin = 64
+            x0, y0 = max(0, x - margin), max(0, y - margin)
+            x1, y1 = min(page_width, x + w + margin), min(page_height, y + h + margin)
+            crop = rgb[y0:y1, x0:x1]
+            glyphs = ((labels[y0:y1, x0:x1] == index) & (mask[y0:y1, x0:x1] > 0)).astype(np.uint8)
+            ratio = min(1., MAX_SIDE / max(crop.shape[:2]))
+            target = (max(8, round(crop.shape[1] * ratio)), max(8, round(crop.shape[0] * ratio)))
+            pixels = cv2.resize(crop, target)
+            selected = cv2.resize(
+                (mask[y0:y1, x0:x1] > 0).astype(np.uint8),
+                target,
+                interpolation=cv2.INTER_NEAREST,
+            )
+            prediction = cv2.resize(self.backend.predict(pixels, selected), (crop.shape[1], crop.shape[0]))
+            rgba = np.dstack([prediction, glyphs * 255])
+            rgba[glyphs == 0, :3] = 0  # Do not retain hidden background pixels.
+            # Trim transparent context so cache/result size follows the mask.
+            py, px = np.nonzero(glyphs)
+            bx, by, br, bb = int(px.min()), int(py.min()), int(px.max() + 1), int(py.max() + 1)
+            rgba = rgba[by:bb, bx:br]
+            buffer = io.BytesIO()
+            Image.fromarray(rgba).save(buffer, format='PNG')
+            patches.append({
+                'box': [
+                    (x0 + bx) / page_width * 1000,
+                    (y0 + by) / page_height * 1000,
+                    (br - bx) / page_width * 1000,
+                    (bb - by) / page_height * 1000,
+                ],
+                'image': 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii'),
+            })
+        return patches

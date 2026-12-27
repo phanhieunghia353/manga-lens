@@ -64,6 +64,8 @@ impl Actual {
 pub struct Running {
     pub detector: Actual,
     pub ocr: Actual,
+    /// Present only when background restoration is on.
+    pub restorer: Option<Actual>,
     /// Actual llama-server device, present only when that worker runs.
     pub translator: Option<Actual>,
 }
@@ -93,7 +95,8 @@ struct Identity<'a> {
     translator: TranslatorIdentity<'a>,
     detector: (Detector, Actual),
     ocr: (Ocr, Actual),
-    restoration: bool,
+    /// `None`: restoration is off.
+    restorer: Option<Actual>,
     page: &'a Page<'a>,
 }
 
@@ -161,7 +164,7 @@ fn key_with_translator(bundle: &str, settings: &Settings, running: Running, page
         translator,
         detector: (settings.detector.model, running.detector),
         ocr: (settings.ocr.model, running.ocr),
-        restoration: settings.restoration,
+        restorer: running.restorer,
         page,
     })
 }
@@ -173,7 +176,7 @@ mod tests {
     use crate::settings::tests::sample;
     use std::path::Path;
 
-    const RUNNING: Running = Running { detector: Actual::Cpu, ocr: Actual::Gpu, translator: Some(Actual::Gpu) };
+    const RUNNING: Running = Running { detector: Actual::Cpu, ocr: Actual::Gpu, restorer: None, translator: Some(Actual::Gpu) };
 
     fn local_key(bundle: &str, settings: &Settings, running: Running, page: &Page<'_>) -> Result<Key, CacheError> {
         key(bundle, settings, running, page, settings.translator.as_ref().unwrap(), running.translator.unwrap())
@@ -236,22 +239,22 @@ mod tests {
         let mut moved = settings.clone();
         moved.translator.as_mut().unwrap().gguf.path = layout.root().join("elsewhere/m.gguf");
         moved.ocr.device = crate::settings::Device::Auto;
+        moved.restorer_device = crate::settings::Device::Gpu;
         assert_eq!(local_key("bundle", &moved, RUNNING, &page).unwrap(), base, "path and chosen device do not matter, the actual one does");
 
-        let mut changed = Vec::new();
-        changed.push(local_key("other", &settings, RUNNING, &page).unwrap());
-        changed.push(local_key("bundle", &settings, Running { ocr: Actual::Cpu, ..RUNNING }, &page).unwrap());
-        changed.push(local_key("bundle", &settings, Running { translator: Some(Actual::Cpu), ..RUNNING }, &page).unwrap());
-        let mut restored = settings.clone();
-        restored.restoration = !restored.restoration;
-        changed.push(local_key("bundle", &restored, RUNNING, &page).unwrap());
         let mut warmer = settings.clone();
         warmer.translator.as_mut().unwrap().options.temperature = 0.3;
-        changed.push(local_key("bundle", &warmer, RUNNING, &page).unwrap());
-        changed.push(local_key("bundle", &settings, RUNNING, &Page { target: Language::En, ..page }).unwrap());
-        changed.push(local_key("bundle", &settings, RUNNING, &Page { image_sha256: "cd", ..page }).unwrap());
-        for (index, other) in changed.iter().enumerate() {
-            assert_ne!(*other, base, "change {index}");
+        let changed = [
+            local_key("other", &settings, RUNNING, &page),
+            local_key("bundle", &settings, Running { ocr: Actual::Cpu, ..RUNNING }, &page),
+            local_key("bundle", &settings, Running { translator: Some(Actual::Cpu), ..RUNNING }, &page),
+            local_key("bundle", &settings, Running { restorer: Some(Actual::Cpu), ..RUNNING }, &page),
+            local_key("bundle", &warmer, RUNNING, &page),
+            local_key("bundle", &settings, RUNNING, &Page { target: Language::En, ..page }),
+            local_key("bundle", &settings, RUNNING, &Page { image_sha256: "cd", ..page }),
+        ];
+        for (index, other) in changed.into_iter().enumerate() {
+            assert_ne!(other.unwrap(), base, "change {index}");
         }
     }
 

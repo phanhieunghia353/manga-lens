@@ -39,12 +39,12 @@ pub enum Text {
     DefaultFindsSmallTextSoundEffects,
     /// `"The one of earlier versions. CPU only."`
     OneEarlierVersionsCpuOnly,
-    /// `"Default. Uses a GPU on NVIDIA cards only."`
-    DefaultUsesGpuNvidiaCardsOnly,
+    /// `"The default of earlier versions. CPU only."`
+    DefaultEarlierVersionsCpuOnly,
     /// `"Fast and light, suits the CPU. Weights for non-commercial use only."`
     FastLightSuitsCpuWeightsNon,
-    /// `"More accurate with a GPU. Weights for non-commercial use only."`
-    MoreAccurateWithGpuWeightsNon,
+    /// `"Default. Most accurate, can use a GPU. Weights for non-commercial use only."`
+    DefaultMostAccurateWeightsNon,
     /// `"Starting…"`
     Starting,
     /// `"Opening the connection port…"`
@@ -81,8 +81,6 @@ pub enum Text {
     LoadsOnceThereTranslationModel,
     /// `"Waiting to load"`
     WaitingLoad,
-    /// `"Runs on the CPU"`
-    RunsCpu,
     /// `"Could not start the engine: {error}"`
     CouldNotStartEngine { error: String },
     /// `"The engine has stopped. Reopen the app to save."`
@@ -423,8 +421,8 @@ pub enum Text {
     CtdRunsCpuOnly,
     /// `"no usable GPU"`
     NoUsableGpu,
-    /// `"Manga OCR can use NVIDIA GPUs only"`
-    MangaOcrCanUseNvidiaGpus,
+    /// `"Manga OCR runs on the CPU only"`
+    MangaOcrRunsCpuOnly,
     /// `"{text}; a page over the GPU limit is read on the CPU"`
     PageOverGpuLimitReadCpu { text: String },
     /// `"Running: CPU ({why})"`
@@ -719,6 +717,8 @@ pub enum Text {
     CouldNotActivateApiTranslationConfiguration,
     /// `"Translating {count} passages…"`
     TranslatingPassages { count: String },
+    /// `"Background restoration: the GPU stopped working. Choose Automatic or CPU for it in the app, or try again."`
+    RestorerGpuFailed,
     /// `"{name} ran on the CPU instead of the chosen GPU. Choose Automatic or CPU in the app to continue."`
     RanCpuInsteadChosenGpuChoose { name: String },
     /// `"Could not confirm that {name} ran on the GPU. Choose Automatic or CPU in the app, or try again."`
@@ -821,6 +821,8 @@ pub enum Text {
     TemperatureFrom,
     /// `"CTD runs on the CPU only. Choose Automatic or CPU, or use PP-OCRv6 small for the GPU."`
     CtdRunsCpuOnlyChooseAutomatic,
+    /// `"Manga OCR runs on the CPU only. Choose Automatic or CPU, or use NAR R16 for the GPU."`
+    MangaOcrRunsCpuOnlyChooseAutomatic,
     /// `"Could not read {path}: {source}"`
     CouldNotRead { path: String, source: String },
     /// `"The saved configuration ({path}) is broken or from another version: {reason} The file is kept; choose the configuration again and click Save to replace it."`

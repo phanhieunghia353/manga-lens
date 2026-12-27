@@ -920,7 +920,10 @@ export component AppWindow inherits Window {
     in-out property <StageSetting> ocr;
     in property <[Segment]> ocr-devices;
     in-out property <bool> restoration;
+    in-out property <int> restorer-device;
+    in property <[Segment]> restorer-devices;
     in property <string> restoration-actual;
+    in property <Tone> restoration-tone: Tone.normal;
     callback draft-changed();
 
     // ---- Save ----
@@ -1269,14 +1272,25 @@ export component AppWindow inherits Window {
                     Rule { }
                     SettingRow {
                         title: @tr("Phục hồi nền");
+                        fill: true;
                         caption: root.restoration ? root.restoration-actual : @tr("Tắt: chữ gốc còn nằm dưới bản dịch");
-                        tone: root.restoration ? Tone.normal : Tone.caution;
+                        tone: root.restoration ? root.restoration-tone : Tone.caution;
                         Switch {
                             label: @tr("Xóa chữ gốc và dựng lại nền");
                             enabled: !root.saving;
                             checked: root.restoration;
                             cross-axis-self-alignment: center;
                             toggled(on) => { if (!root.saving) { root.restoration = on; root.draft-changed(); } }
+                        }
+                        // Keeps the device in the same column as in the rows above.
+                        Rectangle { horizontal-stretch: 1; }
+                        Segmented {
+                            label: @tr("Thiết bị cho bộ phục hồi nền");
+                            enabled: !root.saving && root.restoration;
+                            options: root.restorer-devices;
+                            selected: root.restorer-device;
+                            cross-axis-self-alignment: center;
+                            changed-to(index) => { if (!root.saving && root.restoration) { root.restorer-device = index; root.draft-changed(); } }
                         }
                     }
                     Rule { }

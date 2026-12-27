@@ -70,8 +70,9 @@ impl Fakes {
                     options: TranslatorOptions::for_model(Device::Auto, 8192),
                 }),
                 detector: Stage { model: Detector::Ctd, device: Device::Cpu },
-                ocr: Stage { model: Ocr::MangaOcr, device: Device::Cpu },
+                ocr: Stage { model: Ocr::NarR16, device: Device::Cpu },
                 restoration: true,
+                restorer_device: Device::Auto,
             },
             api: None,
         }

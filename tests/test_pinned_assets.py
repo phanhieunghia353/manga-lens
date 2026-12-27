@@ -601,6 +601,12 @@ class MaskSizeLimitTests(unittest.TestCase):
                 self.assertFalse(normal_res['segmentation'].get('maskTooLarge', False))
 
 
+def _choose_manga_ocr(root):
+    choice = root / '.runtime/ocr/selection.json'
+    choice.parent.mkdir(parents=True, exist_ok=True)
+    choice.write_text(json.dumps({'schemaVersion': 1, 'model': 'manga-ocr', 'device': 'auto'}), encoding='utf-8')
+
+
 class ServiceHardeningTests(unittest.TestCase):
     """service.parse_component, weights refusal, and pinned Manga OCR snapshot check."""
 
@@ -631,6 +637,7 @@ class ServiceHardeningTests(unittest.TestCase):
                     'weights': str(root / 'legacy.pt'),
                 }
             }
+            _choose_manga_ocr(root)
             with (
                 mock.patch.dict(sys.modules, {'torch': fake_torch, 'manga_ocr': fake_manga_ocr}),
                 mock.patch.object(service, 'ROOT', root),
@@ -677,6 +684,7 @@ class ServiceHardeningTests(unittest.TestCase):
             / revision
         )
         _write_tree(snapshot, snap_files)
+        _choose_manga_ocr(root)
         return calls, fake_torch, fake_manga_ocr, repo, revision, snap_files, snapshot
 
     def test_reader_refuses_ocr_path_not_matching_pinned_snapshot(self):

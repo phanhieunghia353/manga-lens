@@ -271,7 +271,7 @@ fn answer(method: &str, path: &str, headers: &HashMap<String, String>, options: 
             let execution = execution(options).map_or_else(String::new, |device| format!(r#","execution":{{"device":"{device}"}}"#));
             let section = format!(r#"{{"model":"{model}","requestedDevice":"{device}"{execution}}}"#);
             let restoration = !options.flag("restoration-failed");
-            ("200 OK", format!(r#"{{"ready":true,"detector":{section},"ocr":{section},"restoration":{{"ready":{restoration}}}}}"#))
+            ("200 OK", format!(r#"{{"ready":true,"detector":{section},"ocr":{section},"restoration":{{"ready":{restoration}{execution}}}}}"#))
         }
         ("POST", "/v1/chat/completions") if options.flag("llama") => {
             let content = r#"{\"translations\":{\"sample_1\":\"Xin chào. Hôm nay trời đẹp nhỉ.\",\"sample_2\":\"Cảm ơn. Mai gặp lại!\"}}"#;

@@ -72,7 +72,7 @@ def verify_payload(archive, names):
 
     read = lambda name: json.loads(archive.read(app + 'reader/' + name))
     ctd, ocr, lama, llm = (read(name + '-lock.json') for name in ['ctd', 'ocr', 'restorer', 'translator'])
-    pins = {'ctd/comictextdetector.onnx': ctd['modelSha256'], 'ctd/source.zip': ctd['sourceSha256'], 'restorer/big-lama.pt': lama['sha256'],
+    pins = {'ctd/comictextdetector.onnx': ctd['modelSha256'], 'ctd/source.zip': ctd['sourceSha256'], 'restorer/lama.onnx': lama['sha256'],
             'translator/LICENSE-llama.cpp': llm['runtime']['licenseSha256']}
     snapshot = 'model-cache/models--' + ocr['repo'].replace('/', '--') + '/snapshots/' + ocr['revision']
     for file in ocr['files']:

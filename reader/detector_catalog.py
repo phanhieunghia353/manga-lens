@@ -178,10 +178,14 @@ class PPDetector:
         factory = lambda candidate: PPBackend(
             self.assets, candidate, ort, output / (candidate.backend + '-' + str(candidate.device_index))
         )
-        self.backend, self.info = select_backend(
-            'ppocrv6-small', settings['device'], hardware['adapters'], [], hardware['providers'], factory
+        self._open = lambda device: select_backend(
+            'ppocrv6-small', device, hardware['adapters'], [], hardware['providers'], factory
         )
-        candidate = self.backend.candidate
+        self._use(*self._open(settings['device']))
+
+    def _use(self, backend, info):
+        self.backend, self.info = backend, info
+        candidate = backend.candidate
         self.execution = {
             'backend': 'pytorch' if candidate.backend == 'cpu' else 'directml',
             'device': 'cpu' if candidate.backend == 'cpu' else 'gpu',
@@ -189,11 +193,26 @@ class PPDetector:
             'precision': 'float32',
         }
 
+    def _polygons(self, image):
+        """When the GPU fails under Tự động, the CPU takes its place until the next start."""
+        from ocr_device_selection import BackendUnavailable, log
+        try:
+            return self.backend.polygons(image)
+        except BackendUnavailable as error:
+            if self.settings['device'] != 'auto' or self.backend.candidate.backend == 'cpu':
+                raise
+            log(f'Detector: the GPU failed ({error}).')
+        gpu, opened = self.backend, self._open('cpu')
+        self._use(*opened)
+        gpu.close()
+        return self.backend.polygons(image)
+
     def detect(self, image, include_mask=False):
         import numpy as np
         import cv2
         with self.lock:
-            result = self.backend.polygons(image)
+            result = self._polygons(image)
+            execution = self.execution  # Of this page: a later one may change it.
             lines = []
             boxes, scores = result['boxes'].tolist(), result['scores'].tolist()
             # Checked for every line before any is dropped, with adapt's rule for a confidence.
@@ -233,7 +252,7 @@ class PPDetector:
                 'layoutRevision': self.assets.entry['layoutRevision'],
                 'experimental': False,
             },
-            'execution': self.execution,
+            'execution': execution,
         }
         if include_mask:
             ok, encoded = cv2.imencode('.png', mask)

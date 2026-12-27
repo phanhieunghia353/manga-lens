@@ -103,6 +103,9 @@ impl Bundled {
     }
 }
 
+/// Where the restorer's `/health` names the device it runs on.
+pub const RESTORER_DEVICE: &str = "/restoration/execution/device";
+
 /// Exactly one `llama-server` in the bundled folder, at most three levels deep.
 fn find_llama(folder: &Path) -> Result<PathBuf, WorkerError> {
     let missing = || WorkerError::Setup(Msg::capture(|| say(&Text::ExactlyOneBundledLlamaServerExpected)));
@@ -133,7 +136,9 @@ impl Plan for Bundled {
             self.python(WorkerId::Ocr, "service.py", "ocr", client)?,
         ];
         if target.settings.restoration {
-            specs.push(self.python(WorkerId::Restorer, "ctd_service.py", "restorer", client)?);
+            let mut spec = self.python(WorkerId::Restorer, "ctd_service.py", "restorer", client)?;
+            spec.args.extend(["--restorer-device", target.settings.restorer_device.id()].map(OsString::from));
+            specs.push(spec);
         }
         if let Some(translator) = target.local() {
             specs.push(self.llama(translator, client)?);
@@ -750,7 +755,8 @@ impl<P: Plan> Supervisor<P> {
                 match id {
                     WorkerId::Detector => self.check_started_stage_gpu(id, target.settings.detector.device, "/detector/execution/device").await?,
                     WorkerId::Ocr => self.check_started_stage_gpu(id, target.settings.ocr.device, "/ocr/execution/device").await?,
-                    WorkerId::Restorer | WorkerId::Translator => {}
+                    WorkerId::Restorer => self.check_started_stage_gpu(id, target.settings.restorer_device, RESTORER_DEVICE).await?,
+                    WorkerId::Translator => {}
                 }
             }
         }
@@ -779,6 +785,7 @@ impl<P: Plan> Supervisor<P> {
         let running = Running {
             detector: Actual::from_json(health(WorkerId::Detector).pointer("/detector/execution/device")),
             ocr: Actual::from_json(health(WorkerId::Ocr).pointer("/ocr/execution/device")),
+            restorer: self.process(WorkerId::Restorer).map(|process| Actual::from_json(process.health().pointer(RESTORER_DEVICE))),
             translator,
         };
         self.started_gguf = local.map(|translator| translator.gguf.clone());

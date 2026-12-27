@@ -188,6 +188,9 @@ msgstr "Text reading model"
 msgid "Thiết bị cho bộ đọc chữ"
 msgstr "Device for text reading"
 
+msgid "Thiết bị cho bộ phục hồi nền"
+msgstr "Device for background restoration"
+
 msgid "Phục hồi nền"
 msgstr "Background restoration"
 

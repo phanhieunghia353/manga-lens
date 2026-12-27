@@ -8,7 +8,7 @@
 
 [English](README.md) · **Tiếng Việt**
 
-![Phiên bản](https://img.shields.io/badge/version-0.25.29-7c5cff)
+![Phiên bản](https://img.shields.io/badge/version-0.26.0-7c5cff)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4)
 ![Ảnh không rời máy](https://img.shields.io/badge/images-stay%20on%20your%20PC-2ea44f)
 ![Viết bằng Rust + Slint](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-dea584)
@@ -53,15 +53,15 @@ Model dịch chỉ thấy chữ của chính ảnh đang dịch: không glossary
 
 ## 🚀 Bắt đầu
 
-> **Bản hiện tại: 0.25.29.** Thay đổi từng bản nằm trong [CHANGELOG](CHANGELOG.md).
+> **Bản hiện tại: 0.26.0.** Thay đổi từng bản nằm trong [CHANGELOG](CHANGELOG.md).
 
 Hiện Manga Lens giao dạng **ZIP portable** (chưa có bộ cài):
 
 | File | Là gì |
 | --- | --- |
-| `manga-lens-local-windows-x64-0.25.29.zip` | App Windows portable, có sẵn extension trong `app\dist` |
-| `manga-lens-chromium-0.25.29.zip`, `manga-lens-firefox-0.25.29.zip` | Extension riêng (vẫn cần app đang chạy) |
-| `SHA256SUMS-0.25.29.txt` | Mã SHA-256 của các file trên |
+| `manga-lens-local-windows-x64-0.26.0.zip` | App Windows portable, có sẵn extension trong `app\dist` |
+| `manga-lens-chromium-0.26.0.zip`, `manga-lens-firefox-0.26.0.zip` | Extension riêng (vẫn cần app đang chạy) |
+| `SHA256SUMS-0.26.0.txt` | Mã SHA-256 của các file trên |
 
 Lần đầu mở, app hiện hướng dẫn phủ kín cửa sổ với bốn bước ngắn: ngôn ngữ, model, extension và ghép đôi, dịch thử. Bỏ qua được, và mở lại ở trang **Hệ thống**. Chi tiết từng bước:
 
@@ -98,8 +98,8 @@ Mỗi bước dùng một model, chọn ở trang **Model**. Lưu kiểm từng 
 | --- | --- | --- |
 | Dịch văn bản | File GGUF bất kỳ (một file, có chat template). Mặc định tải: **Huihui Qwen3.5-9B abliterated Q4_K_M**, bản không bị giới hạn nội dung | llama.cpp b12977 (v1.1.1), Vulkan: Tự động / CPU / GPU |
 | Tìm vùng chữ | **PP-OCRv6 small** (mặc định) hoặc CTD | PP: Tự động / CPU / GPU (DirectML); CTD chỉ CPU |
-| Đọc chữ (OCR) | **Manga OCR** (mặc định), CharSpot small, NAR R16 | Manga OCR chạy CPU (PyTorch đi kèm là bản CPU); CharSpot và NAR có GPU qua DirectML |
-| Phục hồi nền | LaMa: xóa chữ gốc và dựng lại nền; bật/tắt được | CPU |
+| Đọc chữ (OCR) | **NAR R16** (mặc định), CharSpot small, Manga OCR | NAR và CharSpot: Tự động / CPU / GPU (DirectML); Manga OCR chỉ CPU |
+| Phục hồi nền | LaMa: xóa chữ gốc và dựng lại nền; bật/tắt được | Tự động / CPU / GPU (DirectML) |
 
 - Mỗi bước ghi thiết bị đang chạy thật. Tự động mà phải chạy CPU thì dòng đó màu vàng kèm lý do. Chọn GPU bằng tay mà không dùng được thì Lưu thất bại, không âm thầm chuyển sang CPU.
 - **Nâng cao** chỉnh độ dài ngữ cảnh, số token tối đa và nhiệt độ của model dịch.

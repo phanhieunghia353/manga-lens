@@ -25,6 +25,10 @@ const { values: opts } = parseArgs({ options: {
 } });
 if (!opts.out || (!opts.browser && !opts.firefox)) throw new Error('usage: --out <folder> and --browser <exe> and/or --firefox <exe>');
 const out = path.resolve(opts.out), dist = path.resolve(opts.dist || path.join(project, 'dist'));
+// The extension finds a running Manga Lens on this machine by itself and asks it to pair:
+// a run beside one (the user's own, or a QA flow's) would put pairing requests in it.
+const apps = execFileSync('tasklist', ['/FI', 'IMAGENAME eq MangaLens.exe', '/NH'], { encoding: 'utf8', timeout: 30_000 });
+if (/MangaLens\.exe/i.test(apps)) throw new Error('close every Manga Lens first: the test extension would ask it to pair');
 await mkdir(out, { recursive: true });
 const run = await mkdtemp(path.join(out, 'run-'));
 

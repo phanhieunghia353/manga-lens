@@ -2,6 +2,12 @@
 
 Changes that matter to people who use Manga Lens. Versions follow `major.minor.patch`: a patch fixes, a minor adds.
 
+## 0.26.0 (December 2026)
+
+- **Background restoration runs on the GPU** (DirectML: NVIDIA, AMD and Intel) and has its own choice of Automatic, CPU or GPU, like the other steps. On an Intel Arc 130T a page takes about half the time it takes on the CPU. If you choose the GPU yourself and it can't be used, the app says so instead of switching.
+- **A GPU that stops working no longer stops translation under Automatic:** text detection, text reading and background restoration redo the page on the CPU and stay there until the app is opened again.
+- **NAR R16 is the default text reader** for new installations: it misread the least in our tests and runs on the GPU. Settings you saved keep their reader. Manga OCR is now shown as CPU only.
+
 ## 0.25.29 (December 2026)
 
 - **The Translate button works in a modal dialog and in full screen:** pictures shown in a dialog a site opens over the page, or in a full-screen reader, get a button you can press. Pictures behind such a dialog are left alone.

@@ -8,7 +8,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-![Version](https://img.shields.io/badge/version-0.25.29-7c5cff)
+![Version](https://img.shields.io/badge/version-0.26.0-7c5cff)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4)
 ![Images stay on your PC](https://img.shields.io/badge/images-stay%20on%20your%20PC-2ea44f)
 ![Built with Rust + Slint](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-dea584)
@@ -53,15 +53,15 @@ The translation model only sees the text of the image you are translating: no gl
 
 ## 🚀 Getting started
 
-> **Current version: 0.25.29.** Every change is listed in the [changelog](CHANGELOG.md).
+> **Current version: 0.26.0.** Every change is listed in the [changelog](CHANGELOG.md).
 
 For now, Manga Lens ships as **portable ZIP files** (no installer):
 
 | File | What it is |
 | --- | --- |
-| `manga-lens-local-windows-x64-0.25.29.zip` | The portable Windows app, with the extension included in `app\dist` |
-| `manga-lens-chromium-0.25.29.zip`, `manga-lens-firefox-0.25.29.zip` | The extension on its own (it still needs the app running) |
-| `SHA256SUMS-0.25.29.txt` | SHA-256 checksums of the files above |
+| `manga-lens-local-windows-x64-0.26.0.zip` | The portable Windows app, with the extension included in `app\dist` |
+| `manga-lens-chromium-0.26.0.zip`, `manga-lens-firefox-0.26.0.zip` | The extension on its own (it still needs the app running) |
+| `SHA256SUMS-0.26.0.txt` | SHA-256 checksums of the files above |
 
 The first time you open the app, a full-window guide walks you through four short steps: language, model, extension and pairing, and a test translation. You can skip it and reopen it later from the **System** page. Here is the same journey in more detail:
 
@@ -98,8 +98,8 @@ Each step uses one model, chosen on the **Model** page. Saving checks every mode
 | --- | --- | --- |
 | Translation | Any single-file GGUF with a chat template. Default download: **Huihui Qwen3.5-9B abliterated Q4_K_M**, an uncensored build | llama.cpp b12977 (v1.1.1), Vulkan: Automatic / CPU / GPU |
 | Text detection | **PP-OCRv6 small** (default) or CTD | PP: Automatic / CPU / GPU (DirectML); CTD: CPU only |
-| Text reading (OCR) | **Manga OCR** (default), CharSpot small, NAR R16 | Manga OCR: CPU (the bundled PyTorch is the CPU build); CharSpot and NAR: GPU via DirectML |
-| Background restoration | LaMa, which erases the original text and rebuilds the background; can be turned off | CPU |
+| Text reading (OCR) | **NAR R16** (default), CharSpot small, Manga OCR | NAR and CharSpot: Automatic / CPU / GPU (DirectML); Manga OCR: CPU only |
+| Background restoration | LaMa, which erases the original text and rebuilds the background; can be turned off | Automatic / CPU / GPU (DirectML) |
 
 - Each step shows the device it is really running on. If Automatic had to fall back to the CPU, the line turns yellow and says why. If you chose the GPU yourself and it can't be used, saving fails instead of quietly switching to the CPU.
 - **Advanced** lets you tune the translation model's context length, maximum tokens and temperature.

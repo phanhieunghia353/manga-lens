@@ -61,8 +61,8 @@ async fn answer(State(replay): State<Arc<Replay>>, request: Request) -> Response
             let status = StatusCode::from_u16(u16::try_from(canned["status"].as_u64().unwrap()).unwrap()).unwrap();
             let mut answered = canned["json"].clone();
             // Workers report the device that ran each
-            // request; the recorded fixtures have none. The replay runs detector and OCR on the CPU.
-            if matches!(route.as_str(), "/detect" | "/recognize")
+            // request; the recorded fixtures have none. The replay runs the image stages on the CPU.
+            if matches!(route.as_str(), "/detect" | "/recognize" | "/restore")
                 && let Some(object) = answered.as_object_mut()
                 && !object.contains_key("execution")
             {
@@ -85,6 +85,7 @@ fn settings(restoration: bool) -> Settings {
         detector: Stage { model: Detector::PpOcrV6Small, device: Device::Auto },
         ocr: Stage { model: Ocr::MangaOcr, device: Device::Auto },
         restoration,
+        restorer_device: Device::Auto,
     }
 }
 
@@ -101,8 +102,8 @@ async fn replay(case: &Value, input: &Value) -> (Vec<(String, Value)>, Status, V
     client.register(port, std::process::id());
     let pipeline = ImagePipeline::new(client, Ports { detector: port, ocr: port, restorer: port, translator: port });
     let device = Actual::Gpu;
-    let running = Running { detector: Actual::Cpu, ocr: Actual::Cpu, translator: Some(device) };
     let settings = settings(case["restoration"].as_bool().unwrap());
+    let running = Running { detector: Actual::Cpu, ocr: Actual::Cpu, restorer: settings.restoration.then_some(Actual::Cpu), translator: Some(device) };
     let translator = ActiveTranslator::Local { translator: settings.translator.clone().unwrap(), device };
     pipeline.set_active(Some(Active { settings, running, bundle: "bundle".to_owned(), translator }));
     let jobs = Jobs::new(pipeline, None, Generation::default(), CancellationToken::new());
