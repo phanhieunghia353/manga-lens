@@ -146,15 +146,11 @@ class PPBackend:
         except (ValueError, RuntimeError, *self.runtime_errors) as error:
             raise BackendUnavailable(f'directml: {type(error).__name__}: {error}') from error
 
-    def polygons(self, image):
-        """The text lines of a page. A GPU that broke may answer "no text" without an
-        error, so that answer counts only while it still finds the text of `test_page`."""
-        found = self._find(image)
-        if self.candidate.backend != 'cpu' and not len(found['boxes']):
-            check_boxes(self._find(test_page())['boxes'])
-        return found
+    def check(self):
+        """The GPU must find the text of a known picture."""
+        check_boxes(self.polygons(test_page())['boxes'])
 
-    def _find(self, image):
+    def polygons(self, image):
         from ocr_device_selection import BackendUnavailable
         with self.torch.inference_mode():
             batch = self.processor(images=image, return_tensors='pt')
@@ -179,13 +175,12 @@ class PPBackend:
         The CPU is the reference and only has to run."""
         from ocr_gpu_helpers import finish_profile
         from ocr_device_selection import BackendUnavailable
-        probe = test_page()
         if self.candidate.backend == 'cpu':
-            self.polygons(probe)
+            self.polygons(test_page())
             return
         self.output.mkdir(parents=True, exist_ok=True)
         self.session = self._open_session(self.output / 'preflight')
-        check_boxes(self.polygons(probe)['boxes'])
+        self.check()
         path, evidence = finish_profile(self.session, 'directml')
         path.unlink(missing_ok=True)
         if evidence['execution'] != 'gpu-provider-observed':
@@ -193,7 +188,7 @@ class PPBackend:
         self.evidence = evidence
         self.session = None  # Two at once would need twice the GPU memory.
         self.session = self._open_session(None)
-        check_boxes(self.polygons(probe)['boxes'])  # The session that serves the pages.
+        self.check()  # The session that serves the pages.
 
     def close(self):
         self.session = self.model = None
@@ -228,34 +223,52 @@ class PPDetector:
             'ppocrv6-small', device, hardware['adapters'], [], hardware['providers'], factory
         ), cpu_backend='pytorch')
 
+    def _read(self, backend, image):
+        """The usable text lines of a page. A GPU that broke may find none without an
+        error, so that answer counts only while it still finds the known text."""
+        from ocr_device_selection import BackendUnavailable
+        found = backend.polygons(image)
+        if backend.candidate.backend == 'cpu':
+            return self._lines(found, image)
+        try:
+            lines = self._lines(found, image)
+        except ValueError as error:  # The page was fine; the GPU's numbers are not.
+            raise BackendUnavailable(f'{backend.candidate.backend}: {error}') from error
+        if not lines:
+            backend.check()
+        return lines
+
+    def _lines(self, found, image):
+        lines = []
+        boxes, scores = found['boxes'].tolist(), found['scores'].tolist()
+        # Checked for every line before any is dropped, with adapt's rule for a confidence.
+        if (
+            len(boxes) != len(scores)
+            or not all(isinstance(v, (int, float)) and math.isfinite(v) and 0 <= v <= 1 for v in scores)
+        ):
+            raise ValueError('PP trả đa giác không hợp lệ.')
+        for index, (polygon, score) in enumerate(zip(boxes, scores)):
+            if (not polygon or len(polygon) != 4 or any(not isinstance(p, list) or len(p) != 2 for p in polygon)
+                    or not all(math.isfinite(float(v)) for p in polygon for v in p)):
+                raise ValueError('PP trả đa giác không hợp lệ.')
+            xs = [max(0., min(image.width, float(p[0]))) for p in polygon]
+            ys = [max(0., min(image.height, float(p[1]))) for p in polygon]
+            if max(xs) <= min(xs) or max(ys) <= min(ys):
+                continue
+            normalized = [[x / image.width * 1000, y / image.height * 1000] for x, y in zip(xs, ys)]
+            # No usable shape (as when its corners are clamped onto the page edge): dropped
+            # like a zero-size line, by the very rule adapt applies, not failing the page.
+            if self.layout.is_degenerate(normalized, image.width, image.height):
+                continue
+            lines.append({'id': f'p{index+1}', 'confidence': float(score), 'polygon': normalized})
+        return lines
+
     def detect(self, image, include_mask=False):
         import numpy as np
         import cv2
         with self.lock:
-            result, state = self.engine.run(lambda backend: backend.polygons(image))
+            lines, state = self.engine.run(lambda backend: self._read(backend, image))
             execution = self.engine.execution(state)
-            lines = []
-            boxes, scores = result['boxes'].tolist(), result['scores'].tolist()
-            # Checked for every line before any is dropped, with adapt's rule for a confidence.
-            if (
-                len(boxes) != len(scores)
-                or not all(isinstance(v, (int, float)) and math.isfinite(v) and 0 <= v <= 1 for v in scores)
-            ):
-                raise ValueError('PP trả đa giác không hợp lệ.')
-            for index, (polygon, score) in enumerate(zip(boxes, scores)):
-                if (not polygon or len(polygon) != 4 or any(not isinstance(p, list) or len(p) != 2 for p in polygon)
-                        or not all(math.isfinite(float(v)) for p in polygon for v in p)):
-                    raise ValueError('PP trả đa giác không hợp lệ.')
-                xs = [max(0., min(image.width, float(p[0]))) for p in polygon]
-                ys = [max(0., min(image.height, float(p[1]))) for p in polygon]
-                if max(xs) <= min(xs) or max(ys) <= min(ys):
-                    continue
-                normalized = [[x / image.width * 1000, y / image.height * 1000] for x, y in zip(xs, ys)]
-                # No usable shape (as when its corners are clamped onto the page edge): dropped
-                # like a zero-size line, by the very rule adapt applies, not failing the page.
-                if self.layout.is_degenerate(normalized, image.width, image.height):
-                    continue
-                lines.append({'id': f'p{index+1}', 'confidence': float(score), 'polygon': normalized})
             layout = self.layout.adapt(image, {'regions': lines})
         mask = layout['mask']
         output = {

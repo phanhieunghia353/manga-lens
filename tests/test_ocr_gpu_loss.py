@@ -1,4 +1,5 @@
 """GPU-loss contracts for NativeCudaOCR and broken-stderr fallback across OCR, detector, and restorer."""
+from collections import OrderedDict
 from pathlib import Path
 import sys
 import threading
@@ -13,9 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'reader'))
 
 from detector_catalog import PPDetector
-from ocr_backend import NativeCudaOCR
+from ocr_backend import NativeCudaOCR, OnnxOCR
 from ocr_device_selection import BackendUnavailable, DeviceCandidate, DeviceEngine
 from ocr_graph import CapacityExceeded
+import ocr_jobs
 from ocr_runtime import CatalogOCR
 from restorer import Restorer
 
@@ -305,112 +307,264 @@ class BrokenStderrFallbackTests(unittest.TestCase):
                 self.assertTrue(r.health()['fallbackReason'])
 
 
-class CatalogOCREmptyTextCheckTests(unittest.TestCase):
-    def _worker(self, mode, gpu_read_fn, cpu_read_fn=None, *, gpu_candidate=DML_CANDIDATE):
-        item = CatalogOCR.__new__(CatalogOCR)
-        item.lock = threading.RLock()
-        item.failure = None
-        item.settings = {'device': mode}
-        item.assets = SimpleNamespace(
+_VOCAB = ['王', '玉', '　', 'あ']
+
+
+def _charspot_arrays(text='', *, overflow=False):
+    if overflow:
+        return (
+            np.zeros((4,), dtype=np.int64),
+            np.zeros((4,), dtype=np.int64),
+            np.zeros((4, 4), dtype=np.float32),
+            np.zeros((4,), dtype=np.float32),
+            np.array(0, dtype=np.int64),
+            np.array(True),
+            np.array(0, dtype=np.int64),
+        )
+    if not text:
+        return (
+            np.zeros((4,), dtype=np.int64),
+            np.zeros((4,), dtype=np.int64),
+            np.zeros((4, 4), dtype=np.float32),
+            np.zeros((4,), dtype=np.float32),
+            np.array(0, dtype=np.int64),
+            np.array(False),
+            np.array(0, dtype=np.int64),
+        )
+    ch_id = _VOCAB.index(text)
+    return (
+        np.array([ch_id, 0, 0, 0], dtype=np.int64),
+        np.array([0, 0, 0, 0], dtype=np.int64),
+        np.zeros((4, 4), dtype=np.float32),
+        np.ones((4,), dtype=np.float32),
+        np.array(1, dtype=np.int64),
+        np.array(False),
+        np.array(1, dtype=np.int64),
+    )
+
+
+def _nar_row(char=''):
+    eos = 6817
+    row = [eos] * 161
+    if char:
+        row[0] = _VOCAB.index(char)
+    return np.asarray([row], dtype=np.int64)
+
+
+class _Session:
+    def __init__(self, replies):
+        self._replies = list(replies)
+        self.calls = []
+
+    def run(self, _names, inputs):
+        self.calls.append(tuple(inputs['img'].shape) if 'img' in inputs else tuple(inputs['P'].shape))
+        reply = self._replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+class OnnxOCRSilentSessionTests(unittest.TestCase):
+    def _charspot(self, sessions, *, backend_name='directml'):
+        backend = OnnxOCR.__new__(OnnxOCR)
+        backend.candidate = DML_CANDIDATE if backend_name == 'directml' else CPU_CANDIDATE
+        backend.lock = threading.RLock()
+        backend.closed = False
+        backend.profiling = False
+        backend.cache_size = 4
+        backend.sessions = OrderedDict(sessions)
+        backend.builds = []
+        backend.profiles = []
+        backend.runtime_errors = ()
+        backend.assets = SimpleNamespace(
             model='charspot-small',
-            source={'name': 'CharSpot small', 'revision': 'r1', 'license': 'MIT'},
+            vocab=_VOCAB,
+            manifest={'candidateCapacity': 4, 'characterCapacity': 4},
+            core=SimpleNamespace(
+                preprocess=lambda img: (np.zeros((3, img.height, img.width), dtype=np.float32), (1.0, 1.0)),
+                result=lambda selected, ids, boxes, scores, factors, vocab: {
+                    'text': ''.join(vocab[int(ids[i])] for i in selected),
+                    'chars': [],
+                },
+            ),
         )
-        events = []
-        gpu_backend = SimpleNamespace(
-            candidate=gpu_candidate,
-            fingerprint='gpu-fp',
-            read_many=gpu_read_fn,
-            close=lambda: events.append('gpu-closed'),
+        return backend
+
+    def _nar(self, session, *, backend_name='directml'):
+        eos = 6817
+        backend = OnnxOCR.__new__(OnnxOCR)
+        backend.candidate = DML_CANDIDATE if backend_name == 'directml' else CPU_CANDIDATE
+        backend.lock = threading.RLock()
+        backend.closed = False
+        backend.profiling = False
+        backend.cache_size = 4
+        backend.sessions = OrderedDict({None: session})
+        backend.builds = []
+        backend.profiles = []
+        backend.runtime_errors = ()
+        backend.assets = SimpleNamespace(
+            model='nar-r16',
+            vocab=SimpleNamespace(
+                eos=eos,
+                decode=lambda ids: [
+                    ''.join(_VOCAB[int(i)] for i in row[:list(row).index(eos)] if int(i) < len(_VOCAB))
+                    for row in ids
+                ],
+            ),
+            preprocess=SimpleNamespace(
+                empty_inputs=lambda n: {
+                    'P': np.zeros((n, 2), dtype=np.float32),
+                    'V': np.zeros((n, 2), dtype=np.bool_),
+                    'R': np.zeros((n, 2), dtype=np.int64),
+                    'C': np.zeros((n, 2), dtype=np.int64),
+                },
+                preprocess=lambda image, inputs: None,
+            ),
         )
-        cpu_fn = cpu_read_fn or (lambda images: [{'text': f'cpu:{i}'} for i in range(len(images))])
-        cpu_backend = SimpleNamespace(
-            candidate=CPU_CANDIDATE,
-            fingerprint='cpu-fp',
-            read_many=cpu_fn,
-            close=lambda: events.append('cpu-closed'),
+        return backend
+
+    def test_charspot_checks_only_the_silent_canvas_session_and_accepts_expected_reading(self):
+        square_crop = Image.new('RGB', (64, 64), 'white')
+        tall_crop = Image.new('RGB', (16, 64), 'white')
+        square_session = _Session([_charspot_arrays('あ')])
+        tall_session = _Session([_charspot_arrays(''), _charspot_arrays('王')])
+        backend = self._charspot({(256, 512): square_session, (512, 256): tall_session})
+
+        results = backend.read_many([square_crop, tall_crop])
+        self.assertEqual([r['text'] for r in results], ['あ', ''])
+        self.assertEqual(len(square_session.calls), 1)
+        self.assertEqual(len(tall_session.calls), 2)
+        self.assertEqual(tall_session.calls[1], (1, 4, 512, 256))
+
+    def test_charspot_fails_when_tall_silent_session_is_broken_even_if_square_session_is_healthy(self):
+        square_crop = Image.new('RGB', (64, 64), 'white')
+        tall_crop = Image.new('RGB', (16, 64), 'white')
+        square_session = _Session([_charspot_arrays('あ'), _charspot_arrays('王')])
+        tall_session = _Session([_charspot_arrays(''), _charspot_arrays('玉')])
+        backend = self._charspot({(256, 512): square_session, (512, 256): tall_session})
+
+        with self.assertRaises(BackendUnavailable):
+            backend.read_many([square_crop, tall_crop])
+        self.assertEqual(len(square_session.calls), 1)
+        self.assertEqual(len(tall_session.calls), 2)
+
+    def test_nar_checks_none_session_when_all_readings_lack_readable_text(self):
+        crop = Image.new('RGB', (32, 64), 'white')
+        ok_session = _Session([[_nar_row('')], [_nar_row('王')]])
+        ok_backend = self._nar(ok_session)
+        self.assertEqual([r['text'] for r in ok_backend.read_many([crop])], [''])
+        self.assertEqual(len(ok_session.calls), 2)
+
+        bad_session = _Session([[_nar_row('')], [_nar_row('玉')]])
+        bad_backend = self._nar(bad_session)
+        with self.assertRaises(BackendUnavailable):
+            bad_backend.read_many([crop])
+        self.assertEqual(len(bad_session.calls), 2)
+
+    def test_nar_with_readable_text_empty_batch_and_cpu_never_do_extra_run(self):
+        crop = Image.new('RGB', (32, 64), 'white')
+        dml_text_session = _Session([[_nar_row('あ')]])
+        self.assertEqual(self._nar(dml_text_session).read_many([crop])[0]['text'], 'あ')
+        self.assertEqual(len(dml_text_session.calls), 1)
+
+        dml_empty_session = _Session([])
+        self.assertEqual(self._nar(dml_empty_session).read_many([]), [])
+        self.assertEqual(len(dml_empty_session.calls), 0)
+
+        cpu_nar_session = _Session([[_nar_row('')]])
+        self.assertEqual(self._nar(cpu_nar_session, backend_name='cpu').read_many([crop])[0]['text'], '')
+        self.assertEqual(len(cpu_nar_session.calls), 1)
+
+        cpu_charspot_session = _Session([(
+            np.zeros((4, 4), dtype=np.float32),
+            np.ones((4,), dtype=np.float32),
+            np.zeros((4,), dtype=np.int64),
+            np.zeros((0,), dtype=np.int64),
+        )])
+        self.assertEqual(self._charspot({None: cpu_charspot_session}, backend_name='cpu').read_many([crop])[0]['text'], '')
+        self.assertEqual(len(cpu_charspot_session.calls), 1)
+
+    def test_fullwidth_space_is_not_readable_and_triggers_test_picture(self):
+        self.assertFalse(ocr_jobs.readable('　'))
+        self.assertTrue(ocr_jobs.readable('王'))
+        crop = Image.new('RGB', (64, 64), 'white')
+
+        ok_session = _Session([_charspot_arrays('　'), _charspot_arrays('王')])
+        ok_backend = self._charspot({(256, 512): ok_session})
+        self.assertEqual(ok_backend.read_many([crop])[0]['text'], '　')
+        self.assertEqual(len(ok_session.calls), 2)
+
+        bad_session = _Session([_charspot_arrays('　'), _charspot_arrays('玉')])
+        bad_backend = self._charspot({(256, 512): bad_session})
+        with self.assertRaises(BackendUnavailable):
+            bad_backend.read_many([crop])
+        self.assertEqual(len(bad_session.calls), 2)
+
+    def test_capacity_exceeded_on_test_picture_leaves_read_many_as_capacity_exceeded(self):
+        crop = Image.new('RGB', (64, 64), 'white')
+        session = _Session([_charspot_arrays(''), _charspot_arrays(overflow=True)])
+        backend = self._charspot({(256, 512): session})
+        with self.assertRaises(CapacityExceeded) as ctx:
+            backend.read_many([crop])
+        self.assertIs(type(ctx.exception), CapacityExceeded)
+
+
+class NativeCudaOCRSilentTests(unittest.TestCase):
+    def test_non_empty_silent_batch_checks_test_picture_and_rejects_wrong_text(self):
+        crop = Image.new('RGB', (16, 16), 'white')
+
+        ok_calls = []
+        ok_backend = _native_cuda_ocr(
+            'charspot-small',
+            obj=SimpleNamespace(read_many=lambda imgs: (ok_calls.append([i.size for i in imgs]) or [{'text': '王' if len(ok_calls) == 2 else '　'} for _ in imgs])),
         )
+        self.assertEqual(ok_backend.read_many([crop]), [{'text': '　'}])
+        self.assertEqual(ok_calls, [[(16, 16)], [(64, 64)]])
 
-        def opener(device):
-            if device == 'cpu':
-                events.append('cpu-opened')
-                return cpu_backend, {'fallbacks': [], 'fallbackReason': None}
-            return gpu_backend, {'fallbacks': [], 'fallbackReason': None}
+        bad_calls = []
+        bad_backend = _native_cuda_ocr(
+            'charspot-small',
+            obj=SimpleNamespace(read_many=lambda imgs: (bad_calls.append([i.size for i in imgs]) or [{'text': '玉' if len(bad_calls) == 2 else ''} for _ in imgs])),
+        )
+        with self.assertRaises(BackendUnavailable):
+            bad_backend.read_many([crop])
+        self.assertEqual(bad_calls, [[(16, 16)], [(64, 64)]])
 
-        item.engine = DeviceEngine('OCR', mode, opener, cpu_backend='cpu')
-        return item, events
-
-    def test_gpu_empty_batch_readings_accepted_when_test_picture_reads_expected(self):
+    def test_nar_silent_batch_checks_test_picture(self):
+        crop = Image.new('RGB', (16, 16), 'white')
+        eos = 6817
         calls = []
 
-        def gpu_read(images):
-            calls.append(tuple(images))
-            if len(calls) == 1:
-                return [{'text': ''} for _ in images]
-            return [{'text': '王'}]
+        def fake_ids(images):
+            calls.append(len(images))
+            row = [eos] * 161
+            if len(calls) == 2:
+                row[0] = 1
+            return np.asarray([row], dtype=np.int64)
 
-        item, events = self._worker('auto', gpu_read)
-        results, info = item.read_many_with_info(['a', 'b'])
-        self.assertEqual(results, [{'text': ''}, {'text': ''}])
-        self.assertEqual(info['execution']['device'], 'gpu')
-        self.assertFalse(info['execution']['gpuLost'])
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(len(calls[1]), 1)
-        self.assertEqual(calls[1][0].size, (64, 64))
-        self.assertEqual(events, [])
+        vocab = SimpleNamespace(eos=eos, decode=lambda ids: ['王' if row[0] == 1 else '' for row in ids])
+        backend = NativeCudaOCR.__new__(NativeCudaOCR)
+        backend.candidate = CUDA_CANDIDATE
+        backend.lock = threading.RLock()
+        backend.closed = False
+        backend.api = SimpleNamespace(device='cuda:0', synchronize=lambda device: None)
+        backend.assets = SimpleNamespace(model='nar-r16', vocab=vocab)
+        backend.obj = SimpleNamespace(ids=fake_ids)
 
-    def test_auto_reruns_whole_batch_on_cpu_when_test_picture_fails(self):
-        gpu_calls = []
-        cpu_calls = []
+        self.assertEqual(backend.read_many([crop])[0]['text'], '')
+        self.assertEqual(calls, [1, 1])
 
-        def gpu_read(images):
-            gpu_calls.append(tuple(images))
-            if len(gpu_calls) == 1:
-                return [{'text': ''} for _ in images]
-            return [{'text': '玉'}]
-
-        def cpu_read(images):
-            cpu_calls.append(tuple(images))
-            return [{'text': f'cpu:{img}'} for img in images]
-
-        item, events = self._worker('auto', gpu_read, cpu_read)
-        results, info = item.read_many_with_info(['first', 'second'])
-        self.assertEqual(results, [{'text': 'cpu:first'}, {'text': 'cpu:second'}])
-        self.assertEqual(cpu_calls, [('first', 'second')])
-        self.assertEqual(info['execution']['device'], 'cpu')
-        self.assertTrue(info['execution']['gpuLost'])
-        self.assertEqual(events, ['gpu-closed', 'cpu-opened'])
-
-    def test_manual_gpu_raises_backend_unavailable_when_test_picture_fails(self):
-        gpu_calls = []
-
-        def gpu_read(images):
-            gpu_calls.append(tuple(images))
-            if len(gpu_calls) == 1:
-                return [{'text': ''} for _ in images]
-            return [{'text': ''}]
-
-        item, events = self._worker('gpu', gpu_read)
-        with self.assertRaises(BackendUnavailable):
-            item.read_many_with_info(['first', 'second'])
-        self.assertEqual(events, [])
-
-    def test_no_extra_read_for_non_empty_text_empty_batch_or_cpu(self):
-        for label, mode, candidate, images, reply in (
-            ('non_empty_text', 'auto', DML_CANDIDATE, ['a', 'b'], [{'text': ''}, {'text': 'あ'}]),
-            ('empty_batch', 'auto', DML_CANDIDATE, [], []),
-            ('cpu_backend', 'cpu', CPU_CANDIDATE, ['a', 'b'], [{'text': ''}, {'text': ''}]),
-        ):
-            with self.subTest(case=label):
-                calls = []
-
-                def read_fn(imgs, r=reply):
-                    calls.append(tuple(imgs))
-                    return list(r)
-
-                item, _ = self._worker(mode, read_fn, cpu_read_fn=read_fn, gpu_candidate=candidate)
-                results, _ = item.read_many_with_info(images)
-                self.assertEqual(results, reply)
-                self.assertEqual(len(calls), 1)
+    def test_batch_with_text_or_empty_batch_makes_no_extra_run(self):
+        crop = Image.new('RGB', (16, 16), 'white')
+        calls = []
+        backend = _native_cuda_ocr(
+            'charspot-small',
+            obj=SimpleNamespace(read_many=lambda imgs: (calls.append(len(imgs)) or [{'text': 'あ'} for _ in imgs])),
+        )
+        self.assertEqual(backend.read_many([crop]), [{'text': 'あ'}])
+        self.assertEqual(calls, [1])
+        self.assertEqual(backend.read_many([]), [])
+        self.assertEqual(calls, [1])
 
 
 class CatalogOCRLockTests(unittest.TestCase):

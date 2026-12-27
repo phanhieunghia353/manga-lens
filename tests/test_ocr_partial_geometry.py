@@ -48,7 +48,7 @@ def pp_detector(boxes, polygons_fn=None):
     detector = object.__new__(PPDetector)
     detector.layout, detector.lock = pp_layout, threading.Lock()
     backend = types.SimpleNamespace(
-        polygons=polygons_fn
+        candidate=types.SimpleNamespace(backend='cpu'), polygons=polygons_fn
         or (lambda image: {'boxes': np.asarray(boxes, np.float64), 'scores': np.full(len(boxes), .9)})
     )
     detector.engine = types.SimpleNamespace(

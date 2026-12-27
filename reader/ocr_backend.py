@@ -11,6 +11,7 @@ from ocr_device_selection import BackendUnavailable, log, select_backend
 from ocr_catalog import ROOT, digest, OcrAssets
 from ocr_gpu_helpers import create_session, dxgi_adapters, finish_profile
 from ocr_graph import CapacityExceeded, decode_charspot_values, bucket_shape, masked_input
+from ocr_jobs import readable
 
 
 def report_cut(count):
@@ -57,25 +58,34 @@ def discover_hardware(ort):
 TEST_PICTURE_TEXT = '王'
 
 
-def test_picture():
-    """The character of TEST_PICTURE_TEXT, drawn without a font."""
+def test_picture(canvas=None):
+    """The character of TEST_PICTURE_TEXT, drawn without a font; for a CharSpot canvas
+    (height, width) it stands at the start of a white line of that canvas's proportions."""
     from PIL import Image, ImageDraw
-    image = Image.new('RGB', (64, 64), 'white')
+    height, width = canvas or (1, 1)
+    short = min(height, width)
+    image = Image.new('RGB', (64 * width // short, 64 * height // short), 'white')
     draw = ImageDraw.Draw(image)
     for box in ([11, 11, 52, 16], [17, 29, 46, 34], [11, 47, 52, 52], [29, 11, 34, 52]):
         draw.rectangle(box, fill='black')
     return image
 
 
+def check_text(backend, result):
+    """What the GPU read in `test_picture`."""
+    if result['text'] != TEST_PICTURE_TEXT:
+        raise BackendUnavailable(f'{backend.candidate.backend}: wrong reading of the test picture.')
+
+
 def check_reading(backend):
-    """A GPU that runs without an error may still give wrong numbers: it must read a
-    known picture. The CPU is the reference and only has to run."""
+    """For the start of a worker. A GPU that runs without an error may still give wrong
+    numbers: it must read a known picture. The CPU is the reference and only has to run."""
     try:
-        text = backend.read_many([test_picture()])[0]['text']
+        result = backend.read_many([test_picture()])[0]
     except CapacityExceeded as error:
         raise BackendUnavailable(f'{backend.candidate.backend}: {error}') from error
-    if backend.candidate.backend != 'cpu' and text != TEST_PICTURE_TEXT:
-        raise BackendUnavailable(f'{backend.candidate.backend}: wrong reading of the test picture.')
+    if backend.candidate.backend != 'cpu':
+        check_text(backend, result)
 
 
 class OnnxOCR:
@@ -131,13 +141,14 @@ class OnnxOCR:
                 allow_cpu_nodes=False,
                 shape_overrides={'height': shape[0], 'width': shape[1]} if shape else None,
             )
-        except (RuntimeError, *self.runtime_errors) as error:
+        except (ValueError, RuntimeError, *self.runtime_errors) as error:  # ValueError: the provider is gone.
             raise BackendUnavailable(f'{self.candidate.backend}: {type(error).__name__}: {error}') from error
         self.builds.append({'shape': shape, 'ms': (time.perf_counter() - begin) * 1000})
         self.sessions[shape] = session
         return session
 
-    def _read_one(self, image):
+    def _read_one(self, image, canvas=None):
+        """The reading, and the key of the session that gave it."""
         import numpy as np
         assets = self.assets
         image = image.convert('RGB')
@@ -145,8 +156,8 @@ class OnnxOCR:
         if assets.model == 'charspot-small':
             value, factors = assets.core.preprocess(image)
             if self.candidate.backend == 'directml':
-                shape = bucket_shape(*value.shape[-2:])
-                inputs = {'img': masked_input(value)}
+                shape = canvas or bucket_shape(*value.shape[-2:])
+                inputs = {'img': masked_input(value, canvas=shape)}
             else:
                 inputs = {'img': value[None].astype(np.float32)}
         else:
@@ -168,7 +179,7 @@ class OnnxOCR:
         except (RuntimeError, *self.runtime_errors) as error:
             raise BackendUnavailable(f'{self.candidate.backend}: {type(error).__name__}: {error}') from error
         try:
-            return self._decode(prediction, factors)
+            return self._decode(prediction, factors), shape
         except CapacityExceeded:
             raise
         except ValueError as error:  # The picture was fine; the GPU's numbers are not.
@@ -208,10 +219,21 @@ class OnnxOCR:
             if not isinstance(images, list) or len(images) > 1200:
                 raise ValueError('OCR batch phải là danh sách tối đa 1200 crop.')
             # Preserve caller order; no text or image-result cache and no partial result on overflow.
-            results = [self._read_one(image) for image in images]
+            read = [self._read_one(image) for image in images]
+            if self.candidate.backend != 'cpu':
+                self._check_silent(read)
+            results = [result for result, _ in read]
             if self.assets.model == 'nar-r16':
                 report_cut(sum(result['cut'] for result in results))
             return results
+
+    def _check_silent(self, read):
+        """A GPU that broke may read nothing without an error, so a session that gave
+        this batch no text at all counts only while it still reads the test picture."""
+        spoke = {shape for result, shape in read if readable(result['text'])}
+        for shape in dict.fromkeys(shape for _, shape in read):
+            if shape not in spoke:
+                check_text(self, self._read_one(test_picture(shape), shape)[0])
 
     def preflight(self):
         try:
@@ -263,6 +285,13 @@ class NativeCudaOCR:
         self.obj, self.api, self.metadata = native_backend(assets, candidate.device_index)
 
     def read_many(self, images):
+        results = self._read_all(images)
+        # As the ONNX path: a GPU that broke may read nothing without an error.
+        if results and not any(readable(result['text']) for result in results):
+            check_text(self, self._read_all([test_picture()])[0])
+        return results
+
+    def _read_all(self, images):
         import numpy as np
         import torch
         with self.lock, torch.inference_mode():

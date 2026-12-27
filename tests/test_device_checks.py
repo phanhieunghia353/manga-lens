@@ -156,6 +156,69 @@ class PPBackendPreflightTests(unittest.TestCase):
                 with self.assertRaises(BackendUnavailable):
                     backend.preflight()
 
+    def test_directml_preflight_checks_profiled_and_reopened_sessions_via_run(self):
+        right_box = np.asarray([[[94, 29], [162, 29], [162, 219], [94, 219]]], dtype=np.float32)
+        empty_box = np.zeros((0, 4, 2), dtype=np.float32)
+
+        def make_pp(tmp, outputs_by_tag):
+            def fake_processor(*, images, return_tensors):
+                return {
+                    'pixel_values': SimpleNamespace(numpy=lambda: np.zeros((1, 3, 16, 16), dtype=np.float32)),
+                    'target_sizes': [(images.height, images.width)],
+                }
+
+            def fake_post_process(outputs, target_sizes=None, **kwargs):
+                tag = 'profiled' if float(outputs.last_hidden_state[0, 0, 0]) > 0.5 else 'runtime'
+                boxes = outputs_by_tag[tag]
+                return [{'boxes': boxes, 'scores': np.full(len(boxes), 0.9, dtype=np.float32)}]
+
+            fake_processor.post_process_object_detection = fake_post_process
+
+            backend = PPBackend.__new__(PPBackend)
+            backend.candidate = DML_CANDIDATE
+            backend.output = Path(tmp)
+            backend.model = None
+            backend.session = None
+            backend.runtime_errors = ()
+            backend.evidence = None
+            backend.torch = SimpleNamespace(
+                inference_mode=contextlib.nullcontext,
+                from_numpy=lambda arr: arr.copy(),
+            )
+            backend.assets = SimpleNamespace(entry={'postprocess': {'threshold': 0.5}})
+            backend.processor = fake_processor
+            return backend
+
+        with tempfile.TemporaryDirectory() as tmp:
+            profile_path = Path(tmp) / 'profile.json'
+            calls = {'profiled': 0, 'runtime': 0}
+            profiled_session = SimpleNamespace(
+                run=lambda _n, _i: (calls.__setitem__('profiled', calls['profiled'] + 1) or [np.ones((1, 1, 6), dtype=np.float32)])
+            )
+            runtime_session = SimpleNamespace(
+                run=lambda _n, _i: (calls.__setitem__('runtime', calls['runtime'] + 1) or [np.zeros((1, 1, 6), dtype=np.float32)])
+            )
+            backend = make_pp(tmp, {'profiled': right_box, 'runtime': right_box})
+            with (
+                mock.patch.object(backend, '_open_session', side_effect=lambda p: profiled_session if p is not None else runtime_session),
+                mock.patch.object(ocr_gpu_helpers, 'finish_profile', return_value=(profile_path, {'execution': 'gpu-provider-observed'})),
+            ):
+                backend.preflight()
+            self.assertEqual(calls, {'profiled': 1, 'runtime': 1})
+            self.assertIs(backend.session, runtime_session)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            profile_path = Path(tmp) / 'profile.json'
+            profiled_session = SimpleNamespace(run=lambda _n, _i: [np.ones((1, 1, 6), dtype=np.float32)])
+            runtime_session = SimpleNamespace(run=lambda _n, _i: [np.zeros((1, 1, 6), dtype=np.float32)])
+            backend = make_pp(tmp, {'profiled': right_box, 'runtime': empty_box})
+            with (
+                mock.patch.object(backend, '_open_session', side_effect=lambda p: profiled_session if p is not None else runtime_session),
+                mock.patch.object(ocr_gpu_helpers, 'finish_profile', return_value=(profile_path, {'execution': 'gpu-provider-observed'})),
+            ):
+                with self.assertRaises(BackendUnavailable):
+                    backend.preflight()
+
 
 class PPBackendPolygonsTests(unittest.TestCase):
     def _make_backend(self, candidate, outputs_iter):
@@ -236,40 +299,34 @@ class PPBackendPolygonsTests(unittest.TestCase):
         self.assertIn('last_hidden_state', captured)
         self.assertTrue(np.array_equal(captured['last_hidden_state'], expected))
 
-    def test_directml_empty_result_checks_test_page_and_returns_empty_when_found(self):
+    def test_directml_empty_result_only_runs_model_once(self):
         empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
-        test_hit = {
-            'boxes': np.array([[[94, 29], [162, 29], [162, 219], [94, 219]]], dtype=np.float32),
-            'scores': np.array([0.95], dtype=np.float32),
-        }
-        backend, run_calls = self._make_backend(DML_CANDIDATE, iter([empty, test_hit]))
+        backend, run_calls = self._make_backend(DML_CANDIDATE, iter([empty]))
         result = backend.polygons(Image.new('RGB', (16, 16), 'white'))
         self.assertEqual(len(result['boxes']), 0)
-        self.assertEqual(len(run_calls), 2)
-
-    def test_directml_empty_result_raises_backend_unavailable_when_test_page_misses(self):
-        empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
-        backend, run_calls = self._make_backend(DML_CANDIDATE, iter([empty, empty]))
-        with self.assertRaises(BackendUnavailable):
-            backend.polygons(Image.new('RGB', (16, 16), 'white'))
-        self.assertEqual(len(run_calls), 2)
-
-    def test_directml_text_found_does_not_run_test_page(self):
-        hit = {
-            'boxes': np.array([[[10, 10], [30, 10], [30, 30], [10, 30]]], dtype=np.float32),
-            'scores': np.array([0.9], dtype=np.float32),
-        }
-        backend, run_calls = self._make_backend(DML_CANDIDATE, iter([hit]))
-        result = backend.polygons(Image.new('RGB', (16, 16), 'white'))
-        self.assertEqual(len(result['boxes']), 1)
         self.assertEqual(len(run_calls), 1)
 
-    def test_cpu_empty_result_never_runs_test_page(self):
+    def test_cpu_empty_result_only_runs_model_once(self):
         empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
         backend, run_calls = self._make_backend(CPU_CANDIDATE, iter([empty]))
         result = backend.polygons(Image.new('RGB', (16, 16), 'white'))
         self.assertEqual(len(result['boxes']), 0)
         self.assertEqual(len(run_calls), 1)
+
+    def test_directml_check_passes_when_known_box_found_and_raises_when_missing(self):
+        right_box = {
+            'boxes': np.array([[[94, 29], [162, 29], [162, 219], [94, 219]]], dtype=np.float32),
+            'scores': np.array([0.95], dtype=np.float32),
+        }
+        empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
+        ok_backend, ok_calls = self._make_backend(DML_CANDIDATE, iter([right_box]))
+        ok_backend.check()
+        self.assertEqual(len(ok_calls), 1)
+
+        bad_backend, bad_calls = self._make_backend(DML_CANDIDATE, iter([empty]))
+        with self.assertRaises(BackendUnavailable):
+            bad_backend.check()
+        self.assertEqual(len(bad_calls), 1)
 
 
 class FinishProfileTests(unittest.TestCase):
@@ -367,6 +424,32 @@ class OnnxOCRPreflightTests(unittest.TestCase):
         self.assertFalse(backend.profiling)
         self.assertEqual(backend.fingerprint, 'fp-ok')
         fp_mock.assert_called_once()
+
+
+class OnnxOCRSessionTests(unittest.TestCase):
+    def _backend(self):
+        backend = _onnx_ocr('directml')
+        backend.profiling = False
+        backend.cache_size = 4
+        backend.threads = 4
+        backend.ort = SimpleNamespace()
+        backend.assets = SimpleNamespace(model='nar-r16', graph=Path('model.onnx'), folder=Path('.'))
+        return backend
+
+    def test_create_session_value_error_becomes_backend_unavailable(self):
+        backend = self._backend()
+        with mock.patch.object(ocr_backend, 'create_session', side_effect=ValueError('DmlExecutionProvider missing')):
+            with self.assertRaises(BackendUnavailable):
+                backend._session(None)
+        self.assertEqual(backend.sessions, OrderedDict())
+
+    def test_create_session_success_caches_and_returns_session(self):
+        backend = self._backend()
+        fake_session = SimpleNamespace(tag='ok')
+        with mock.patch.object(ocr_backend, 'create_session', return_value=fake_session):
+            got = backend._session(None)
+        self.assertIs(got, fake_session)
+        self.assertIs(backend.sessions[None], fake_session)
 
 
 class NativeCudaPreflightAndErrorTests(unittest.TestCase):

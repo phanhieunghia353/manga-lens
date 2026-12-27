@@ -579,6 +579,7 @@ class MaskSizeLimitTests(unittest.TestCase):
         detector.settings = {'model': 'ppocrv6-small', 'device': 'cpu'}
         detector.assets = types.SimpleNamespace(entry={'revision': 'rev-pp', 'layoutRevision': 'pp-layout-mask-v3'})
         backend = types.SimpleNamespace(
+            candidate=types.SimpleNamespace(backend='cpu'),
             polygons=lambda _img: {'boxes': np.zeros((0, 4, 2)), 'scores': np.zeros((0,))}
         )
         detector.engine = types.SimpleNamespace(

@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT/'reader'))
 from detector_catalog import PPAssets, PPBackend, PPDetector, check_boxes, selection, split_large_regions, validate_settings, MAX_LINES_PER_REGION
 from ocr_device_selection import BackendUnavailable, DeviceCandidate, DeviceEngine, DeviceState
 import ocr_gpu_helpers
+import pp_layout
 
 
 def line(i):
@@ -127,6 +128,7 @@ class PPDetectorFallbackTests(unittest.TestCase):
         gpu_backend = SimpleNamespace(
             candidate=DeviceCandidate('directml', 0, 'intel', 'Intel GPU', 'dxgi:0'),
             polygons=gpu_polygons,
+            check=lambda: events.append('gpu-check'),
             close=lambda: events.append('gpu-closed'),
         )
 
@@ -539,6 +541,165 @@ class CheckBoxesTests(unittest.TestCase):
         ):
             with self.subTest(bad=bad), self.assertRaises(BackendUnavailable):
                 check_boxes(np.asarray([bad], dtype=np.float32))
+
+
+class PPDetectorSilentAndInvalidTests(unittest.TestCase):
+    GOOD = [[25.0, 25.0], [55.0, 25.0], [55.0, 205.0], [25.0, 205.0]]
+    EDGE_SLIVER = [[80.0, 399.6], [320.0, 399.6], [320.0, 400.2], [80.0, 400.2]]
+    CLAMPED_ZERO = [[405.0, 10.0], [410.0, 10.0], [410.0, 50.0], [405.0, 50.0]]
+    COLLINEAR = [[100.0, 100.0], [150.0, 150.0], [200.0, 200.0], [120.0, 120.0]]
+
+    def _make(self, mode, gpu_output, *, check_fails=False, cpu_output=None):
+        calls = []
+        default_cpu = {
+            'boxes': np.asarray([self.GOOD], dtype=np.float32),
+            'scores': np.asarray([0.9], dtype=np.float32),
+        }
+
+        def gpu_polygons(image):
+            calls.append('gpu.polygons')
+            return gpu_output
+
+        def gpu_check():
+            calls.append('gpu.check')
+            if check_fails:
+                raise BackendUnavailable('directml: missing test box')
+
+        def cpu_polygons(image):
+            calls.append('cpu.polygons')
+            return default_cpu if cpu_output is None else cpu_output
+
+        def cpu_check():
+            calls.append('cpu.check')
+
+        gpu_backend = SimpleNamespace(
+            candidate=DeviceCandidate('directml', 0, 'intel', 'Intel GPU', 'dxgi:0'),
+            polygons=gpu_polygons,
+            check=gpu_check,
+            close=lambda: calls.append('gpu.close'),
+        )
+        cpu_backend = SimpleNamespace(
+            candidate=DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu'),
+            polygons=cpu_polygons,
+            check=cpu_check,
+            close=lambda: calls.append('cpu.close'),
+        )
+
+        def opener(device):
+            if device == 'cpu':
+                return cpu_backend, {'fallbacks': [], 'fallbackReason': None}
+            return gpu_backend, {'fallbacks': [], 'fallbackReason': None}
+
+        detector = PPDetector.__new__(PPDetector)
+        detector.settings = {'schemaVersion': 1, 'model': 'ppocrv6-small', 'device': mode}
+        detector.lock = threading.Lock()
+        detector.layout = pp_layout
+        detector.assets = SimpleNamespace(
+            entry={
+                'revision': 'rev-1',
+                'layoutRevision': 'pp-layout-mask-v3',
+                'name': 'PP-OCRv6 small',
+                'license': 'Apache-2.0',
+            }
+        )
+        detector.engine = DeviceEngine('Detector', mode, opener, cpu_backend='pytorch')
+        return detector, calls
+
+    def test_gpu_no_usable_line_checks_backend_before_accepting_empty_page(self):
+        empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
+        only_dropped = {
+            'boxes': np.asarray([self.EDGE_SLIVER, self.CLAMPED_ZERO, self.COLLINEAR], dtype=np.float32),
+            'scores': np.asarray([0.9, 0.9, 0.9], dtype=np.float32),
+        }
+        image = Image.new('RGB', (400, 400), 'white')
+        for label, payload in (('no_boxes', empty), ('only_dropped_boxes', only_dropped)):
+            with self.subTest(case=label):
+                detector, calls = self._make('auto', payload, check_fails=False)
+                result = detector.detect(image)
+                self.assertEqual(result['regions'], [])
+                self.assertEqual(result['execution']['device'], 'gpu')
+                self.assertFalse(result['execution']['gpuLost'])
+                self.assertEqual(calls, ['gpu.polygons', 'gpu.check'])
+
+    def test_gpu_no_usable_line_when_check_fails_falls_back_under_auto_and_raises_under_gpu(self):
+        empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
+        only_dropped = {
+            'boxes': np.asarray([self.EDGE_SLIVER, self.CLAMPED_ZERO], dtype=np.float32),
+            'scores': np.asarray([0.9, 0.9], dtype=np.float32),
+        }
+        image = Image.new('RGB', (400, 400), 'white')
+        for label, payload in (('no_boxes', empty), ('only_dropped_boxes', only_dropped)):
+            with self.subTest(mode='auto', case=label):
+                detector, calls = self._make('auto', payload, check_fails=True)
+                result = detector.detect(image)
+                self.assertEqual(result['execution']['device'], 'cpu')
+                self.assertTrue(result['execution']['gpuLost'])
+                self.assertEqual(len(result['regions']), 1)
+                self.assertEqual(calls, ['gpu.polygons', 'gpu.check', 'gpu.close', 'cpu.polygons'])
+
+            with self.subTest(mode='gpu', case=label):
+                detector, calls = self._make('gpu', payload, check_fails=True)
+                with self.assertRaises(BackendUnavailable):
+                    detector.detect(image)
+                self.assertEqual(calls, ['gpu.polygons', 'gpu.check'])
+
+    def test_usable_line_or_cpu_never_calls_check(self):
+        image = Image.new('RGB', (400, 400), 'white')
+        gpu_usable = {
+            'boxes': np.asarray([self.COLLINEAR, self.GOOD], dtype=np.float32),
+            'scores': np.asarray([0.9, 0.9], dtype=np.float32),
+        }
+        detector, calls = self._make('auto', gpu_usable, check_fails=True)
+        result = detector.detect(image)
+        self.assertEqual(len(result['regions']), 1)
+        self.assertEqual(calls, ['gpu.polygons'])
+
+        cpu_empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
+        cpu_detector, cpu_calls = self._make('cpu', {}, cpu_output=cpu_empty)
+        cpu_result = cpu_detector.detect(image)
+        self.assertEqual(cpu_result['regions'], [])
+        self.assertEqual(cpu_calls, ['cpu.polygons'])
+
+    def test_invalid_numbers_from_gpu_fail_gpu_and_from_cpu_stay_value_error(self):
+        image = Image.new('RGB', (400, 400), 'white')
+        bad_cases = (
+            ('nan_corner', {
+                'boxes': np.asarray([[[float('nan'), 25.0], [55.0, 25.0], [55.0, 205.0], [25.0, 205.0]]], dtype=np.float32),
+                'scores': np.asarray([0.9], dtype=np.float32),
+            }),
+            ('inf_corner', {
+                'boxes': np.asarray([[[float('inf'), 25.0], [55.0, 25.0], [55.0, 205.0], [25.0, 205.0]]], dtype=np.float32),
+                'scores': np.asarray([0.9], dtype=np.float32),
+            }),
+            ('score_above_one', {
+                'boxes': np.asarray([self.GOOD], dtype=np.float32),
+                'scores': np.asarray([1.2], dtype=np.float32),
+            }),
+            ('count_mismatch', {
+                'boxes': np.asarray([self.GOOD, self.GOOD], dtype=np.float32),
+                'scores': np.asarray([0.9], dtype=np.float32),
+            }),
+        )
+        for label, payload in bad_cases:
+            with self.subTest(mode='auto', case=label):
+                detector, calls = self._make('auto', payload)
+                result = detector.detect(image)
+                self.assertEqual(result['execution']['device'], 'cpu')
+                self.assertTrue(result['execution']['gpuLost'])
+                self.assertEqual(calls, ['gpu.polygons', 'gpu.close', 'cpu.polygons'])
+
+            with self.subTest(mode='gpu', case=label):
+                detector, calls = self._make('gpu', payload)
+                with self.assertRaises(BackendUnavailable):
+                    detector.detect(image)
+                self.assertEqual(calls, ['gpu.polygons'])
+
+            with self.subTest(mode='cpu', case=label):
+                detector, calls = self._make('cpu', {}, cpu_output=payload)
+                with self.assertRaises(ValueError) as ctx:
+                    detector.detect(image)
+                self.assertNotIsInstance(ctx.exception, BackendUnavailable)
+                self.assertEqual(calls, ['cpu.polygons'])
 
 
 if __name__ == '__main__':

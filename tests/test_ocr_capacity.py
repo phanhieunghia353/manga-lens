@@ -1,7 +1,11 @@
+from collections import OrderedDict
 import threading,unittest,sys
 from pathlib import Path
 from types import SimpleNamespace
+import numpy as np
+from PIL import Image
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'reader'))
+from ocr_backend import OnnxOCR
 from ocr_runtime import CatalogOCR
 from ocr_device_selection import BackendUnavailable,DeviceCandidate,DeviceEngine,DeviceState
 from ocr_graph import CapacityExceeded
@@ -136,6 +140,79 @@ class CapacityTests(unittest.TestCase):
         self.assertTrue(health['fallbackReason'])
         self.assertEqual(item.read_many(['short']),[{'text':'cpu:short'}])
         self.assertTrue(item.health()['ready'])
+
+    def test_capacity_exceeded_on_test_picture_keeps_gpu_under_auto_and_errors_under_manual_gpu(self):
+        vocab=['王','あ']
+        def reply(text='',overflow=False):
+            if overflow:
+                return (np.zeros((4,),np.int64),np.zeros((4,),np.int64),np.zeros((4,4),np.float32),np.zeros((4,),np.float32),np.array(0,np.int64),np.array(True),np.array(0,np.int64))
+            if not text:
+                return (np.zeros((4,),np.int64),np.zeros((4,),np.int64),np.zeros((4,4),np.float32),np.zeros((4,),np.float32),np.array(0,np.int64),np.array(False),np.array(0,np.int64))
+            return (np.array([vocab.index(text),0,0,0],np.int64),np.array([0,0,0,0],np.int64),np.zeros((4,4),np.float32),np.ones((4,),np.float32),np.array(1,np.int64),np.array(False),np.array(1,np.int64))
+
+        def make_gpu(replies):
+            q=list(replies)
+            gpu=OnnxOCR.__new__(OnnxOCR)
+            gpu.candidate=GPU_CANDIDATE
+            gpu.lock=threading.RLock()
+            gpu.closed=False
+            gpu.profiling=False
+            gpu.cache_size=4
+            gpu.fingerprint='gpu-fp'
+            gpu.sessions=OrderedDict({(256,512):SimpleNamespace(run=lambda _n,_i:q.pop(0))})
+            gpu.builds=[];gpu.profiles=[];gpu.runtime_errors=()
+            gpu.assets=SimpleNamespace(
+                model='charspot-small',vocab=vocab,
+                manifest={'candidateCapacity':4,'characterCapacity':4},
+                core=SimpleNamespace(
+                    preprocess=lambda img:(np.zeros((3,img.height,img.width),np.float32),(1.0,1.0)),
+                    result=lambda sel,ids,*_a:{'text':''.join(vocab[int(ids[i])] for i in sel),'chars':[]},
+                ),
+            )
+            return gpu
+
+        crop=Image.new('RGB',(64,64),'white')
+        events=[]
+        gpu_auto=make_gpu([reply(''),reply(overflow=True),reply('あ')])
+        def opener_auto(device):
+            if device=='cpu':
+                events.append('cpu-opened')
+                cpu=SimpleNamespace(candidate=CPU_CANDIDATE,fingerprint='cpu-fp',read_many=lambda imgs:[{'text':'cpu'} for _ in imgs],close=lambda:events.append('cpu-closed'))
+                return cpu,{'fallbacks':[],'fallbackReason':None}
+            return gpu_auto,{'fallbacks':[],'fallbackReason':None}
+
+        item=CatalogOCR.__new__(CatalogOCR)
+        item.lock=threading.RLock();item.failure=None;item.settings={'device':'auto'}
+        item.assets=SimpleNamespace(model='charspot-small',source={'name':'CharSpot small','revision':'r1','license':'MIT'})
+        item.engine=DeviceEngine('OCR','auto',opener_auto,cpu_backend='cpu')
+
+        results,info=item.read_many_with_info([crop])
+        self.assertEqual(results,[{'text':'cpu'}])
+        self.assertEqual(info['execution']['device'],'cpu')
+        self.assertFalse(info['execution']['gpuLost'])
+        self.assertFalse(gpu_auto.closed)
+        self.assertEqual(events,['cpu-opened','cpu-closed'])
+        self.assertEqual(item.health()['execution']['device'],'gpu')
+        self.assertFalse(item.health()['execution']['gpuLost'])
+
+        next_results,next_info=item.read_many_with_info([crop])
+        self.assertEqual(next_results,[{'text':'あ','chars':[]}])
+        self.assertEqual(next_info['execution']['device'],'gpu')
+
+        gpu_manual=make_gpu([reply(''),reply(overflow=True)])
+        manual_events=[]
+        def opener_manual(device):
+            if device=='cpu':
+                manual_events.append('cpu-opened')
+            return gpu_manual,{'fallbacks':[],'fallbackReason':None}
+        manual=CatalogOCR.__new__(CatalogOCR)
+        manual.lock=threading.RLock();manual.failure=None;manual.settings={'device':'gpu'}
+        manual.assets=item.assets
+        manual.engine=DeviceEngine('OCR','gpu',opener_manual,cpu_backend='cpu')
+        with self.assertRaisesRegex(ValueError,'GPU') as ctx:
+            manual.read_many_with_info([crop])
+        self.assertNotIsInstance(ctx.exception,BackendUnavailable)
+        self.assertEqual(manual_events,[])
 
 
 class ReaderTests(unittest.TestCase):
