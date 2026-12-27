@@ -1,5 +1,6 @@
 """Release ZIP member checks (names, kinds, policy, extension files) and the icon packer's PNG check."""
 import importlib.util
+import os
 import shutil
 import stat
 import struct
@@ -9,6 +10,7 @@ import unittest
 import zipfile
 import zlib
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 PNG_SIGNATURE = b'\x89PNG\r\n\x1a\n'
@@ -329,6 +331,75 @@ class RestorationFilesTests(unittest.TestCase):
                 '.runtime/restorer/lama.onnx',
             ],
         )
+
+
+class MachineFolderChecksTests(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_verify_release()
+
+    def test_refuses_machine_folder_in_all_spellings_offsets_and_cases(self):
+        """Machine folders followed by a separator fail regardless of encoding, offset, or case."""
+        name = 'Manga-Lens-Local/app/reader/service.py'
+        folders = [Path(r'C:\Users\Someone')]
+        cases = [
+            ('backslash', rb'path=C:\Users\Someone\app\file.py'),
+            ('doubled_backslash', rb'{"path": "C:\\Users\\Someone\\app\\file.py"}'),
+            ('forward_slash', rb'C:/Users/Someone/app/file.py'),
+            ('mixed_case', rb'c:\users\SOMEONE\x'),
+            ('utf16le_even', r'C:\Users\Someone\x'.encode('utf-16-le')),
+            ('utf16le_odd', b'a' + r'c:\USERS\someone\x'.encode('utf-16-le')),
+        ]
+        for label, content in cases:
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError) as ctx:
+                    self.mod.check_machine_folders(name, content, folders)
+                self.assertIn(name, str(ctx.exception))
+
+    def test_allows_longer_prefix_drive_only_empty_folders_and_pinned_python(self):
+        """Prefix-only names, drive-only roots, empty lists, and pinned Python runtime pass."""
+        app_member = 'Manga-Lens-Local/app/reader/service.py'
+        self.assertIsNone(self.mod.check_machine_folders(app_member, rb'C:\Users\Someoneelse\x', [r'C:\Users\Someone']))
+        self.assertIsNone(self.mod.check_machine_folders(app_member, rb'C:\Windows\System32\x', ['C:\\']))
+        self.assertIsNone(self.mod.check_machine_folders(app_member, rb'C:\Users\Someone\x', []))
+        self.assertIsNone(
+            self.mod.check_machine_folders(
+                'Manga-Lens-Local/runtimes/python/Lib/site.py',
+                rb'C:\Users\Someone\x',
+                [r'C:\Users\Someone'],
+            )
+        )
+
+    def test_machine_folders_reads_home_repo_and_non_empty_cargo_env(self):
+        """machine_folders returns home, repo root, and non-empty CARGO_HOME/CARGO_TARGET_DIR."""
+        fake_home = r'C:\Users\TestUser'
+        cargo_home = r'C:\CargoHome'
+        cargo_target = r'C:\CargoTarget'
+        with mock.patch.dict(
+            os.environ,
+            {
+                'USERPROFILE': fake_home,
+                'HOME': fake_home,
+                'CARGO_HOME': cargo_home,
+                'CARGO_TARGET_DIR': cargo_target,
+            },
+            clear=False,
+        ):
+            with_cargo = self.mod.machine_folders()
+        self.assertIsInstance(with_cargo, list)
+        self.assertEqual(
+            {Path(p) for p in with_cargo},
+            {Path(fake_home), ROOT, Path(cargo_home), Path(cargo_target)},
+        )
+
+        env = os.environ.copy()
+        env['USERPROFILE'] = fake_home
+        env['HOME'] = fake_home
+        env['CARGO_HOME'] = ''
+        env.pop('CARGO_TARGET_DIR', None)
+        with mock.patch.dict(os.environ, env, clear=True):
+            without_cargo = self.mod.machine_folders()
+        self.assertIsInstance(without_cargo, list)
+        self.assertEqual({Path(p) for p in without_cargo}, {Path(fake_home), ROOT})
 
 
 if __name__ == '__main__':

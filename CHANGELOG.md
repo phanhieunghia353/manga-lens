@@ -2,6 +2,11 @@
 
 Changes that matter to people who use Manga Lens. Versions follow `major.minor.patch`: a patch fixes, a minor adds.
 
+## 0.26.3 (December 2026)
+
+- The package no longer holds the folder names of the computer it was built on: 19 command-line launchers of Python libraries, which worked nowhere else and which the app never used, are left out, and the two programs no longer carry build paths. The release check now refuses a package with such paths.
+- README and changelog say what has been tested: the GPU on an Intel Arc 130T only.
+
 ## 0.26.2 (December 2026)
 
 - **A failing GPU no longer paints black patches on the page:** background restoration now checks every answer of the GPU against the picture. Under Automatic, a GPU that gives a wrong picture loses the page to the CPU.

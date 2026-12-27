@@ -23,8 +23,9 @@ re-downloading.
 In both modes only files listed in the pinned manifest are copied, each checked
 for path safety, regular file type (never following links), byte size, and
 SHA-256; anything else in the source folder (settings, logs, temp files) is
-never read. In `--built` mode `requirementsSha256` and `wheels` in the source
-manifest must also match the current locks (a changed lock requires a new
+never read. The launchers in site-packages/bin are left out. In `--built` mode
+`requirementsSha256` and `wheels` in the source manifest must also match the
+current locks (a changed lock requires a new
 verified build or `--source` mode). Then:
 - every pin of the current reader/*-lock.json must match with the same hash
   (except `translator/llama-vulkan.zip` in `--built` mode, where llama-server
@@ -152,6 +153,12 @@ def replaced(path, wheels):
     """Whether a file of the legacy payload belongs to a library a pinned wheel replaces."""
     tops = {wheel['package'] for wheel in wheels} | {f"{wheel['name']}-{wheel['replaces']}.dist-info" for wheel in wheels}
     return path.startswith(SITE) and path[len(SITE):].split('/')[0].lower() in {top.lower() for top in tops}
+
+
+def launcher(path):
+    """Whether a file is one of the command-line launchers pip writes into site-packages/bin: each
+    holds the path of the machine that installed it and works nowhere else."""
+    return path.casefold().startswith((SITE + 'bin/').casefold())
 
 
 def install(wheel, folder, libraries):
@@ -377,7 +384,7 @@ def stage_from_020(source, app, repo, wheel_folder):
         raise ValueError('Not a legacy background payload manifest.')
 
     wheels = lock['wheels']
-    listed = copy_listed_files(source, app, payload.get('files'), 'legacy payload', skip=lambda relative: replaced(relative, wheels))
+    listed = copy_listed_files(source, app, payload.get('files'), 'legacy payload', skip=lambda relative: launcher(relative) or replaced(relative, wheels))
     verify_pins(repo, data, listed, 'legacy payload')
 
     libraries = data / 'reader-venv' / 'Lib' / 'site-packages'
@@ -434,7 +441,7 @@ def stage_from_built(built_source, app, repo):
             'a changed wheel lock requires a new verified build or --source mode.'
         )
 
-    listed = copy_listed_files(built_source, app, payload.get('files'), 'built payload')
+    listed = copy_listed_files(built_source, app, payload.get('files'), 'built payload', skip=launcher)
     verify_pins(repo, data, listed, 'built payload', skip=('translator/llama-vulkan.zip',))
     if (data / 'translator' / 'llama-vulkan.zip').exists() or is_link(data / 'translator' / 'llama-vulkan.zip'):
         raise ValueError('Built payload must not contain translator/llama-vulkan.zip.')

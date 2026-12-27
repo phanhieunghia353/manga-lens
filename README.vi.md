@@ -8,7 +8,7 @@
 
 [English](README.md) · **Tiếng Việt**
 
-![Phiên bản](https://img.shields.io/badge/version-0.26.2-7c5cff)
+![Phiên bản](https://img.shields.io/badge/version-0.26.3-7c5cff)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4)
 ![Ảnh không rời máy](https://img.shields.io/badge/images-stay%20on%20your%20PC-2ea44f)
 ![Viết bằng Rust + Slint](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-dea584)
@@ -53,15 +53,15 @@ Model dịch chỉ thấy chữ của chính ảnh đang dịch: không glossary
 
 ## 🚀 Bắt đầu
 
-> **Bản hiện tại: 0.26.2.** Thay đổi từng bản nằm trong [CHANGELOG](CHANGELOG.md).
+> **Bản hiện tại: 0.26.3.** Thay đổi từng bản nằm trong [CHANGELOG](CHANGELOG.md).
 
 Hiện Manga Lens giao dạng **ZIP portable** (chưa có bộ cài):
 
 | File | Là gì |
 | --- | --- |
-| `manga-lens-local-windows-x64-0.26.2.zip` | App Windows portable, có sẵn extension trong `app\dist` |
-| `manga-lens-chromium-0.26.2.zip`, `manga-lens-firefox-0.26.2.zip` | Extension riêng (vẫn cần app đang chạy) |
-| `SHA256SUMS-0.26.2.txt` | Mã SHA-256 của các file trên |
+| `manga-lens-local-windows-x64-0.26.3.zip` | App Windows portable, có sẵn extension trong `app\dist` |
+| `manga-lens-chromium-0.26.3.zip`, `manga-lens-firefox-0.26.3.zip` | Extension riêng (vẫn cần app đang chạy) |
+| `SHA256SUMS-0.26.3.txt` | Mã SHA-256 của các file trên |
 
 Lần đầu mở, app hiện hướng dẫn phủ kín cửa sổ với bốn bước ngắn: ngôn ngữ, model, extension và ghép đôi, dịch thử. Bỏ qua được, và mở lại ở trang **Hệ thống**. Chi tiết từng bước:
 

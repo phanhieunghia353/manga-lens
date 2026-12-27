@@ -333,6 +333,88 @@ class BuiltPayload(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'link directory'):
                 stage.stage_from_built(built, app, repo)
 
+    def test_pip_bin_launchers_are_left_out_and_other_files_stay(self):
+        """Launchers under site-packages/bin/ never reach the staged app or payload.json."""
+        with tempfile.TemporaryDirectory() as folder:
+            built, app, repo = self._create_synthetic_env(
+                Path(folder),
+                extra_files={
+                    'reader-venv/Lib/site-packages/bin/hf.exe': b'launcher-exe',
+                    'reader-venv/Lib/site-packages/bin/deep/x.txt': b'launcher-txt',
+                },
+            )
+            source_manifest = json.loads((built / 'payload.json').read_text('utf-8'))
+            with contextlib.redirect_stdout(io.StringIO()):
+                stage.stage_from_built(built, app, repo)
+
+            site = app / '.runtime' / 'reader-venv' / 'Lib' / 'site-packages'
+            self.assertFalse((site / 'bin').exists())
+            staged = json.loads((app / 'payload.json').read_text('utf-8'))
+            staged_paths = {entry['path'] for entry in staged['files']}
+            self.assertFalse(any(p.casefold().startswith((stage.SITE + 'bin/').casefold()) for p in staged_paths))
+
+            expected_others = [
+                entry['path'] for entry in source_manifest['files']
+                if not entry['path'].casefold().startswith((stage.SITE + 'bin/').casefold())
+            ]
+            self.assertEqual(staged_paths, set(expected_others))
+            for rel in expected_others:
+                self.assertEqual((app / rel).read_bytes(), (built / rel).read_bytes(), rel)
+
+    def test_similar_paths_outside_site_packages_bin_are_kept(self):
+        """Files with similar names outside site-packages/bin/ still stage."""
+        kept = {
+            'reader-venv/Lib/site-packages/torch/bin/protoc.exe': b'protoc',
+            'reader-venv/Lib/site-packages/binary/a.py': b'binary-a',
+            'reader-venv/Lib/site-packages/bin.py': b'bin-mod',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            built, app, repo = self._create_synthetic_env(Path(folder), extra_files=kept)
+            with contextlib.redirect_stdout(io.StringIO()):
+                stage.stage_from_built(built, app, repo)
+
+            staged_paths = {entry['path'] for entry in json.loads((app / 'payload.json').read_text('utf-8'))['files']}
+            for rel, content in [*kept.items(), ('translator/llama/llama-server.exe', b'exe')]:
+                full = '.runtime/' + rel
+                self.assertIn(full, staged_paths)
+                self.assertEqual((app / full).read_bytes(), content, full)
+
+    def test_pip_bin_launchers_are_left_out_case_insensitively(self):
+        """Windows path matching ignores case for site-packages/Bin/."""
+        with tempfile.TemporaryDirectory() as folder:
+            built, app, repo = self._create_synthetic_env(
+                Path(folder),
+                extra_files={'reader-venv/Lib/site-packages/Bin/hf.exe': b'launcher'},
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                stage.stage_from_built(built, app, repo)
+
+            site = app / '.runtime' / 'reader-venv' / 'Lib' / 'site-packages'
+            self.assertFalse((site / 'Bin').exists())
+            self.assertFalse((site / 'bin').exists())
+            staged_paths = {entry['path'] for entry in json.loads((app / 'payload.json').read_text('utf-8'))['files']}
+            self.assertNotIn('.runtime/reader-venv/Lib/site-packages/Bin/hf.exe', staged_paths)
+
+    def test_left_out_bin_entries_still_enforce_duplicate_and_path_checks(self):
+        """Left-out site-packages/bin/ entries are still checked for duplicates and unsafe paths."""
+        digest = hashlib.sha256(b'x').hexdigest()
+        with tempfile.TemporaryDirectory() as folder:
+            built, app, repo = self._create_synthetic_env(
+                Path(folder),
+                extra_files={'reader-venv/Lib/site-packages/bin/hf.exe': b'x'},
+                extra_entries=[{'path': '.runtime/reader-venv/Lib/site-packages/Bin/hf.exe', 'bytes': 1, 'sha256': digest}],
+            )
+            with self.assertRaises(ValueError):
+                stage.stage_from_built(built, app, repo)
+
+        with tempfile.TemporaryDirectory() as folder:
+            built, app, repo = self._create_synthetic_env(
+                Path(folder),
+                extra_entries=[{'path': '.runtime/reader-venv/Lib/site-packages/bin/../evil.txt', 'bytes': 1, 'sha256': digest}],
+            )
+            with self.assertRaises(ValueError):
+                stage.stage_from_built(built, app, repo)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -156,6 +156,11 @@ if ($useBuiltPayload) {
 }
 
 # 5. MangaLens.exe and Uninstall.exe, with icon, version and manifest.
+# rustc writes the path of every source file into the exe (for panic messages): name
+# the folders of this machine neutrally. The last match wins, so inner folders come last.
+# The encoded form takes paths with spaces; 0x1f separates the flags.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+$env:CARGO_ENCODED_RUSTFLAGS = @("$HOME=home", "$cargoHome=cargo", "$root=manga-lens", "$source=manga-lens", "$env:CARGO_TARGET_DIR=target" | ForEach-Object { "--remap-path-prefix=$_" }) -join [char]0x1f
 # rc.exe of the pinned SDK only (packaging\runtime-lock.json windowsSdk): a newer
 # SDK must be chosen on purpose, by changing the pin in a commit.
 $rc = Join-Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin\$sdk\x64" 'rc.exe'

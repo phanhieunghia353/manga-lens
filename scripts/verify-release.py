@@ -5,6 +5,7 @@
 The portable ZIP must:
 - hold only `Manga-Lens-Local/...` entries, no `..`, no drive letters, no case-insensitive duplicates;
 - hold no `.env`, no GGUF, no settings, pairing, cache or log of anyone;
+- name no folder of the machine that runs this check (home, repository, cargo): the build runs it;
 - match its FILES-SHA256SUMS.txt for every file, and payload.json for every file of app/.runtime;
 - carry every pin of reader/*-lock.json with the same hash, llama-server unpacked, the CTD source with its LICENSE;
 - have MangaLens.exe and Uninstall.exe as x64 PE files, and both extensions at this version.
@@ -18,6 +19,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import stat
 import struct
 import unicodedata
@@ -188,6 +190,30 @@ def check_member_policy(names):
         assert not (len(parts) > 3 and folded[2] == '.runtime' and folded[3] in ('cache', 'logs', 'temp', 'models')), name
 
 
+def machine_folders():
+    """The folders of this machine whose paths a build could leave in a file."""
+    root = Path(__file__).resolve().parents[1]
+    # A build runs from its export, <repository>/.runtime/release-src.
+    if (root.parent.name, root.name) == ('.runtime', 'release-src'):
+        root = root.parents[1]
+    return [Path.home(), root, *(Path(os.environ[name]) for name in ('CARGO_HOME', 'CARGO_TARGET_DIR') if os.environ.get(name))]
+
+
+def check_machine_folders(name, content, folders):
+    """No file names one of `folders`, as text, escaped text or UTF-16. The pinned Python runtime
+    is not looked at: its files carry the paths of the people who built it."""
+    if name.casefold().startswith((PREFIX + 'runtimes/python/').casefold()):
+        return
+    content = content.lower()
+    for folder in map(Path, folders):
+        if folder == Path(folder.anchor):
+            continue
+        path = str(folder) + '\\'
+        for spelling in (path.encode(), path.replace('\\', '\\\\').encode(), path.replace('\\', '/').encode(), path.encode('utf-16-le')):
+            if spelling.lower() in content:  # bytes.lower() on both sides: they must fold alike
+                raise ValueError(f'{name} holds a path of this machine: {folder}')
+
+
 def manifest_files(manifest):
     """The files an extension manifest names."""
     background, action = manifest.get('background', {}), manifest.get('action', {})
@@ -249,9 +275,12 @@ def verify(output, version, commit=None):
             for page in ['options.html', 'popup.html', 'welcome.html']:
                 assert '{{APP_VERSION}}' not in archive.read(PREFIX + f'app/dist/{browser}/{page}').decode('utf-8')
         listed = set()
+        folders = machine_folders()
         for line in archive.read(PREFIX + 'FILES-SHA256SUMS.txt').decode('utf-8-sig').splitlines():
             digest, name = line.split('  ', 1)
-            assert sha(archive.read(PREFIX + name)) == digest, name
+            content = archive.read(PREFIX + name)
+            assert sha(content) == digest, name
+            check_machine_folders(PREFIX + name, content, folders)
             listed.add(PREFIX + name)
         assert listed == set(names) - {PREFIX + 'FILES-SHA256SUMS.txt'}
         for exe in ['MangaLens.exe', 'Uninstall.exe']:
