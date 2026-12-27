@@ -49,12 +49,18 @@ node tests\qa\gpu.mjs --fault error --browser $edge --app $gpu --gguf $gguf --im
 node tests\qa\gpu.mjs --fault silent --browser $edge --app $gpu --gguf $gguf --images .runtime\qa-images --out .runtime\qa-gpu\silent
 ```
 
+Chạy như trên thì cửa sổ app QA hiện trên màn hình và giành bàn phím mỗi lần script bấm nút: làm phiền người đang dùng máy, và phím họ gõ có thể rơi vào app QA rồi làm hỏng lượt thử. Đang dùng máy thì đặt `aside.ps1` trước lệnh; cả luồng chạy trên một desktop Windows riêng, không hiện gì, cùng kết quả và mã thoát, và mọi thứ nó mở đều tắt theo nó:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\qa\aside.ps1 node tests\qa\guide.mjs --browser $edge --app $app --gguf $gguf --images .runtime\qa-images --out .runtime\qa-run\guide
+```
+
 Chạy `guide.mjs` trước, khi thư mục còn mới. Các luồng còn lại có thể dùng cùng thư mục đó, riêng `api.mjs` cần bản giải nén riêng từ ZIP đang kiểm để hộp đồng ý báo đúng một trình duyệt đã ghép đôi, và `gpu.mjs` cần một bản riêng rồi bỏ đi (nó sửa bản đó). `models.py` mất khoảng 50 giây. Mỗi luồng mất khoảng 3–6 phút trên máy kiểm (nạp model khoảng 45 giây, mỗi trang dịch 30–50 giây).
 
 ## Đọc kết quả
 
 - Mỗi dòng `ok` / `FAIL` là một phép kiểm, mở đầu bằng giờ máy (`results.json` cũng có `at`), để đối chiếu với nhật ký Windows khi một lượt hỏng; dòng cuối ghi `tên: đạt/tổng`. Mã thoát 0 khi tất cả đạt.
-- Mọi lệnh `app.ps1` chỉ thao tác trên app do chính lượt QA khởi động (`MANGA_LENS_QA_PID`; thiếu thì báo lỗi, không bao giờ lấy cửa sổ Manga Lens khác như app của bạn), và `start` hỏng thì cả luồng dừng. Cửa sổ app QA bị thu nhỏ hay co lại (dưới 200 px) thì mọi lệnh trừ `shot` và `close` báo lỗi ngay (`wait` kiểm lại mỗi lần dò), kèm trạng thái và giờ: khi đó Slint không vẽ, và cây UI Automation giữ trang cũ. QA chạy trên màn hình thật: đừng thu nhỏ hay bấm vào cửa sổ app QA khi luồng đang chạy; gặp lỗi này thì chạy lại luồng đó trên bản giải nén mới.
+- Mọi lệnh `app.ps1` chỉ thao tác trên app do chính lượt QA khởi động (`MANGA_LENS_QA_PID`; thiếu thì báo lỗi, không bao giờ lấy cửa sổ Manga Lens khác như app của bạn), và `start` hỏng thì cả luồng dừng. Cửa sổ app QA bị thu nhỏ hay co lại (dưới 200 px) thì mọi lệnh trừ `shot` và `close` báo lỗi ngay (`wait` kiểm lại mỗi lần dò), kèm trạng thái và giờ: khi đó Slint không vẽ, và cây UI Automation giữ trang cũ. Gặp lỗi này thì chạy lại luồng đó trên bản giải nén mới, qua `aside.ps1`.
 - `<out>\results.json` ghi lại từng phép kiểm và chi tiết; ảnh chụp app và trang ở cùng thư mục.
 - Một `FAIL` chưa chắc là lỗi app: xem ảnh chụp và chi tiết trước. Ví dụ trang chào chỉ tự kiểm khi đang được xem, nên luồng phải đưa tab đó lên trước rồi mới kiểm.
 
