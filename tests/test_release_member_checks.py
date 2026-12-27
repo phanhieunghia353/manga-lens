@@ -254,26 +254,6 @@ class ExtensionFilesTests(unittest.TestCase):
         self.assertIn('icons/action.png', str(ctx.exception))
 
 
-class RestorationFilesTests(unittest.TestCase):
-    def setUp(self):
-        self.mod = load_verify_release()
-
-    def test_returns_sorted_restorer_and_source_paths_case_insensitively(self):
-        shipped = {
-            '.runtime/Restorer/big-lama.pt',
-            '.runtime/restorer-source/big-lama.pt',
-            '.runtime/restorer/lama.onnx',
-            '.runtime/reader-venv/x',
-        }
-        self.assertEqual(
-            self.mod.restoration_files(shipped),
-            [
-                '.runtime/Restorer/big-lama.pt',
-                '.runtime/restorer-source/big-lama.pt',
-                '.runtime/restorer/lama.onnx',
-            ],
-        )
-
     def test_absent_keys_are_fine(self):
         self.mod.check_extension_files({}, set(), 'chromium')
         self.mod.check_extension_files(
@@ -328,6 +308,27 @@ class MakeIconTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, msg=res.stderr)
             self.assertTrue(target.is_file())
             self.assertGreater(len(target.read_bytes()), 0)
+
+
+class RestorationFilesTests(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_verify_release()
+
+    def test_returns_sorted_restorer_and_source_paths_case_insensitively(self):
+        shipped = {
+            '.runtime/Restorer/big-lama.pt',
+            '.runtime/restorer-source/big-lama.pt',
+            '.runtime/restorer/lama.onnx',
+            '.runtime/reader-venv/x',
+        }
+        self.assertEqual(
+            self.mod.restoration_files(shipped),
+            [
+                '.runtime/Restorer/big-lama.pt',
+                '.runtime/restorer-source/big-lama.pt',
+                '.runtime/restorer/lama.onnx',
+            ],
+        )
 
 
 if __name__ == '__main__':

@@ -99,40 +99,32 @@ fn click(window: &MinimalSoftwareWindow, x: f32, y: f32) {
     slint::platform::update_timers_and_animations();
 }
 
-/// A row: its name, where it is, and which device it holds.
-type Check = (&'static str, f32, fn(&AppWindow) -> i32);
-
-struct RowYs {
-    translator: f32,
-    detector: f32,
-    ocr: f32,
-    restorer: f32,
+fn scroll(window: &MinimalSoftwareWindow, delta_y: f32) {
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(400.0, 300.0),
+        delta_x: 0.0,
+        delta_y,
+    });
+    slint::platform::update_timers_and_animations();
 }
 
-fn scan_rows(app: &AppWindow, window: &MinimalSoftwareWindow, max_y: f32) -> Option<RowYs> {
-    let mut translator = None;
-    let mut detector = None;
-    let mut ocr = None;
-    let mut restorer = None;
-    let mut y = 96.0_f32;
-    while y <= max_y {
+/// A row: its name and which device it holds.
+type Check = (&'static str, fn(&AppWindow) -> i32);
+
+fn verify_row(app: &AppWindow, window: &MinimalSoftwareWindow, auto_label: &str, name: &str, y: f32, get_device: fn(&AppWindow) -> i32) {
+    reset_devices(app);
+    click(window, 780.0, y);
+    assert_eq!(get_device(app), 2, "{auto_label} {name} at x=780, y={y} must choose GPU (2)");
+
+    for outside_x in [804.0, 812.0] {
         reset_devices(app);
-        click(window, 780.0, y);
-        if translator.is_none() && app.get_translator().device == 2 {
-            translator = Some(y);
-        } else if detector.is_none() && app.get_detector().device == 2 {
-            detector = Some(y);
-        } else if ocr.is_none() && app.get_ocr().device == 2 {
-            ocr = Some(y);
-        } else if restorer.is_none() && app.get_restorer_device() == 2 {
-            restorer = Some(y);
-        }
-        if let (Some(t), Some(d), Some(o), Some(r)) = (translator, detector, ocr, restorer) {
-            return Some(RowYs { translator: t, detector: d, ocr: o, restorer: r });
-        }
-        y += 8.0;
+        click(window, outside_x, y);
+        assert_eq!(
+            get_device(app),
+            0,
+            "{auto_label} {name} at x={outside_x}, y={y} must change nothing"
+        );
     }
-    None
 }
 
 fn verify_label_set(app: &AppWindow, window: &MinimalSoftwareWindow, auto_label: &str) {
@@ -140,39 +132,46 @@ fn verify_label_set(app: &AppWindow, window: &MinimalSoftwareWindow, auto_label:
     window.set_size(LogicalSize::new(820.0, 600.0));
     slint::platform::update_timers_and_animations();
 
-    let rows = match scan_rows(app, window, 592.0) {
-        Some(rows) => rows,
-        None => {
-            window.set_size(LogicalSize::new(820.0, 1400.0));
-            slint::platform::update_timers_and_animations();
-            scan_rows(app, window, 1392.0).unwrap_or_else(|| {
-                panic!("failed to locate all 4 device rows at width 820 for '{auto_label}'")
-            })
-        }
-    };
+    for _ in 0..8 {
+        scroll(window, 240.0);
+    }
 
     let checks: [Check; 4] = [
-        ("translator", rows.translator, |a| a.get_translator().device),
-        ("detector", rows.detector, |a| a.get_detector().device),
-        ("ocr", rows.ocr, |a| a.get_ocr().device),
-        ("restorer", rows.restorer, AppWindow::get_restorer_device),
+        ("translator", |a| a.get_translator().device),
+        ("detector", |a| a.get_detector().device),
+        ("ocr", |a| a.get_ocr().device),
+        ("restorer", AppWindow::get_restorer_device),
     ];
+    let mut verified = [false; 4];
 
-    for (name, y, get_device) in checks {
-        reset_devices(app);
-        click(window, 780.0, y);
-        assert_eq!(get_device(app), 2, "{auto_label} {name} at x=780, y={y} must choose GPU (2)");
-
-        for outside_x in [804.0, 812.0] {
-            reset_devices(app);
-            click(window, outside_x, y);
-            assert_eq!(
-                get_device(app),
-                0,
-                "{auto_label} {name} at x={outside_x}, y={y} must change nothing"
-            );
+    for _ in 0..15 {
+        let mut y = 96.0_f32;
+        while y <= 592.0 {
+            for (idx, (name, get_device)) in checks.iter().enumerate() {
+                if verified[idx] {
+                    continue;
+                }
+                reset_devices(app);
+                click(window, 780.0, y);
+                if get_device(app) == 2 {
+                    verify_row(app, window, auto_label, name, y, *get_device);
+                    verified[idx] = true;
+                }
+            }
+            if verified.iter().all(|done| *done) {
+                return;
+            }
+            y += 8.0;
         }
+        scroll(window, -160.0);
     }
+
+    let missing: Vec<&str> = checks
+        .iter()
+        .zip(verified)
+        .filter_map(|((name, _), done)| (!done).then_some(*name))
+        .collect();
+    panic!("failed to locate and verify device rows {missing:?} at 820x600 for '{auto_label}'");
 }
 
 #[test]

@@ -49,7 +49,7 @@ class CatalogOCR:
             if self.failure:
                 raise RuntimeError(self.failure)
             try:
-                results, state = self.engine.run(lambda backend: backend.read_many(images))
+                results, state = self.engine.run(lambda backend: self._read(backend, images))
                 return results, self._describe(state)
             except CapacityExceeded:
                 if self.settings['device'] != 'auto':
@@ -65,6 +65,16 @@ class CatalogOCR:
                 )
             finally:
                 cpu.backend.close()
+
+    @staticmethod
+    def _read(backend, images):
+        """A GPU that broke may read nothing without an error, so a batch without any
+        text counts only while the GPU still reads the test picture."""
+        from ocr_backend import check_reading
+        results = backend.read_many(images)
+        if results and backend.candidate.backend != 'cpu' and not any(result['text'] for result in results):
+            check_reading(backend)
+        return results
 
     def read_many(self, images):
         return self.read_many_with_info(images)[0]

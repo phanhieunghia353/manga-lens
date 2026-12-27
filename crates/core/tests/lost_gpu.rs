@@ -224,9 +224,9 @@ struct RunningHarness {
     jobs: Jobs<Arc<ImagePipeline>>,
     owner: Owner,
     detector: WorkerStub,
-    _ocr: WorkerStub,
-    _restorer: WorkerStub,
-    _translator: WorkerStub,
+    ocr: WorkerStub,
+    restorer: WorkerStub,
+    translator: WorkerStub,
 }
 
 async fn start_harness(
@@ -266,9 +266,9 @@ async fn start_harness(
         jobs,
         owner,
         detector,
-        _ocr: ocr,
-        _restorer: restorer,
-        _translator: translator,
+        ocr,
+        restorer,
+        translator,
     }
 }
 
@@ -434,6 +434,60 @@ async fn manual_cpu_or_gpu_choice_never_marks_lost_gpu() {
         let expected_status = if choice == Device::Cpu { Status::Done } else { Status::Error };
         assert_eq!(snapshot.status, expected_status, "{choice:?}: {:?}", snapshot.error);
         assert_eq!(lost_gpu.bits(), 0, "{choice:?} must never mark LostGpu");
+    }
+}
+
+#[tokio::test]
+async fn manual_gpu_choice_fails_per_stage_without_marking_lost_gpu_or_calling_later_stages() {
+    for target_worker in [WorkerId::Detector, WorkerId::Ocr, WorkerId::Restorer] {
+        let lost_gpu = Arc::new(LostGpu::default());
+        let running = Running {
+            detector: Actual::Gpu,
+            ocr: Actual::Gpu,
+            restorer: Some(Actual::Gpu),
+            translator: Some(Actual::Cpu),
+        };
+        let active = build_active(Device::Gpu, Device::Gpu, Device::Gpu, running, Arc::clone(&lost_gpu));
+
+        let gpu_exec = json!({"device": "gpu"});
+        let cpu_lost_exec = json!({"device": "cpu", "gpuLost": true});
+        let det = detect_reply(if target_worker == WorkerId::Detector { &cpu_lost_exec } else { &gpu_exec });
+        let ocr = ocr_reply(if target_worker == WorkerId::Ocr { &cpu_lost_exec } else { &gpu_exec });
+        let res = restore_reply(if target_worker == WorkerId::Restorer { &cpu_lost_exec } else { &gpu_exec });
+
+        let mut h = start_harness(
+            active,
+            [(StatusCode::OK, det, None)],
+            [(StatusCode::OK, ocr)],
+            [(StatusCode::OK, res)],
+            [(StatusCode::OK, tx_reply())],
+        )
+        .await;
+
+        let initial = h.jobs.submit(h.owner.clone(), page_request()).unwrap();
+        let snapshot = wait_job_finished(&h.jobs, &h.owner, initial.id).await;
+        assert_eq!(snapshot.status, Status::Error, "{target_worker:?}: {:?}", snapshot.error);
+        let message = snapshot.error.as_ref().unwrap().to_string();
+        assert!(
+            message.contains(&target_worker.name()),
+            "{target_worker:?}: error '{message}' must name '{}'",
+            target_worker.name()
+        );
+
+        match target_worker {
+            WorkerId::Detector => {
+                assert!(h.ocr.calls.try_recv().is_err(), "OCR must not be called after Detector fails");
+                assert!(h.translator.calls.try_recv().is_err(), "Translator must not be called after Detector fails");
+                assert!(h.restorer.calls.try_recv().is_err(), "Restorer must not be called after Detector fails");
+            }
+            WorkerId::Ocr => {
+                assert!(h.translator.calls.try_recv().is_err(), "Translator must not be called after OCR fails");
+                assert!(h.restorer.calls.try_recv().is_err(), "Restorer must not be called after OCR fails");
+            }
+            WorkerId::Restorer | WorkerId::Translator => {}
+        }
+
+        assert_eq!(lost_gpu.bits(), 0, "{target_worker:?}: manual GPU must never mark LostGpu");
     }
 }
 

@@ -147,6 +147,14 @@ class PPBackend:
             raise BackendUnavailable(f'directml: {type(error).__name__}: {error}') from error
 
     def polygons(self, image):
+        """The text lines of a page. A GPU that broke may answer "no text" without an
+        error, so that answer counts only while it still finds the text of `test_page`."""
+        found = self._find(image)
+        if self.candidate.backend != 'cpu' and not len(found['boxes']):
+            check_boxes(self._find(test_page())['boxes'])
+        return found
+
+    def _find(self, image):
         from ocr_device_selection import BackendUnavailable
         with self.torch.inference_mode():
             batch = self.processor(images=image, return_tensors='pt')
@@ -185,6 +193,7 @@ class PPBackend:
         self.evidence = evidence
         self.session = None  # Two at once would need twice the GPU memory.
         self.session = self._open_session(None)
+        check_boxes(self.polygons(probe)['boxes'])  # The session that serves the pages.
 
     def close(self):
         self.session = self.model = None

@@ -1,4 +1,5 @@
 """Detector catalog contract: settings, integrity and region limits. No model is loaded."""
+import contextlib
 import json
 from pathlib import Path
 import sys
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'reader'))
 from detector_catalog import PPAssets, PPBackend, PPDetector, check_boxes, selection, split_large_regions, validate_settings, MAX_LINES_PER_REGION
 from ocr_device_selection import BackendUnavailable, DeviceCandidate, DeviceEngine, DeviceState
+import ocr_gpu_helpers
 
 
 def line(i):
@@ -236,6 +238,228 @@ class PPDetectorFallbackTests(unittest.TestCase):
         self.assertIsNone(h['detector']['fallbackReason'])
         self.assertEqual(seen_states, [gpu_state, gpu_state])
 
+    def _pp_backend_with_fake_session(self, tmpdir, run_fn):
+        def fake_processor(*, images, return_tensors):
+            arr = np.asarray(images.convert('RGB'), dtype=np.float32) / 255.0
+            return {
+                'pixel_values': SimpleNamespace(numpy=lambda a=arr: a[None, ...]),
+                'target_sizes': [(images.height, images.width)],
+            }
+
+        def fake_post_process(outputs, target_sizes=None, **kwargs):
+            if float(outputs.last_hidden_state[0, 0, 0]) > 0.5:
+                return [{
+                    'boxes': np.array([[[94, 29], [162, 29], [162, 219], [94, 219]]], dtype=np.float32),
+                    'scores': np.array([0.95], dtype=np.float32),
+                }]
+            return [{
+                'boxes': np.zeros((0, 4, 2), dtype=np.float32),
+                'scores': np.zeros((0,), dtype=np.float32),
+            }]
+
+        fake_processor.post_process_object_detection = fake_post_process
+
+        backend = PPBackend.__new__(PPBackend)
+        backend.candidate = DeviceCandidate('directml', 0, 'intel', 'Intel GPU', 'dxgi:0')
+        backend.output = Path(tmpdir)
+        backend.model = None
+        backend.session = None
+        backend.runtime_errors = ()
+        backend.evidence = None
+        backend.torch = SimpleNamespace(
+            inference_mode=contextlib.nullcontext,
+            from_numpy=lambda arr: arr.copy(),
+        )
+        backend.assets = SimpleNamespace(entry={'postprocess': {'threshold': 0.5}})
+        backend.processor = fake_processor
+        backend._open_session = lambda prefix: SimpleNamespace(run=run_fn)
+        return backend
+
+    def test_directml_zero_output_after_good_start_falls_back_to_cpu_with_gpu_lost(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            preflight_done = [False]
+
+            def fake_run(_names, _inputs):
+                if not preflight_done[0]:
+                    return [np.ones((1, 1, 4), dtype=np.float32)]
+                return [np.zeros((1, 1, 4), dtype=np.float32)]
+
+            gpu_backend = self._pp_backend_with_fake_session(tmp, fake_run)
+            with mock.patch.object(
+                ocr_gpu_helpers,
+                'finish_profile',
+                return_value=(Path(tmp) / 'profile.json', {'execution': 'gpu-provider-observed'}),
+            ):
+                gpu_backend.preflight()
+            preflight_done[0] = True
+
+            cpu_backend = SimpleNamespace(
+                candidate=DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu'),
+                polygons=lambda image: {
+                    'boxes': np.array([[[10, 10], [50, 10], [50, 50], [10, 50]]], dtype=np.float32),
+                    'scores': np.array([0.9], dtype=np.float32),
+                },
+                close=lambda: None,
+            )
+
+            def opener(device):
+                if device == 'cpu':
+                    return cpu_backend, {'fallbacks': [], 'fallbackReason': None}
+                return gpu_backend, {'fallbacks': [], 'fallbackReason': None}
+
+            detector = PPDetector.__new__(PPDetector)
+            detector.settings = {'schemaVersion': 1, 'model': 'ppocrv6-small', 'device': 'auto'}
+            detector.lock = threading.Lock()
+            detector.layout = SimpleNamespace(
+                is_degenerate=lambda *a: False,
+                adapt=lambda img, data: {
+                    'regions': [{'id': 'r1', 'box': [0, 0, 100, 100], 'textLines': data['regions']}] if data['regions'] else [],
+                    'mask': np.zeros((img.height, img.width), np.uint8),
+                },
+            )
+            detector.assets = SimpleNamespace(
+                entry={'revision': 'rev-1', 'layoutRevision': 'pp-layout-mask-v3', 'name': 'PP-OCRv6 small', 'license': 'Apache-2.0'}
+            )
+            detector.engine = DeviceEngine('Detector', 'auto', opener, cpu_backend='pytorch')
+
+            result = detector.detect(Image.new('RGB', (256, 256), 'white'))
+            self.assertEqual(result['execution']['device'], 'cpu')
+            self.assertTrue(result['execution']['gpuLost'])
+            self.assertEqual(len(result['regions']), 1)
+
+    def test_blank_page_on_healthy_gpu_stays_on_gpu(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def fake_run(_names, inputs):
+                if (inputs['pixel_values'] < 0.5).any():
+                    return [np.ones((1, 1, 4), dtype=np.float32)]
+                return [np.zeros((1, 1, 4), dtype=np.float32)]
+
+            gpu_backend = self._pp_backend_with_fake_session(tmp, fake_run)
+            with mock.patch.object(
+                ocr_gpu_helpers,
+                'finish_profile',
+                return_value=(Path(tmp) / 'profile.json', {'execution': 'gpu-provider-observed'}),
+            ):
+                gpu_backend.preflight()
+
+            cpu_opened = [False]
+
+            def opener(device):
+                if device == 'cpu':
+                    cpu_opened[0] = True
+                return gpu_backend, {'fallbacks': [], 'fallbackReason': None}
+
+            detector = PPDetector.__new__(PPDetector)
+            detector.settings = {'schemaVersion': 1, 'model': 'ppocrv6-small', 'device': 'auto'}
+            detector.lock = threading.Lock()
+            detector.layout = SimpleNamespace(
+                is_degenerate=lambda *a: False,
+                adapt=lambda img, data: {
+                    'regions': [{'id': 'r1', 'box': [0, 0, 100, 100], 'textLines': data['regions']}] if data['regions'] else [],
+                    'mask': np.zeros((img.height, img.width), np.uint8),
+                },
+            )
+            detector.assets = SimpleNamespace(
+                entry={'revision': 'rev-1', 'layoutRevision': 'pp-layout-mask-v3', 'name': 'PP-OCRv6 small', 'license': 'Apache-2.0'}
+            )
+            detector.engine = DeviceEngine('Detector', 'auto', opener, cpu_backend='pytorch')
+
+            result = detector.detect(Image.new('RGB', (256, 256), 'white'))
+            self.assertEqual(result['execution']['device'], 'gpu')
+            self.assertFalse(result['execution']['gpuLost'])
+            self.assertEqual(result['regions'], [])
+            self.assertFalse(cpu_opened[0])
+
+    def test_concurrent_detect_uses_worker_lock_and_health_answers_while_cpu_opens(self):
+        gpu_entered = threading.Event()
+        gpu_release = threading.Event()
+        cpu_entered = threading.Event()
+        cpu_release = threading.Event()
+        gpu_closes = [0]
+        cpu_opens = [0]
+        empty_polygons = {'boxes': np.zeros((0, 4, 2), np.float32), 'scores': np.zeros((0,), np.float32)}
+
+        def gpu_polygons(image):
+            gpu_entered.set()
+            if not gpu_release.wait(timeout=5.0):
+                raise AssertionError('timed out waiting for gpu_release')
+            raise BackendUnavailable('dml lost')
+
+        gpu_backend = SimpleNamespace(
+            candidate=DeviceCandidate('directml', 0, 'intel', 'Intel GPU', 'dxgi:0'),
+            polygons=gpu_polygons,
+            close=lambda: gpu_closes.__setitem__(0, gpu_closes[0] + 1),
+        )
+        cpu_backend = SimpleNamespace(
+            candidate=DeviceCandidate('cpu', 0, 'cpu', 'CPU', 'cpu'),
+            polygons=lambda image: empty_polygons,
+            close=lambda: None,
+        )
+
+        def opener(device):
+            if device == 'cpu':
+                cpu_opens[0] += 1
+                cpu_entered.set()
+                if not cpu_release.wait(timeout=5.0):
+                    raise AssertionError('timed out waiting for cpu_release')
+                return cpu_backend, {'fallbacks': [], 'fallbackReason': None}
+            return gpu_backend, {'fallbacks': [], 'fallbackReason': None}
+
+        detector = PPDetector.__new__(PPDetector)
+        detector.settings = {'schemaVersion': 1, 'model': 'ppocrv6-small', 'device': 'auto'}
+        detector.lock = threading.Lock()
+        detector.layout = SimpleNamespace(
+            is_degenerate=lambda *a: False,
+            adapt=lambda img, data: {'regions': [], 'mask': np.zeros((img.height, img.width), np.uint8)},
+        )
+        detector.assets = SimpleNamespace(
+            entry={'revision': 'rev-1', 'layoutRevision': 'pp-layout-mask-v3', 'name': 'PP-OCRv6 small', 'license': 'Apache-2.0'}
+        )
+        detector.engine = DeviceEngine('Detector', 'auto', opener, cpu_backend='pytorch')
+
+        image = Image.new('RGB', (16, 16), 'white')
+        outcomes = [None, None]
+        errors = [None, None]
+        t2_started = threading.Event()
+
+        def run_first():
+            try:
+                outcomes[0] = detector.detect(image)
+            except BaseException as exc:
+                errors[0] = exc
+
+        def run_second():
+            try:
+                t2_started.set()
+                outcomes[1] = detector.detect(image)
+            except BaseException as exc:
+                errors[1] = exc
+
+        t1 = threading.Thread(target=run_first, daemon=True)
+        t2 = threading.Thread(target=run_second, daemon=True)
+        t1.start()
+        self.assertTrue(gpu_entered.wait(timeout=5.0))
+        t2.start()
+        self.assertTrue(t2_started.wait(timeout=5.0))
+        gpu_release.set()
+
+        self.assertTrue(cpu_entered.wait(timeout=5.0))
+        health_during_open = detector.health()
+        self.assertFalse(health_during_open['ready'])
+        cpu_release.set()
+
+        t1.join(timeout=5.0)
+        t2.join(timeout=5.0)
+        self.assertFalse(t1.is_alive())
+        self.assertFalse(t2.is_alive())
+        self.assertEqual(errors, [None, None])
+        self.assertEqual(gpu_closes[0], 1)
+        self.assertEqual(cpu_opens[0], 1)
+        self.assertEqual(outcomes[0]['execution']['device'], 'cpu')
+        self.assertEqual(outcomes[1]['execution']['device'], 'cpu')
+        self.assertTrue(outcomes[0]['execution']['gpuLost'])
+        self.assertTrue(outcomes[1]['execution']['gpuLost'])
+
 
 class PPBackendValidationTests(unittest.TestCase):
     def _pp_backend(self, backend_name, output_array=None, run_error=None):
@@ -255,7 +479,7 @@ class PPBackendValidationTests(unittest.TestCase):
             'target_sizes': torch.tensor([[8, 8]]),
         })
         b.processor.post_process_object_detection.return_value = [
-            {'boxes': np.zeros((0, 4, 2), np.float32), 'scores': np.zeros((0,), np.float32)}
+            {'boxes': np.asarray([[[94, 29], [162, 29], [162, 219], [94, 219]]], np.float32), 'scores': np.ones((1,), np.float32)}
         ]
         if backend_name == 'cpu':
             b.session = None

@@ -4,7 +4,7 @@ Changes that matter to people who use Manga Lens. Versions follow `major.minor.p
 
 ## 0.26.1 (December 2026)
 
-- **A GPU that gives wrong numbers is noticed:** when the app starts, text detection and text reading must recognize a small test picture on the GPU, and unusable results count as a GPU failure. Before, such a GPU could make a page look as if it had no text.
+- **A GPU that gives wrong numbers is noticed:** when the app starts, text detection and text reading must recognize a small test picture on the GPU, and unusable results count as a GPU failure. When a GPU finds no text on a page, it has to recognize the test picture again before the app believes it. Before, such a GPU could make a page look as if it had no text.
 - **The app says when a GPU stops working:** the Models page shows that the step now runs on the CPU, and that reopening the app tries the GPU again. It also names the GPU backend (DirectML or CUDA).
 - The logs now hold the reason a GPU was not used or was given up.
 - After a GPU failure its memory is released before the CPU version loads.

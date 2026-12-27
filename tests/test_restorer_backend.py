@@ -557,14 +557,17 @@ class RestorerTests(unittest.TestCase):
         gpu_calls = []
         cpu_calls = []
 
+        def solid(px, color):
+            return np.broadcast_to(np.array(color, dtype=np.uint8), px.shape).copy()
+
         def gpu_predict(px, m):
             gpu_calls.append(1)
             if len(gpu_calls) == 2:
                 raise BackendUnavailable('dml lost mid-page')
-            return px
+            return solid(px, (255, 0, 0))
 
         gpu_backend = _StubBackend(DML_CANDIDATE, gpu_predict)
-        cpu_backend = _StubBackend(CPU_CANDIDATE, lambda px, m: (cpu_calls.append(1), px)[1])
+        cpu_backend = _StubBackend(CPU_CANDIDATE, lambda px, m: (cpu_calls.append(1), solid(px, (0, 0, 255)))[1])
 
         class _R(Restorer):
             def _open(self, device):
@@ -572,8 +575,14 @@ class RestorerTests(unittest.TestCase):
                     return gpu_backend, _info(device, DML_CANDIDATE)
                 return cpu_backend, _info(device, CPU_CANDIDATE)
 
-        r = _R('auto')
+        class _RCpuOnly(Restorer):
+            def _open(self, device):
+                return _StubBackend(CPU_CANDIDATE, lambda px, m: solid(px, (0, 0, 255))), _info(device, CPU_CANDIDATE)
+
         image, probability, regions = _two_group_page()
+        cpu_only_res = _RCpuOnly('cpu').restore(image, probability, regions)
+
+        r = _R('auto')
         res = r.restore(image, probability, regions)
         self.assertTrue(gpu_backend.closed)
         self.assertEqual(len(gpu_calls), 2)
@@ -581,6 +590,91 @@ class RestorerTests(unittest.TestCase):
         self.assertEqual(res['execution']['device'], 'cpu')
         self.assertTrue(res['execution']['gpuLost'])
         self.assertTrue(r.health()['fallbackReason'])
+        self.assertEqual(len(res['patches']), 2)
+        self.assertEqual([p['box'] for p in res['patches']], [p['box'] for p in cpu_only_res['patches']])
+        for patch in res['patches']:
+            _, b64 = patch['image'].split(',', 1)
+            rgba = np.asarray(Image.open(io.BytesIO(base64.b64decode(b64))).convert('RGBA'))
+            opaque = rgba[:, :, 3] > 0
+            self.assertTrue(opaque.any())
+            self.assertTrue((rgba[opaque, :3] == np.array([0, 0, 255], dtype=np.uint8)).all())
+            self.assertTrue((rgba[:, :, 0] == 0).all())
+
+    def test_concurrent_restore_uses_worker_lock_and_health_answers_while_cpu_opens(self):
+        gpu_entered = threading.Event()
+        gpu_release = threading.Event()
+        cpu_entered = threading.Event()
+        cpu_release = threading.Event()
+        gpu_closes = [0]
+        cpu_opens = [0]
+        second_open = threading.Event()
+
+        def gpu_predict(px, m):
+            gpu_entered.set()
+            if not gpu_release.wait(timeout=5.0):
+                raise AssertionError('timed out waiting for gpu_release')
+            raise BackendUnavailable('dml lost')
+
+        gpu_backend = _StubBackend(DML_CANDIDATE, gpu_predict)
+        gpu_backend.close = lambda: gpu_closes.__setitem__(0, gpu_closes[0] + 1)
+        cpu_backend = _StubBackend(CPU_CANDIDATE, lambda px, m: px)
+
+        class _R(Restorer):
+            def _open(self, device):
+                if device == 'auto':
+                    return gpu_backend, _info(device, DML_CANDIDATE)
+                cpu_opens[0] += 1
+                if cpu_opens[0] == 2:
+                    second_open.set()
+                cpu_entered.set()
+                if not cpu_release.wait(timeout=5.0):
+                    raise AssertionError('timed out waiting for cpu_release')
+                return cpu_backend, _info(device, CPU_CANDIDATE)
+
+        r = _R('auto')
+        image, probability, regions = _two_group_page()
+        outcomes = [None, None]
+        errors = [None, None]
+        t2_started = threading.Event()
+
+        def run_first():
+            try:
+                outcomes[0] = r.restore(image, probability, regions)
+            except BaseException as exc:
+                errors[0] = exc
+
+        def run_second():
+            try:
+                t2_started.set()
+                outcomes[1] = r.restore(image, probability, regions)
+            except BaseException as exc:
+                errors[1] = exc
+
+        t1 = threading.Thread(target=run_first, daemon=True)
+        t2 = threading.Thread(target=run_second, daemon=True)
+        t1.start()
+        self.assertTrue(gpu_entered.wait(timeout=5.0))
+        t2.start()
+        self.assertTrue(t2_started.wait(timeout=5.0))
+        gpu_release.set()
+
+        self.assertTrue(cpu_entered.wait(timeout=5.0))
+        health_during_open = r.health()
+        self.assertFalse(health_during_open['ready'])
+        self.assertFalse(second_open.wait(timeout=0.7), 'the second page waits while the CPU opens')
+        cpu_release.set()
+
+        t1.join(timeout=5.0)
+        t2.join(timeout=5.0)
+        self.assertFalse(t1.is_alive())
+        self.assertFalse(t2.is_alive())
+        self.assertEqual(errors, [None, None])
+        self.assertEqual(gpu_closes[0], 1)
+        self.assertEqual(cpu_opens[0], 1)
+        self.assertEqual(outcomes[0]['execution']['device'], 'cpu')
+        self.assertEqual(outcomes[1]['execution']['device'], 'cpu')
+        self.assertTrue(outcomes[0]['execution']['gpuLost'])
+        self.assertTrue(outcomes[1]['execution']['gpuLost'])
 
     def test_auto_fallback_keeps_cpu_backend_for_two_pages_in_a_row(self):
         opened = []

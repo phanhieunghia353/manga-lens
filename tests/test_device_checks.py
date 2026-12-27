@@ -92,10 +92,20 @@ class PPBackendPreflightTests(unittest.TestCase):
             profiled_session = SimpleNamespace(tag='profiled')
             runtime_session = SimpleNamespace(tag='runtime')
             open_calls = []
+            polygon_sessions = []
 
             def fake_open(prefix):
                 open_calls.append((prefix, backend.session))
                 return profiled_session if prefix is not None else runtime_session
+
+            def fake_polygons(image):
+                polygon_sessions.append(backend.session)
+                return {
+                    'boxes': np.asarray(right_box, dtype=np.float32),
+                    'scores': np.full(len(right_box), 0.9, dtype=np.float32),
+                }
+
+            backend.polygons = fake_polygons
 
             with (
                 mock.patch.object(backend, '_open_session', side_effect=fake_open),
@@ -110,11 +120,84 @@ class PPBackendPreflightTests(unittest.TestCase):
             self.assertEqual(len(open_calls), 2)
             self.assertEqual(open_calls[0], (Path(tmp) / 'preflight', None))
             self.assertEqual(open_calls[1], (None, None))
+            self.assertEqual(polygon_sessions, [profiled_session, runtime_session])
             self.assertIs(backend.session, runtime_session)
             self.assertEqual(backend.evidence, {'execution': 'gpu-provider-observed'})
 
+    def test_directml_refuses_when_reopened_runtime_session_loses_test_text(self):
+        right_box = np.asarray([[[94, 29], [162, 29], [162, 219], [94, 219]]], dtype=np.float32)
+        empty_box = np.zeros((0, 4, 2), dtype=np.float32)
+        with tempfile.TemporaryDirectory() as tmp:
+            backend = _pp_backend(tmp, right_box)
+            profile_path = Path(tmp) / 'profile.json'
+            profiled_session = SimpleNamespace(tag='profiled')
+            runtime_session = SimpleNamespace(tag='runtime')
+
+            def fake_open(prefix):
+                return profiled_session if prefix is not None else runtime_session
+
+            def fake_polygons(image):
+                boxes = right_box if backend.session is profiled_session else empty_box
+                return {
+                    'boxes': boxes,
+                    'scores': np.full(len(boxes), 0.9, dtype=np.float32),
+                }
+
+            backend.polygons = fake_polygons
+
+            with (
+                mock.patch.object(backend, '_open_session', side_effect=fake_open),
+                mock.patch.object(
+                    ocr_gpu_helpers,
+                    'finish_profile',
+                    return_value=(profile_path, {'execution': 'gpu-provider-observed'}),
+                ),
+            ):
+                with self.assertRaises(BackendUnavailable):
+                    backend.preflight()
+
 
 class PPBackendPolygonsTests(unittest.TestCase):
+    def _make_backend(self, candidate, outputs_iter):
+        def fake_post_process(outputs, target_sizes=None, **kwargs):
+            return [next(outputs_iter)]
+
+        def fake_processor(*, images, return_tensors):
+            return {
+                'pixel_values': SimpleNamespace(numpy=lambda: np.zeros((1, 3, 16, 16), dtype=np.float32)),
+                'target_sizes': [(16, 16)],
+            }
+
+        fake_processor.post_process_object_detection = fake_post_process
+
+        backend = PPBackend.__new__(PPBackend)
+        backend.candidate = candidate
+        backend.runtime_errors = ()
+        backend.torch = SimpleNamespace(
+            inference_mode=contextlib.nullcontext,
+            from_numpy=lambda arr: arr.copy(),
+        )
+        backend.assets = SimpleNamespace(entry={'postprocess': {'threshold': 0.5}})
+        backend.processor = fake_processor
+        run_calls = []
+        if candidate.backend == 'cpu':
+            backend.session = None
+
+            def fake_model(**batch):
+                run_calls.append(batch)
+                return SimpleNamespace(last_hidden_state=np.zeros((1, 1, 6), dtype=np.float32))
+
+            backend.model = fake_model
+        else:
+            backend.model = None
+
+            def fake_run(_names, inputs):
+                run_calls.append(inputs)
+                return [np.zeros((1, 1, 6), dtype=np.float32)]
+
+            backend.session = SimpleNamespace(run=fake_run)
+        return backend, run_calls
+
     def test_directml_clips_borderline_scores_to_unit_interval(self):
         raw = np.array([[[-0.005, 0.0, 0.25, 0.75, 1.0, 1.005]]], dtype=np.float32)
         expected = np.array([[[0.0, 0.0, 0.25, 0.75, 1.0, 1.0]]], dtype=np.float32)
@@ -123,7 +206,10 @@ class PPBackendPolygonsTests(unittest.TestCase):
         def fake_post_process(outputs, target_sizes=None, **kwargs):
             captured['last_hidden_state'] = outputs.last_hidden_state
             captured['target_sizes'] = target_sizes
-            return [{'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}]
+            return [{
+                'boxes': np.array([[[10, 10], [20, 10], [20, 20], [10, 20]]], dtype=np.float32),
+                'scores': np.array([0.9], dtype=np.float32),
+            }]
 
         def fake_processor(*, images, return_tensors):
             return {
@@ -149,6 +235,41 @@ class PPBackendPolygonsTests(unittest.TestCase):
 
         self.assertIn('last_hidden_state', captured)
         self.assertTrue(np.array_equal(captured['last_hidden_state'], expected))
+
+    def test_directml_empty_result_checks_test_page_and_returns_empty_when_found(self):
+        empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
+        test_hit = {
+            'boxes': np.array([[[94, 29], [162, 29], [162, 219], [94, 219]]], dtype=np.float32),
+            'scores': np.array([0.95], dtype=np.float32),
+        }
+        backend, run_calls = self._make_backend(DML_CANDIDATE, iter([empty, test_hit]))
+        result = backend.polygons(Image.new('RGB', (16, 16), 'white'))
+        self.assertEqual(len(result['boxes']), 0)
+        self.assertEqual(len(run_calls), 2)
+
+    def test_directml_empty_result_raises_backend_unavailable_when_test_page_misses(self):
+        empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
+        backend, run_calls = self._make_backend(DML_CANDIDATE, iter([empty, empty]))
+        with self.assertRaises(BackendUnavailable):
+            backend.polygons(Image.new('RGB', (16, 16), 'white'))
+        self.assertEqual(len(run_calls), 2)
+
+    def test_directml_text_found_does_not_run_test_page(self):
+        hit = {
+            'boxes': np.array([[[10, 10], [30, 10], [30, 30], [10, 30]]], dtype=np.float32),
+            'scores': np.array([0.9], dtype=np.float32),
+        }
+        backend, run_calls = self._make_backend(DML_CANDIDATE, iter([hit]))
+        result = backend.polygons(Image.new('RGB', (16, 16), 'white'))
+        self.assertEqual(len(result['boxes']), 1)
+        self.assertEqual(len(run_calls), 1)
+
+    def test_cpu_empty_result_never_runs_test_page(self):
+        empty = {'boxes': np.zeros((0, 4, 2), dtype=np.float32), 'scores': np.zeros((0,), dtype=np.float32)}
+        backend, run_calls = self._make_backend(CPU_CANDIDATE, iter([empty]))
+        result = backend.polygons(Image.new('RGB', (16, 16), 'white'))
+        self.assertEqual(len(result['boxes']), 0)
+        self.assertEqual(len(run_calls), 1)
 
 
 class FinishProfileTests(unittest.TestCase):
