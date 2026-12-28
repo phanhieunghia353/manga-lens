@@ -2,6 +2,10 @@
 
 Changes that matter to people who use Manga Lens. Versions follow `major.minor.patch`: a patch fixes, a minor adds.
 
+## Unreleased
+
+- On a PC without a graphics driver, the first-launch guide no longer names the "Microsoft Basic Render Driver", which draws on the processor, as a GPU.
+
 ## 0.26.3 (December 2026)
 
 - The package no longer holds the folder names of the computer it was built on: 19 command-line launchers of Python libraries, which worked nowhere else and which the app never used, are left out, and the two programs no longer carry build paths. The release check now refuses a package with such paths.

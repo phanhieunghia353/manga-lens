@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install # The version and components of rust-toolchain.toml.
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: cargo test --locked --workspace
+      - run: cargo test --locked --workspace --no-fail-fast
 
   scripts:
     name: Extension and Python

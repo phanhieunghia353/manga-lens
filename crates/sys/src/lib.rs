@@ -274,7 +274,7 @@ mod windows_text {
 mod windows_machine {
     use std::path::Path;
 
-    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, IDXGIFactory1};
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, DXGI_ADAPTER_DESC1, DXGI_ADAPTER_FLAG_SOFTWARE, IDXGIFactory1};
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     use windows::Win32::System::SystemInformation::{GetPhysicallyInstalledSystemMemory, GlobalMemoryStatusEx, MEMORYSTATUSEX};
     use windows::core::PCWSTR;
@@ -323,6 +323,14 @@ mod windows_machine {
         result.ok().map(|()| status.ullTotalPhys)
     }
 
+    /// Whether Windows draws on the processor under this adapter's name. The
+    /// Microsoft Basic Render Driver stands in for a missing display driver
+    /// without the software flag, so it is also known by its fixed ids.
+    pub(super) fn draws_in_software(desc: &DXGI_ADAPTER_DESC1) -> bool {
+        let flag = u32::try_from(DXGI_ADAPTER_FLAG_SOFTWARE.0).unwrap_or(0);
+        desc.Flags & flag != 0 || (desc.VendorId, desc.DeviceId) == (0x1414, 0x8c)
+    }
+
     pub(super) fn gpus() -> Vec<Gpu> {
         #[expect(unsafe_code, reason = "FFI: CreateDXGIFactory1 returns an owned COM interface")]
         // SAFETY: no arguments; the result is a reference-counted interface the
@@ -330,7 +338,6 @@ mod windows_machine {
         let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else {
             return Vec::new();
         };
-        let software = u32::try_from(DXGI_ADAPTER_FLAG_SOFTWARE.0).unwrap_or(0);
         let mut found = Vec::new();
         // The list ends with DXGI_ERROR_NOT_FOUND; a machine has a handful.
         for index in 0..16 {
@@ -344,7 +351,7 @@ mod windows_machine {
             let Ok(desc) = (unsafe { adapter.GetDesc1() }) else {
                 continue;
             };
-            if desc.Flags & software != 0 {
+            if draws_in_software(&desc) {
                 continue;
             }
             let end = desc.Description.iter().position(|unit| *unit == 0).unwrap_or(desc.Description.len());
@@ -574,6 +581,20 @@ mod tests {
         assert!(super::memory_total().unwrap() > 512 * 1024 * 1024);
         // Software renderers are left out; names are never empty.
         assert!(super::gpus().iter().all(|gpu| !gpu.name.is_empty() && !gpu.name.contains("Basic Render")));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_basic_render_driver_is_no_gpu_with_or_without_its_flag() {
+        let software = |vendor, device, flags| {
+            super::windows_machine::draws_in_software(&windows::Win32::Graphics::Dxgi::DXGI_ADAPTER_DESC1 { VendorId: vendor, DeviceId: device, Flags: flags, ..Default::default() })
+        };
+        assert!(software(0x1414, 0x8c, 2));
+        assert!(software(0x1414, 0x8c, 0), "it stands in for a missing display driver");
+        assert!(software(0x8086, 0x7d51, 2), "any adapter with the flag");
+        assert!(!software(0x8086, 0x7d51, 0));
+        assert!(!software(0x10de, 0x8c, 0), "another maker's device of the same number");
+        assert!(!software(0x1414, 0x8d, 0), "another adapter of Microsoft");
     }
 
     #[test]
